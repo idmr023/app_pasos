@@ -34,24 +34,22 @@ class LocationService {
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
     }
+    if (permission == LocationPermission.denied) {
+      throw Exception(
+        'Necesitamos tu ubicación para registrar la carrera. Concede el permiso de ubicación para continuar.',
+      );
+    }
     if (permission == LocationPermission.deniedForever) {
       throw Exception(
-        'Permisos de ubicación denegados permanentemente. Actívalos en Ajustes.',
+        'Permiso de ubicación bloqueado. Actívalo en Ajustes > Aplicaciones > app pasos > Permisos > Ubicación.',
       );
     }
 
-    if (permission == LocationPermission.whileInUse &&
-        defaultTargetPlatform == TargetPlatform.android) {
-      // El tracking de carrera no puede seguir activo con la pantalla apagada ni
-      // con el celular en el bolsillo si el sistema solo tiene permiso en primer
-      // plano. En Android 10+ hace falta "Permitir siempre". Lo presentamos
-      // como error explícito para obligar a activar esa configuración antes de
-      // empezar la sesión.
-      await Geolocator.openAppSettings();
-      throw Exception(
-        'Activa la ubicación en segundo plano ("Permitir siempre") para que el seguimiento continúe con la pantalla apagada y el teléfono en el bolsillo.',
-      );
-    }
+    // "whileInUse" es suficiente: geolocator levanta un servicio en primer
+    // plano con foregroundServiceType="location", que conserva el GPS con la
+    // pantalla apagada o con la app en segundo plano. Además, en Android 11+
+    // no se puede pedir "Permitir siempre" desde un diálogo, así que bloquear
+    // el inicio aquí solo dejaba el tracking sin arrancar.
   }
 
   /// Inicia el tracking y devuelve un stream de posiciones.

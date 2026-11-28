@@ -10,6 +10,7 @@ import '../config/api.dart';
 import '../models/power_up.dart';
 import '../services/websocket_service.dart';
 import '../services/location_service.dart';
+import '../services/error_messages.dart';
 import '../services/tts_service.dart';
 
 enum TrackingRole { runner, spectator }
@@ -173,7 +174,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
         _lastAcceptedPositionTime = null;
         _positionSubscription = _locationService.startTracking().listen(
           _sendPositionAsRunner,
-          onError: (e) => _setNotice('Error de GPS: $e'),
+          onError: (e) => _setNotice('Error de GPS: ${friendlyTrackingError(e)}'),
         );
       }
       final reloadTasks = <Future<void>>[
@@ -250,7 +251,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
       // Iniciar GPS y reenviar posiciones por socket
       _positionSubscription = _locationService.startTracking().listen(
         _sendPositionAsRunner,
-        onError: (e) => _setNotice('Error de GPS: $e'),
+        onError: (e) => _setNotice('Error de GPS: ${friendlyTrackingError(e)}'),
       );
 
       // Mantener la pantalla activa mientras se graba: si el corredor pone

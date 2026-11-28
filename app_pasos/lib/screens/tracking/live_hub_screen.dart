@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:app_pasos/config/api.dart';
 import 'package:app_pasos/config/theme.dart';
+import 'package:app_pasos/services/error_messages.dart';
 import 'tracking_runner_screen.dart';
 import 'tracking_spectator_screen.dart';
 
@@ -148,7 +149,8 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
     try {
       roomCode = await _createTrackingSession();
     } on Exception catch (e) {
-      errorMsg = e.toString().replaceFirst('Exception: ', '');
+      debugPrint('[Tracking] Error creando sala: $e');
+      errorMsg = friendlyTrackingError(e);
     } catch (e) {
       errorMsg = 'No se pudo conectar con el servidor. ¿Está el backend activo?';
     }

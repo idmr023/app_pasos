@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:app_pasos/config/theme.dart';
 import 'package:app_pasos/providers/tracking_provider.dart';
+import 'package:app_pasos/services/error_messages.dart';
 import 'package:app_pasos/widgets/tracking_notice_listener.dart';
 import 'package:app_pasos/widgets/power_up_bar.dart';
 
@@ -58,7 +59,7 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => _startError = '$e');
+      setState(() => _startError = friendlyTrackingError(e));
     } finally {
       if (mounted) setState(() => _starting = false);
     }

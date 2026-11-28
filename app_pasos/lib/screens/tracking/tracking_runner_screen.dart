@@ -12,6 +12,7 @@ import 'package:app_pasos/widgets/power_up_bar.dart';
 import 'package:app_pasos/widgets/power_up_burst_overlay.dart';
 import 'package:app_pasos/models/power_up.dart';
 import 'package:app_pasos/screens/share_aura/cover_editor_screen.dart';
+import 'package:app_pasos/services/error_messages.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -61,7 +62,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _startError = '$e');
+      setState(() => _startError = friendlyTrackingError(e));
     } finally {
       if (mounted) setState(() => _starting = false);
     }
