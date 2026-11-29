@@ -2,6 +2,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
+/// Estado del acceso a ubicación antes de iniciar una carrera.
+enum LocationAccess { serviceDisabled, denied, deniedForever, whileInUse, always }
+
 /// Servicio singleton de geolocalización para el tracking en vivo.
 ///
 /// Emite un stream de posiciones GPS mientras el tracking está activo.
@@ -44,12 +47,38 @@ class LocationService {
         'Permiso de ubicación bloqueado. Actívalo en Ajustes > Aplicaciones > app pasos > Permisos > Ubicación.',
       );
     }
+    if (permission == LocationPermission.denied) {
+      throw Exception('Permiso de ubicación denegado.');
+    }
 
     // "whileInUse" es suficiente: geolocator levanta un servicio en primer
     // plano con foregroundServiceType="location", que conserva el GPS con la
     // pantalla apagada o con la app en segundo plano. Además, en Android 11+
     // no se puede pedir "Permitir siempre" desde un diálogo, así que bloquear
     // el inicio aquí solo dejaba el tracking sin arrancar.
+  }
+
+  /// Revisa (y si [request] es true, solicita) el acceso a ubicación antes de
+  /// iniciar una carrera, para que la UI muestre el diálogo adecuado.
+  Future<LocationAccess> checkAccess({bool request = true}) async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      return LocationAccess.serviceDisabled;
+    }
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied && request) {
+      permission = await Geolocator.requestPermission();
+    }
+    switch (permission) {
+      case LocationPermission.always:
+        return LocationAccess.always;
+      case LocationPermission.whileInUse:
+        return LocationAccess.whileInUse;
+      case LocationPermission.deniedForever:
+        return LocationAccess.deniedForever;
+      case LocationPermission.denied:
+      case LocationPermission.unableToDetermine:
+        return LocationAccess.denied;
+    }
   }
 
   /// Inicia el tracking y devuelve un stream de posiciones.
