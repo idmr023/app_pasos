@@ -10,14 +10,28 @@ import 'gpx.dart';
 /// sin pasar el límite de 12 m/s que `DistanceAccumulator` toma como salto
 /// imposible.
 enum SimulatedPace {
-  caminar(1.4, 'Caminata · 5 km/h'),
-  trotar(2.8, 'Trote · 10 km/h'),
-  correr(3.6, 'Carrera · 13 km/h'),
-  rapido(8, 'Prueba rápida · 29 km/h (1 km ≈ 2 min)');
+  caminar(1.4, 'Caminata'),
+  trotar(2.8, 'Trote'),
+  correr(3.6, 'Carrera'),
+  rapido(8, 'Prueba rápida');
 
-  const SimulatedPace(this.metersPerSecond, this.label);
+  const SimulatedPace(this.metersPerSecond, this.title);
   final double metersPerSecond;
-  final String label;
+  final String title;
+
+  double get kmh => metersPerSecond * 3.6;
+
+  /// Ritmo en min/km ("11:54"). Más bajo = más rápido.
+  String get pace {
+    final secPerKm = (1000 / metersPerSecond).round();
+    return '${secPerKm ~/ 60}:${(secPerKm % 60).toString().padLeft(2, '0')}';
+  }
+
+  /// "Caminata · 5 km/h · ritmo 11:54 /km"
+  String get label {
+    final base = '$title · ${kmh.round()} km/h · ritmo $pace /km';
+    return this == SimulatedPace.rapido ? '$base (no es humano: solo para ver subir los km)' : base;
+  }
 }
 
 /// Genera posiciones GPS falsas pero realistas (ruido de precisión 4–12 m,
