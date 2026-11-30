@@ -88,7 +88,7 @@ class WebSocketService {
     }
 
     // Derivar la URL base del servidor a partir de ApiConfig.baseUrl
-    // (ej. https://app-pasos.onrender.com/api -> https://app-pasos.onrender.com)
+    // (ej. https://app-pasos-za8s.onrender.com/api -> https://app-pasos-za8s.onrender.com)
     final baseUrl = ApiConfig.baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
 
     final completer = Completer<void>();

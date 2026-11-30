@@ -26,7 +26,7 @@
 // Ejecución:
 //   flutter drive --driver=integration_test/tracking_flow_test.dart \
 //     --target=test_driver/app.dart \
-//     --dart-define=BACKEND_URL=https://app-pasos.onrender.com/api \
+//     --dart-define=BACKEND_URL=https://app-pasos-za8s.onrender.com/api \
 //     -d <device>
 
 import 'dart:convert';
@@ -37,7 +37,7 @@ import 'package:test/test.dart';
 
 const _backendBase = String.fromEnvironment(
   'BACKEND_URL',
-  defaultValue: 'https://app-pasos.onrender.com/api',
+  defaultValue: 'https://app-pasos-za8s.onrender.com/api',
 );
 
 const _waitShort = Duration(seconds: 20);
