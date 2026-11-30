@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config/api.dart';
+import 'package:app_pasos/config/http_client.dart';
 
 Map<String, dynamic> _parseJson(http.Response response) {
   try {
@@ -27,7 +28,7 @@ class GymService {
     final uri = Uri.parse('${ApiConfig.baseUrl}/gym/exercises')
         .replace(queryParameters: queryParams.isNotEmpty ? queryParams : null);
 
-    final response = await http.get(uri, headers: {
+    final response = await apiHttp.get(uri, headers: {
       'Content-Type': 'application/json',
       'Authorization': 'Bearer $token',
     }).timeout(ApiConfig.timeout);
@@ -46,7 +47,7 @@ class GymService {
     final uri = Uri.parse('${ApiConfig.baseUrl}/gym/routines')
         .replace(queryParameters: queryParams.isNotEmpty ? queryParams : null);
 
-    final response = await http.get(uri, headers: {
+    final response = await apiHttp.get(uri, headers: {
       'Content-Type': 'application/json',
       'Authorization': 'Bearer $token',
     }).timeout(ApiConfig.timeout);
@@ -59,7 +60,7 @@ class GymService {
   }
 
   Future<Map<String, dynamic>> getRoutine(String id) async {
-    final response = await http.get(
+    final response = await apiHttp.get(
       Uri.parse('${ApiConfig.baseUrl}/gym/routines/$id'),
       headers: {
         'Content-Type': 'application/json',
@@ -75,7 +76,7 @@ class GymService {
   }
 
   Future<Map<String, dynamic>> createRoutine(Map<String, dynamic> body) async {
-    final response = await http.post(
+    final response = await apiHttp.post(
       Uri.parse('${ApiConfig.baseUrl}/gym/routines'),
       headers: {
         'Content-Type': 'application/json',
@@ -92,7 +93,7 @@ class GymService {
   }
 
   Future<Map<String, dynamic>> updateRoutine(String id, Map<String, dynamic> body) async {
-    final response = await http.put(
+    final response = await apiHttp.put(
       Uri.parse('${ApiConfig.baseUrl}/gym/routines/$id'),
       headers: {
         'Content-Type': 'application/json',
@@ -109,7 +110,7 @@ class GymService {
   }
 
   Future<void> deleteRoutine(String id) async {
-    final response = await http.delete(
+    final response = await apiHttp.delete(
       Uri.parse('${ApiConfig.baseUrl}/gym/routines/$id'),
       headers: {
         'Content-Type': 'application/json',
@@ -124,7 +125,7 @@ class GymService {
   }
 
   Future<Map<String, dynamic>> logWorkout(Map<String, dynamic> body) async {
-    final response = await http.post(
+    final response = await apiHttp.post(
       Uri.parse('${ApiConfig.baseUrl}/gym/workouts'),
       headers: {
         'Content-Type': 'application/json',
@@ -141,7 +142,7 @@ class GymService {
   }
 
   Future<Map<String, dynamic>> getStreak() async {
-    final response = await http.get(
+    final response = await apiHttp.get(
       Uri.parse('${ApiConfig.baseUrl}/gym/streak'),
       headers: {
         'Content-Type': 'application/json',
@@ -157,7 +158,7 @@ class GymService {
   }
 
   Future<Map<String, dynamic>> getPersonalRecords() async {
-    final response = await http.get(
+    final response = await apiHttp.get(
       Uri.parse('${ApiConfig.baseUrl}/gym/personal-records'),
       headers: {
         'Content-Type': 'application/json',
@@ -173,7 +174,7 @@ class GymService {
   }
 
   Future<Map<String, dynamic>> setPersonalRecord(String exerciseId, double weightKg, {String exerciseName = ''}) async {
-    final response = await http.post(
+    final response = await apiHttp.post(
       Uri.parse('${ApiConfig.baseUrl}/gym/personal-record'),
       headers: {
         'Content-Type': 'application/json',
@@ -195,7 +196,7 @@ class GymService {
 
   Future<Map<String, dynamic>> getProgress(List<String> exerciseIds) async {
     final ids = Uri.encodeQueryComponent(exerciseIds.join(','));
-    final response = await http.get(
+    final response = await apiHttp.get(
       Uri.parse('${ApiConfig.baseUrl}/gym/progress?exerciseIds=$ids'),
       headers: {
         'Content-Type': 'application/json',
@@ -211,7 +212,7 @@ class GymService {
   }
 
   Future<Map<String, dynamic>> updateProgress(String exerciseId, Map<String, dynamic> body) async {
-    final response = await http.put(
+    final response = await apiHttp.put(
       Uri.parse('${ApiConfig.baseUrl}/gym/progress/${Uri.encodeComponent(exerciseId)}'),
       headers: {
         'Content-Type': 'application/json',
@@ -228,7 +229,7 @@ class GymService {
   }
 
   Future<Map<String, dynamic>> getWeightAchievements() async {
-    final response = await http.get(
+    final response = await apiHttp.get(
       Uri.parse('${ApiConfig.baseUrl}/gym/weight-achievements'),
       headers: {
         'Content-Type': 'application/json',
@@ -244,7 +245,7 @@ class GymService {
   }
 
   Future<Map<String, dynamic>> getXpWeightRewards() async {
-    final response = await http.get(
+    final response = await apiHttp.get(
       Uri.parse('${ApiConfig.baseUrl}/xp/weight-rewards'),
       headers: {
         'Content-Type': 'application/json',
@@ -260,7 +261,7 @@ class GymService {
   }
 
   Future<Map<String, dynamic>> getQuote(int weeks) async {
-    final response = await http.get(
+    final response = await apiHttp.get(
       Uri.parse('${ApiConfig.baseUrl}/gym/quote?weeks=$weeks'),
       headers: {
         'Content-Type': 'application/json',

@@ -8,6 +8,7 @@ import '../providers/xp_provider.dart';
 import '../providers/gym_provider.dart';
 import '../providers/chat_provider.dart';
 import '../providers/route_provider.dart';
+import '../providers/tracking_provider.dart';
 import 'menu_screen.dart';
 import 'home_screen.dart';
 import 'gym/gym_screen.dart';
@@ -50,9 +51,18 @@ class _MainShellState extends State<MainShell>
     value: 1,
   );
 
+  // Tabs ya abiertos al menos una vez. Antes el IndexedStack construía los
+  // 5 tabs al iniciar y cada uno pedía sus datos a la vez (~13 peticiones
+  // simultáneas a un Render gratis con muy poca CPU): todo se sentía lento.
+  // Ahora cada tab se construye al visitarlo y luego conserva su estado.
+  final Set<int> _visited = {0};
+
   void _goToTab(int index) {
     if (index == _currentIndex) return;
-    setState(() => _currentIndex = index);
+    setState(() {
+      _currentIndex = index;
+      _visited.add(index);
+    });
     _fade.forward(from: 0.35);
   }
 
@@ -91,6 +101,9 @@ class _MainShellState extends State<MainShell>
     context.read<ChatProvider>().setToken(token);
     context.read<ChatProvider>().loadHistory();
     context.read<RouteProvider>().setToken(token);
+    // Puntos de carreras que quedaron guardados en el celular (antes se
+    // subían al construir la pestaña Tracking, que ahora es diferida).
+    context.read<TrackingProvider>().uploadSavedLocations();
   }
 
   @override
@@ -115,7 +128,10 @@ class _MainShellState extends State<MainShell>
               opacity: CurvedAnimation(parent: _fade, curve: Curves.easeOut),
               child: IndexedStack(
                 index: _currentIndex,
-                children: _screens,
+                children: [
+                  for (var i = 0; i < _screens.length; i++)
+                    _visited.contains(i) ? _screens[i] : const SizedBox.shrink(),
+                ],
               ),
             ),
           ),

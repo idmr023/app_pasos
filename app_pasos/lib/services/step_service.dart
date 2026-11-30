@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config/api.dart';
 import '../models/step_entry.dart';
+import 'package:app_pasos/config/http_client.dart';
 
 Map<String, dynamic> _parseJson(http.Response response) {
   try {
@@ -17,7 +18,7 @@ class StepService {
   StepService(this.token);
 
   Future<StepEntry> saveSteps(String challengeId, DateTime date, int steps) async {
-    final response = await http.post(
+    final response = await apiHttp.post(
       Uri.parse('${ApiConfig.baseUrl}/steps'),
       headers: {
         'Content-Type': 'application/json',
@@ -46,7 +47,7 @@ class StepService {
     final uri = Uri.parse('${ApiConfig.baseUrl}/steps')
         .replace(queryParameters: queryParams.isNotEmpty ? queryParams : null);
 
-    final response = await http.get(
+    final response = await apiHttp.get(
       uri,
       headers: {
         'Content-Type': 'application/json',
@@ -71,7 +72,7 @@ class StepService {
     final uri = Uri.parse('${ApiConfig.baseUrl}/steps')
         .replace(queryParameters: {'date': dateStr});
 
-    final response = await http.get(
+    final response = await apiHttp.get(
       uri,
       headers: {
         'Content-Type': 'application/json',
@@ -103,7 +104,7 @@ class StepService {
     final uri = Uri.parse('${ApiConfig.baseUrl}/steps/calendar')
         .replace(queryParameters: queryParams);
 
-    final response = await http.get(
+    final response = await apiHttp.get(
       uri,
       headers: {
         'Content-Type': 'application/json',

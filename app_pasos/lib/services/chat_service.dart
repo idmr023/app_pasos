@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config/api.dart';
 import '../models/chat_message.dart';
+import 'package:app_pasos/config/http_client.dart';
 
 Map<String, dynamic> _parseJson(http.Response response) {
   try {
@@ -17,7 +18,7 @@ class ChatService {
   ChatService(this.token);
 
   Future<Map<String, dynamic>> sendMessage(String message) async {
-    final response = await http.post(
+    final response = await apiHttp.post(
       Uri.parse('${ApiConfig.baseUrl}/chat'),
       headers: {
         'Content-Type': 'application/json',
@@ -34,7 +35,7 @@ class ChatService {
   }
 
   Future<List<ChatMessage>> getHistory() async {
-    final response = await http.get(
+    final response = await apiHttp.get(
       Uri.parse('${ApiConfig.baseUrl}/chat/history'),
       headers: {
         'Authorization': 'Bearer $token',
@@ -51,7 +52,7 @@ class ChatService {
   }
 
   Future<void> clearHistory() async {
-    final response = await http.delete(
+    final response = await apiHttp.delete(
       Uri.parse('${ApiConfig.baseUrl}/chat/history'),
       headers: {
         'Authorization': 'Bearer $token',

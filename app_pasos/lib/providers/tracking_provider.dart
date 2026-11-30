@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -16,6 +15,7 @@ import '../services/tts_service.dart';
 import '../utils/distance_accumulator.dart';
 import '../utils/gps_simulator.dart';
 import '../utils/gpx.dart';
+import 'package:app_pasos/config/http_client.dart';
 
 enum TrackingRole { runner, spectator }
 
@@ -208,7 +208,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     try {
       final token = await const FlutterSecureStorage().read(key: 'auth_token');
-      final response = await http
+      final response = await apiHttp
           .post(
             Uri.parse('${ApiConfig.baseUrl}/tracking/$code/route'),
             headers: {
@@ -732,7 +732,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
       final headers = <String, String>{};
       if (token != null) headers['Authorization'] = 'Bearer $token';
 
-      final response = await http
+      final response = await apiHttp
           .get(
             // full=true: todo el recorrido muestreado a ≤ 4000 puntos, para
             // que en carreras largas se vea desde la salida hasta el tramo
@@ -804,7 +804,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
       final headers = <String, String>{};
       if (token != null) headers['Authorization'] = 'Bearer $token';
 
-      final response = await http
+      final response = await apiHttp
           .get(
             Uri.parse('${ApiConfig.baseUrl}/tracking/$_roomCode'),
             headers: headers,
@@ -847,7 +847,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
 
       final headers = <String, String>{};
       if (token != null) headers['Authorization'] = 'Bearer $token';
-      final response = await http
+      final response = await apiHttp
           .get(
             Uri.parse(
               '${ApiConfig.baseUrl}/tracking/$_roomCode/messages?limit=100',
@@ -906,7 +906,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (_roomCode == null) return;
       final headers = <String, String>{};
       if (token != null) headers['Authorization'] = 'Bearer $token';
-      final response = await http
+      final response = await apiHttp
           .get(
             Uri.parse('${ApiConfig.baseUrl}/tracking/$_roomCode/cheers'),
             headers: headers,

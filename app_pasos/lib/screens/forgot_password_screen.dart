@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import '../config/api.dart';
 import '../config/theme.dart';
 import '../widgets/loading_states.dart';
+import 'package:app_pasos/config/http_client.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -43,7 +43,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     setState(() { _isLoading = true; _error = null; });
 
     try {
-      final res = await http.get(
+      final res = await apiHttp.get(
         Uri.parse('${ApiConfig.baseUrl}/auth/security-question/$username'),
       ).timeout(ApiConfig.timeout);
 
@@ -74,7 +74,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     setState(() { _isLoading = true; _error = null; });
 
     try {
-      final res = await http.post(
+      final res = await apiHttp.post(
         Uri.parse('${ApiConfig.baseUrl}/auth/verify-security'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
@@ -116,7 +116,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     setState(() { _isLoading = true; _error = null; });
 
     try {
-      final res = await http.post(
+      final res = await apiHttp.post(
         Uri.parse('${ApiConfig.baseUrl}/auth/reset-password'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({

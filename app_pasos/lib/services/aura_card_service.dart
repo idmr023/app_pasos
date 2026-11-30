@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:http/http.dart' as http;
 import '../config/api.dart';
 import '../models/route_card_template.dart';
+import 'package:app_pasos/config/http_client.dart';
 
 class AuraCardData {
   final String imageUrl;
@@ -41,7 +41,7 @@ class AuraCardService {
       'height': height.toString(),
     });
 
-    final response = await http.get(
+    final response = await apiHttp.get(
       uri,
       headers: {'Authorization': 'Bearer $token'},
     ).timeout(ApiConfig.timeout);
@@ -65,7 +65,7 @@ class AuraCardService {
   }
 
   Future<Uint8List> downloadMapImage(String url) async {
-    final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 30));
+    final response = await apiHttp.get(Uri.parse(url)).timeout(const Duration(seconds: 30));
     if (response.statusCode != 200) {
       throw Exception('Error al descargar imagen del mapa');
     }
@@ -86,7 +86,7 @@ class AuraCardService {
       },
     );
 
-    final response = await http.get(
+    final response = await apiHttp.get(
       uri,
       headers: {'Authorization': 'Bearer $token'},
     ).timeout(ApiConfig.timeout);

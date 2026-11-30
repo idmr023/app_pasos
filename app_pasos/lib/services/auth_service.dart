@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../config/api.dart';
 import '../models/user.dart';
+import 'package:app_pasos/config/http_client.dart';
 
 Map<String, dynamic> _parseJson(http.Response response) {
   try {
@@ -64,7 +65,7 @@ class AuthService {
 
   Future<Map<String, dynamic>> login(String username, String password) async {
     return _withRetry(() async {
-      final response = await http.post(
+      final response = await apiHttp.post(
         Uri.parse('${ApiConfig.baseUrl}/auth/login'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'username': username, 'password': password}),
@@ -83,7 +84,7 @@ class AuthService {
 
   Future<Map<String, dynamic>> register(String username, String password, String displayName) async {
     return _withRetry(() async {
-      final response = await http.post(
+      final response = await apiHttp.post(
         Uri.parse('${ApiConfig.baseUrl}/auth/register'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
@@ -112,7 +113,7 @@ class AuthService {
     if (height != null) body['height'] = height;
     if (goal != null) body['goal'] = goal;
 
-    final response = await http.put(
+    final response = await apiHttp.put(
       Uri.parse('${ApiConfig.baseUrl}/auth/profile'),
       headers: {
         'Content-Type': 'application/json',
@@ -145,7 +146,7 @@ class AuthService {
   }
 
   Future<User> getProfile(String token) async {
-    final response = await http.get(
+    final response = await apiHttp.get(
       Uri.parse('${ApiConfig.baseUrl}/auth/profile'),
       headers: {
         'Content-Type': 'application/json',
@@ -162,7 +163,7 @@ class AuthService {
   }
 
   Future<String> changePassword(String token, String currentPassword, String newPassword) async {
-    final response = await http.put(
+    final response = await apiHttp.put(
       Uri.parse('${ApiConfig.baseUrl}/auth/password'),
       headers: {
         'Content-Type': 'application/json',

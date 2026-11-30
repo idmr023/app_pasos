@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config/api.dart';
+import 'package:app_pasos/config/http_client.dart';
 
 Map<String, dynamic> _parseJson(http.Response response) {
   try {
@@ -22,7 +23,7 @@ class GameService {
       };
 
   Future<Map<String, dynamic>> _get(String path, String fallbackError) async {
-    final response = await http
+    final response = await apiHttp
         .get(Uri.parse('${ApiConfig.baseUrl}$path'), headers: _headers)
         .timeout(ApiConfig.timeout);
     final data = _parseJson(response);
@@ -50,7 +51,7 @@ class GameService {
     required int maxCombo,
     required int durationMs,
   }) async {
-    final response = await http
+    final response = await apiHttp
         .post(
           Uri.parse('${ApiConfig.baseUrl}/game/play'),
           headers: _headers,

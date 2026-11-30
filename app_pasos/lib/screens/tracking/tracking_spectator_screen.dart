@@ -192,7 +192,6 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
             )
             : (routePoints.isNotEmpty ? routePoints.last : null);
 
-    final speedKmh = ((currentLoc?['speed'] as num?) ?? 0).toDouble() * 3.6;
     final distanceKm = provider.currentDistance;
     final pace = (currentLoc?['pace'] as num?)?.toDouble() ?? 0;
 
@@ -303,10 +302,6 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
                           _buildStat(
                             'Distancia',
                             '${distanceKm.toStringAsFixed(2)} km',
-                          ),
-                          _buildStat(
-                            'Velocidad',
-                            '${speedKmh.toStringAsFixed(1)} km/h',
                           ),
                           _buildStat(
                             'Ritmo',

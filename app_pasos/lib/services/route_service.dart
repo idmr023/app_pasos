@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config/api.dart';
 import '../models/route.dart';
+import 'package:app_pasos/config/http_client.dart';
 
 Map<String, dynamic> _parseJson(http.Response response) {
   try {
@@ -17,7 +18,7 @@ class RouteService {
   RouteService(this.token);
 
   Future<List<UserRoute>> getRoutes() async {
-    final response = await http.get(
+    final response = await apiHttp.get(
       Uri.parse('${ApiConfig.baseUrl}/routes'),
       headers: {
         'Content-Type': 'application/json',
@@ -35,7 +36,7 @@ class RouteService {
   }
 
   Future<UserRoute> getRoute(String id) async {
-    final response = await http.get(
+    final response = await apiHttp.get(
       Uri.parse('${ApiConfig.baseUrl}/routes/$id'),
       headers: {
         'Content-Type': 'application/json',
@@ -52,7 +53,7 @@ class RouteService {
   }
 
   Future<UserRoute> createRoute(Map<String, dynamic> body) async {
-    final response = await http.post(
+    final response = await apiHttp.post(
       Uri.parse('${ApiConfig.baseUrl}/routes'),
       headers: {
         'Content-Type': 'application/json',
@@ -70,7 +71,7 @@ class RouteService {
   }
 
   Future<UserRoute> updateRoute(String id, Map<String, dynamic> body) async {
-    final response = await http.put(
+    final response = await apiHttp.put(
       Uri.parse('${ApiConfig.baseUrl}/routes/$id'),
       headers: {
         'Content-Type': 'application/json',
@@ -88,7 +89,7 @@ class RouteService {
   }
 
   Future<void> deleteRoute(String id) async {
-    final response = await http.delete(
+    final response = await apiHttp.delete(
       Uri.parse('${ApiConfig.baseUrl}/routes/$id'),
       headers: {
         'Content-Type': 'application/json',
@@ -103,7 +104,7 @@ class RouteService {
   }
 
   Future<Map<String, dynamic>> initStravaConnection() async {
-    final response = await http.post(
+    final response = await apiHttp.post(
       Uri.parse('${ApiConfig.baseUrl}/routes/strava/init'),
       headers: {
         'Content-Type': 'application/json',
@@ -119,7 +120,7 @@ class RouteService {
   }
 
   Future<Map<String, dynamic>> checkStravaStatus(String state) async {
-    final response = await http.get(
+    final response = await apiHttp.get(
       Uri.parse('${ApiConfig.baseUrl}/routes/strava/status/$state'),
       headers: {
         'Content-Type': 'application/json',
@@ -131,7 +132,7 @@ class RouteService {
   }
 
   Future<int> syncStravaActivities() async {
-    final response = await http.post(
+    final response = await apiHttp.post(
       Uri.parse('${ApiConfig.baseUrl}/routes/strava/sync'),
       headers: {
         'Content-Type': 'application/json',
@@ -147,7 +148,7 @@ class RouteService {
   }
 
   Future<void> disconnectStrava() async {
-    final response = await http.post(
+    final response = await apiHttp.post(
       Uri.parse('${ApiConfig.baseUrl}/routes/strava/disconnect'),
       headers: {
         'Content-Type': 'application/json',

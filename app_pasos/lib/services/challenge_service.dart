@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config/api.dart';
 import '../models/challenge.dart';
+import 'package:app_pasos/config/http_client.dart';
 
 Map<String, dynamic> _parseJson(http.Response response) {
   try {
@@ -17,7 +18,7 @@ class ChallengeService {
   ChallengeService(this.token);
 
   Future<Challenge> createChallenge({int duration = 30, int wager = 0}) async {
-    final response = await http.post(
+    final response = await apiHttp.post(
       Uri.parse('${ApiConfig.baseUrl}/challenges'),
       headers: {
         'Content-Type': 'application/json',
@@ -35,7 +36,7 @@ class ChallengeService {
   }
 
   Future<Challenge> joinChallenge(String code) async {
-    final response = await http.post(
+    final response = await apiHttp.post(
       Uri.parse('${ApiConfig.baseUrl}/challenges/join'),
       headers: {
         'Content-Type': 'application/json',
@@ -63,7 +64,7 @@ class ChallengeService {
     final uri = Uri.parse('${ApiConfig.baseUrl}/challenges')
         .replace(queryParameters: queryParams.isNotEmpty ? queryParams : null);
 
-    final response = await http.get(
+    final response = await apiHttp.get(
       uri,
       headers: {
         'Content-Type': 'application/json',
@@ -82,7 +83,7 @@ class ChallengeService {
   }
 
   Future<Map<String, dynamic>> getChallengeDetail(String id) async {
-    final response = await http.get(
+    final response = await apiHttp.get(
       Uri.parse('${ApiConfig.baseUrl}/challenges/$id'),
       headers: {
         'Content-Type': 'application/json',
@@ -99,7 +100,7 @@ class ChallengeService {
   }
 
   Future<void> leaveChallenge(String id) async {
-    final response = await http.post(
+    final response = await apiHttp.post(
       Uri.parse('${ApiConfig.baseUrl}/challenges/$id/leave'),
       headers: {
         'Content-Type': 'application/json',
@@ -114,7 +115,7 @@ class ChallengeService {
   }
 
   Future<void> deleteChallenge(String id) async {
-    final response = await http.delete(
+    final response = await apiHttp.delete(
       Uri.parse('${ApiConfig.baseUrl}/challenges/$id'),
       headers: {
         'Content-Type': 'application/json',
@@ -136,7 +137,7 @@ class ChallengeService {
     final uri = Uri.parse('${ApiConfig.baseUrl}/steps/$challengeId/analytics')
         .replace(queryParameters: queryParams.isNotEmpty ? queryParams : null);
 
-    final response = await http.get(
+    final response = await apiHttp.get(
       uri,
       headers: {
         'Content-Type': 'application/json',

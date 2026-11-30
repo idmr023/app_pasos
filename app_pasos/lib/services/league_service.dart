@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config/api.dart';
+import 'package:app_pasos/config/http_client.dart';
 
 Map<String, dynamic> _parseJson(http.Response response) {
   try {
@@ -22,7 +23,7 @@ class LeagueService {
       };
 
   Future<Map<String, dynamic>> _get(String path, String fallbackError) async {
-    final response = await http
+    final response = await apiHttp
         .get(Uri.parse('${ApiConfig.baseUrl}$path'), headers: _headers)
         .timeout(ApiConfig.timeout);
     final data = _parseJson(response);
@@ -39,7 +40,7 @@ class LeagueService {
       _get('/leagues/history', 'Error al obtener el historial de ligas');
 
   Future<void> ackResult({String? week}) async {
-    final response = await http
+    final response = await apiHttp
         .post(
           Uri.parse('${ApiConfig.baseUrl}/leagues/ack-result'),
           headers: _headers,

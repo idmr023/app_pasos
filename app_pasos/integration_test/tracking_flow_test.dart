@@ -225,15 +225,15 @@ Future<void> _waitForGpsFix(FlutterDriver driver) async {
   final deadline = DateTime.now().add(_waitLong);
   var fixed = false;
   while (!fixed && DateTime.now().isBefore(deadline)) {
-    final speedTxt = await driver.getText(find.byValueKey('trackingSpeedText'));
-    if (!speedTxt.contains('--')) {
+    final paceTxt = await driver.getText(find.byValueKey('trackingPaceText'));
+    if (!paceTxt.contains('--')) {
       fixed = true;
       break;
     }
     await Future<void>.delayed(const Duration(seconds: 2));
   }
   if (fixed) {
-    print('GPS OK: VELOCIDAD transmitida en vivo');
+    print('GPS OK: RITMO transmitido en vivo');
   } else {
     print('WARN GPS: sin fix en ${_waitLong.inSeconds}s '
         '(verifica permisos y señal). El resto del flujo sigue validado.');

@@ -58,11 +58,12 @@ void main() {
     expect(r.km, closeTo(0.5, 0.06));
   });
 
-  test('las etiquetas muestran velocidad y ritmo (min/km) coherentes', () {
-    expect(SimulatedPace.caminar.label, 'Caminata · 5 km/h · ritmo 11:54 /km');
-    expect(SimulatedPace.trotar.label, 'Trote · 10 km/h · ritmo 5:57 /km');
-    expect(SimulatedPace.correr.label, 'Carrera · 13 km/h · ritmo 4:38 /km');
-    expect(SimulatedPace.rapido.label, startsWith('Prueba rápida · 29 km/h · ritmo 2:05 /km'));
+  test('las etiquetas muestran solo el ritmo (min/km)', () {
+    expect(SimulatedPace.caminar.label, 'Caminata · ritmo 11:54 /km');
+    expect(SimulatedPace.trotar.label, 'Trote · ritmo 5:57 /km');
+    expect(SimulatedPace.correr.label, 'Carrera · ritmo 4:38 /km');
+    expect(SimulatedPace.rapido.label, startsWith('Prueba rápida · ritmo 2:05 /km'));
+    expect(SimulatedPace.values.map((p) => p.label), everyElement(isNot(contains('km/h'))));
   });
 
   test('las posiciones simuladas tienen precisión que sí suma km', () {

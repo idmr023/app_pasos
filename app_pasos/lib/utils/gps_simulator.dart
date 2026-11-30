@@ -27,9 +27,9 @@ enum SimulatedPace {
     return '${secPerKm ~/ 60}:${(secPerKm % 60).toString().padLeft(2, '0')}';
   }
 
-  /// "Caminata · 5 km/h · ritmo 11:54 /km"
+  /// "Caminata · ritmo 11:54 /km" (solo ritmo, como se mide al correr).
   String get label {
-    final base = '$title · ${kmh.round()} km/h · ritmo $pace /km';
+    final base = '$title · ritmo $pace /km';
     return this == SimulatedPace.rapido ? '$base (no es humano: solo para ver subir los km)' : base;
   }
 }

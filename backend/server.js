@@ -3,6 +3,7 @@ const http = require('http');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const helmet = require('helmet');
+const compression = require('compression');
 const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = require('express-rate-limit');
 const dns = require('dns');
@@ -72,6 +73,9 @@ app.use(cors(allowedOrigins.length > 0
   ? { origin: allowedOrigins }
   : {}
 ));
+// gzip: el catálogo de ejercicios, historiales y rutas pesan 3–10 veces
+// menos. La app (dart:io) descomprime sola. No afecta a Socket.IO.
+app.use(compression({ threshold: 1024 }));
 app.use(express.json({ limit: '2mb' }));
 
 const apiLimiter = rateLimit({

@@ -2,7 +2,6 @@ import 'package:app_pasos/utils/gpx.dart';
 import 'package:app_pasos/utils/gpx_picker.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:app_pasos/config/api.dart';
 import 'package:app_pasos/config/theme.dart';
@@ -14,6 +13,7 @@ import 'package:provider/provider.dart';
 import 'package:app_pasos/utils/gps_simulator.dart';
 import 'tracking_runner_screen.dart';
 import 'tracking_spectator_screen.dart';
+import 'package:app_pasos/config/http_client.dart';
 
 class LiveHubScreen extends StatefulWidget {
   const LiveHubScreen({super.key});
@@ -45,7 +45,7 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
     try {
       final token = await _storage.read(key: 'auth_token');
       if (token == null) return;
-      final response = await http
+      final response = await apiHttp
           .get(
             Uri.parse('${ApiConfig.baseUrl}/tracking/sessions'),
             headers: {'Authorization': 'Bearer $token'},
@@ -87,7 +87,7 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
       throw Exception('Sesión no válida. Cierra sesión y vuelve a entrar.');
     }
 
-    final response = await http
+    final response = await apiHttp
         .post(
           Uri.parse('${ApiConfig.baseUrl}/tracking/create'),
           headers: {
@@ -131,7 +131,7 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
     final token = await _storage.read(key: 'auth_token');
     if (token == null) return false;
 
-    final response = await http
+    final response = await apiHttp
         .post(
           Uri.parse('${ApiConfig.baseUrl}/tracking/join'),
           headers: {

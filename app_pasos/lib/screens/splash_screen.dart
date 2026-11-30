@@ -1,10 +1,10 @@
-import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../config/theme.dart';
 import '../config/api.dart';
 import '../providers/auth_provider.dart';
 import 'tracking/tracking_spectator_screen.dart';
+import 'package:app_pasos/config/http_client.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -43,7 +43,7 @@ class _SplashScreenState extends State<SplashScreen>
     // Despertar backend con reintentos progresivos (cubre cold start de Render)
     for (int i = 0; i < 4; i++) {
       try {
-        await http.get(
+        await apiHttp.get(
           Uri.parse('${ApiConfig.baseUrl}/health'),
         ).timeout(const Duration(seconds: 6));
         break;

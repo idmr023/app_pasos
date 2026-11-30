@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../config/api.dart';
+import '../config/http_client.dart';
 
 /// Envía los puntos GPS del corredor al backend por HTTP
 /// (`POST /tracking/:roomCode/locations`).
@@ -26,7 +27,7 @@ class LocationUploader {
     Future<Directory?> Function()? queueDir,
     Future<String?> Function()? readToken,
     Duration interval = const Duration(seconds: 5),
-  })  : _client = client ?? http.Client(),
+  })  : _client = client ?? apiHttp,
         _queueDirProvider = queueDir ?? _defaultQueueDir,
         _readToken = readToken ?? _defaultReadToken,
         _interval = interval;

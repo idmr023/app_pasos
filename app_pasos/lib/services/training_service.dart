@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config/api.dart';
 import '../models/training.dart';
+import 'package:app_pasos/config/http_client.dart';
 
 /// Cliente de `/api/training` (ver docs/TRAINING.md).
 class TrainingService {
@@ -29,13 +30,13 @@ class TrainingService {
   }
 
   Future<Map<String, dynamic>> getSummary() async {
-    final res = await http.get(_uri('/summary'), headers: _headers).timeout(ApiConfig.timeout);
+    final res = await apiHttp.get(_uri('/summary'), headers: _headers).timeout(ApiConfig.timeout);
     return _parse(res, 'Error al obtener el resumen');
   }
 
   Future<List<TrainingSession>> getSessions({DateTime? before, int limit = 30}) async {
     final query = {'limit': '$limit', if (before != null) 'before': before.toUtc().toIso8601String()};
-    final res = await http.get(_uri('/sessions', query), headers: _headers).timeout(ApiConfig.timeout);
+    final res = await apiHttp.get(_uri('/sessions', query), headers: _headers).timeout(ApiConfig.timeout);
     final data = _parse(res, 'Error al obtener sesiones');
     return ((data['sessions'] as List?) ?? [])
         .map((e) => TrainingSession.fromJson(e as Map<String, dynamic>))
@@ -43,13 +44,13 @@ class TrainingService {
   }
 
   Future<TrainingSession> getSession(String id) async {
-    final res = await http.get(_uri('/sessions/$id'), headers: _headers).timeout(ApiConfig.timeout);
+    final res = await apiHttp.get(_uri('/sessions/$id'), headers: _headers).timeout(ApiConfig.timeout);
     final data = _parse(res, 'Error al obtener la sesión');
     return TrainingSession.fromJson(data['session'] as Map<String, dynamic>);
   }
 
   Future<String> createSession(Map<String, dynamic> body) async {
-    final res = await http
+    final res = await apiHttp
         .post(_uri('/sessions'), headers: _headers, body: jsonEncode(body))
         .timeout(ApiConfig.timeout);
     final data = _parse(res, 'Error al registrar la sesión', ok: 201);
@@ -57,19 +58,19 @@ class TrainingService {
   }
 
   Future<void> updateSession(String id, Map<String, dynamic> body) async {
-    final res = await http
+    final res = await apiHttp
         .put(_uri('/sessions/$id'), headers: _headers, body: jsonEncode(body))
         .timeout(ApiConfig.timeout);
     _parse(res, 'Error al guardar la sesión');
   }
 
   Future<void> deleteSession(String id) async {
-    final res = await http.delete(_uri('/sessions/$id'), headers: _headers).timeout(ApiConfig.timeout);
+    final res = await apiHttp.delete(_uri('/sessions/$id'), headers: _headers).timeout(ApiConfig.timeout);
     _parse(res, 'Error al eliminar la sesión');
   }
 
   Future<TrainingProfile> updateProfile(Map<String, dynamic> body) async {
-    final res = await http
+    final res = await apiHttp
         .put(_uri('/profile'), headers: _headers, body: jsonEncode(body))
         .timeout(ApiConfig.timeout);
     final data = _parse(res, 'Error al guardar el perfil');
@@ -77,7 +78,7 @@ class TrainingService {
   }
 
   Future<({List<StravaActivityItem> items, bool hasMore})> getStravaActivities(int page) async {
-    final res = await http
+    final res = await apiHttp
         .get(_uri('/strava/activities', {'page': '$page'}), headers: _headers)
         .timeout(ApiConfig.timeout);
     final data = _parse(res, 'Error al obtener actividades de Strava');
@@ -88,7 +89,7 @@ class TrainingService {
   }
 
   Future<({int imported, int failed})> importStrava(List<int> ids) async {
-    final res = await http
+    final res = await apiHttp
         .post(_uri('/strava/import'), headers: _headers, body: jsonEncode({'activityIds': ids}))
         .timeout(const Duration(seconds: 120));
     final data = _parse(res, 'Error al importar desde Strava');

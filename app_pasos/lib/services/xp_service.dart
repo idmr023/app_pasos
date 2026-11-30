@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config/api.dart';
+import 'package:app_pasos/config/http_client.dart';
 
 Map<String, dynamic> _parseJson(http.Response response) {
   try {
@@ -16,7 +17,7 @@ class XpService {
   XpService(this.token);
 
   Future<Map<String, dynamic>> getXp() async {
-    final response = await http.get(
+    final response = await apiHttp.get(
       Uri.parse('${ApiConfig.baseUrl}/xp'),
       headers: {
         'Content-Type': 'application/json',
@@ -32,7 +33,7 @@ class XpService {
   }
 
   Future<Map<String, dynamic>> getRewards() async {
-    final response = await http.get(
+    final response = await apiHttp.get(
       Uri.parse('${ApiConfig.baseUrl}/xp/rewards'),
       headers: {
         'Content-Type': 'application/json',
@@ -48,7 +49,7 @@ class XpService {
   }
 
   Future<Map<String, dynamic>> claimReward(String rewardKey) async {
-    final response = await http.post(
+    final response = await apiHttp.post(
       Uri.parse('${ApiConfig.baseUrl}/xp/claim/$rewardKey'),
       headers: {
         'Content-Type': 'application/json',

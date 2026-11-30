@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:app_pasos/config/api.dart';
 import 'package:app_pasos/config/theme.dart';
@@ -19,6 +18,7 @@ import 'package:app_pasos/utils/gps_simulator.dart';
 import 'package:app_pasos/widgets/pocket_lock_overlay.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:app_pasos/config/http_client.dart';
 
 class TrackingRunnerScreen extends StatefulWidget {
   final String roomCode;
@@ -218,7 +218,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
     // Hasta 3 intentos: en la meta la señal puede ser mala.
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
-        final response = await http
+        final response = await apiHttp
             .post(
               Uri.parse(
                 '${ApiConfig.baseUrl}/tracking/${widget.roomCode}/close',
@@ -324,12 +324,6 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
                 const SizedBox(height: 4),
                 Text(
                   'Ritmo: ${avgPace > 0 ? '${_formatPace(avgPace)} /km' : '--'}',
-                  style: AppTheme.bodyMedium,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Velocidad media: '
-                  '${avgSpeed > 0 ? '${avgSpeed.toStringAsFixed(1)} km/h' : '--'}',
                   style: AppTheme.bodyMedium,
                 ),
                 if (cheersTotal > 0) ...[
@@ -684,16 +678,11 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
                       'Distancia',
                       '${distanceKm.toStringAsFixed(2)} km',
                     ),
-                    _buildMetric(
-                      'Velocidad',
-                      speedKmh == null
-                          ? '--'
-                          : '${speedKmh.toStringAsFixed(1)} km/h',
-                      valueKey: const ValueKey('trackingSpeedText'),
-                    ),
+                    // Solo ritmo (min/km), no km/h: es como se mide al correr.
                     _buildMetric(
                       'Ritmo',
                       pace > 0 ? '${_formatPace(pace)} /km' : '--',
+                      valueKey: const ValueKey('trackingPaceText'),
                     ),
                   ],
                 ),
