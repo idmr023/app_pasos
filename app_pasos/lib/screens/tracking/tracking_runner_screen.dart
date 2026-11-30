@@ -610,7 +610,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
             color: AppTheme.secondary,
             text:
                 provider.pendingLocations > 0
-                    ? 'Sin internet: ${provider.pendingLocations} puntos guardados, se enviarán al reconectar.'
+                    ? 'Señal débil: ${provider.pendingLocations} puntos guardados, se enviarán al reconectar.'
                     : 'Reconectando… tu carrera se sigue grabando.',
           ),
         // Dashboard de métricas en vivo

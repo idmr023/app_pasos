@@ -432,15 +432,26 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
       _listenToSocket();
 
       // Conectar socket como corredor (espera la conexión real)
-      await _wsService.connect(roomCode: roomCode, isRunner: true);
+      // Con datos móviles el primer intento puede fallar aunque haya señal.
+      // Si no es un problema de sesión, la carrera arranca igual: los puntos
+      // se guardan en la cola offline y el socket sigue reintentando solo.
+      try {
+        await _wsService.connect(roomCode: roomCode, isRunner: true);
+      } catch (e) {
+        if ('$e'.contains('Authentication error') ||
+            '$e'.contains('No hay token')) {
+          rethrow;
+        }
+        debugPrint('[Tracking] Socket aún sin conexión, se graba offline: $e');
+      }
       // No marcar como conectado a ciegas: si el socket se desconectó
       // inmediatamente después del handshake, esto causaría un estado
       // inconsistente donde la UI cree que hay conexión pero no la hay.
       _isConnected = _wsService.isConnected;
       if (!_isConnected) {
         _setNotice(
-          'Conexión inestable: el socket se cayó tras conectar. '
-          'Se reintentará automáticamente.',
+          'Señal débil: tu carrera se está grabando y se enviará a tus '
+          'espectadores apenas se recupere la conexión.',
         );
       }
 
