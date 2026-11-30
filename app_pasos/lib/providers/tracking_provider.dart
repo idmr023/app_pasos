@@ -10,6 +10,7 @@ import '../config/api.dart';
 import '../models/power_up.dart';
 import '../services/websocket_service.dart';
 import '../services/location_service.dart';
+import '../services/location_uploader.dart';
 import '../services/error_messages.dart';
 import '../services/tts_service.dart';
 import '../utils/distance_accumulator.dart';
@@ -71,6 +72,8 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
   Timer? _gpsWatchdog;
   bool _gpsStale = false;
   int _pendingLocations = 0;
+  bool _uploadFailing = false;
+  final LocationUploader _uploader = LocationUploader.instance;
 
   // --- Ruta planificada (GPX) ---
   GpxRoute? _plannedRoute;
@@ -80,7 +83,23 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   TrackingProvider() {
     WidgetsBinding.instance.addObserver(this);
+    _uploader.pendingCount.addListener(_onUploaderChanged);
+    _uploader.lastUploadFailed.addListener(_onUploaderChanged);
   }
+
+  void _onUploaderChanged() {
+    if (_role != TrackingRole.runner) return;
+    final pending = _uploader.pending;
+    final failing = _uploader.lastUploadFailed.value;
+    if (pending == _pendingLocations && failing == _uploadFailing) return;
+    _pendingLocations = pending;
+    _uploadFailing = failing;
+    notifyListeners();
+  }
+
+  /// Sube puntos de carreras anteriores que quedaron guardados en el
+  /// celular (la app se cerró o no había red al terminar).
+  Future<void> uploadSavedLocations() => _uploader.drainOrphans();
 
   /// Sin fix GPS hace > 45 s (el tiempo sigue corriendo; los km se
   /// recuperan en línea recta cuando vuelve la señal).
@@ -88,6 +107,9 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Puntos guardados sin conexión que aún no llegaron al servidor.
   int get pendingLocations => _pendingLocations;
+
+  /// La última subida de puntos del corredor falló (sin datos / señal débil).
+  bool get uploadFailing => _uploadFailing;
 
   GpxRoute? get plannedRoute => _plannedRoute;
   RouteProgress? get routeProgress => _routeProgress;
@@ -207,8 +229,8 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Antes de cerrar la carrera: entrega los puntos guardados sin señal.
   Future<bool> flushPendingLocations() async {
-    final ok = await _wsService.flushPendingLocations();
-    _pendingLocations = _wsService.pendingLocations;
+    final ok = await _uploader.flush();
+    _pendingLocations = _uploader.pending;
     return ok;
   }
 
@@ -414,9 +436,14 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
     _lastAcceptedPositionTime = null;
     _gpsStale = false;
     _pendingLocations = 0;
+    _uploadFailing = false;
     _plannedRoute = null;
     _routeProgress = null;
     _locationService.stopTracking();
+    // Los puntos se suben por HTTP con cola en disco, independiente del
+    // socket (que queda para chat y ánimos).
+    await _uploader.start(roomCode);
+    _pendingLocations = _uploader.pending;
 
     try {
       // Inicializar TTS de forma best-effort: un fallo del motor de voz
@@ -434,7 +461,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
       // Conectar socket como corredor (espera la conexión real)
       // Con datos móviles el primer intento puede fallar aunque haya señal.
       // Si no es un problema de sesión, la carrera arranca igual: los puntos
-      // se guardan en la cola offline y el socket sigue reintentando solo.
+      // van por HTTP (cola en disco) y el socket sigue reintentando solo.
       try {
         await _wsService.connect(roomCode: roomCode, isRunner: true);
       } catch (e) {
@@ -450,8 +477,8 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
       _isConnected = _wsService.isConnected;
       if (!_isConnected) {
         _setNotice(
-          'Señal débil: tu carrera se está grabando y se enviará a tus '
-          'espectadores apenas se recupere la conexión.',
+          'Señal débil: tu carrera se está grabando. El chat y los ánimos '
+          'llegarán cuando se recupere la conexión.',
         );
       }
 
@@ -547,8 +574,8 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
       'timestamp': data['timestamp'],
     });
 
-    _wsService.sendLocation(data);
-    _pendingLocations = _wsService.pendingLocations;
+    _uploader.add(data);
+    _pendingLocations = _uploader.pending;
     notifyListeners();
   }
 
@@ -857,6 +884,9 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
         break;
 
       case 'locationUpdate':
+        // El corredor ya tiene sus puntos: el eco del servidor (subida HTTP)
+        // duplicaría el recorrido.
+        if (_role == TrackingRole.runner) break;
         if (data is Map) {
           _currentRunnerLocation = {
             'latitude': data['latitude'],
@@ -882,6 +912,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
 
       case 'locationBatch':
         // Puntos que el corredor guardó sin señal y envió al reconectar.
+        if (_role == TrackingRole.runner) break;
         if (data is Map && data['points'] is List) {
           final points = (data['points'] as List).whereType<Map>().toList();
           for (final p in points) {
@@ -925,13 +956,6 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
           _finalStats = null;
           _setNotice('El corredor recuperó la señal: la carrera continúa');
           _loadRouteHistory();
-        }
-        break;
-
-      case 'pendingLocations':
-        if (data is int) {
-          _pendingLocations = data;
-          notifyListeners();
         }
         break;
 
@@ -1118,6 +1142,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// [notify] = false cuando se llama desde `dispose()` de una pantalla:
   /// notificar con el árbol de widgets bloqueado lanza una aserción.
   void leaveRoom({bool notify = true}) {
+    final wasRunner = _role == TrackingRole.runner;
     stopTracking();
     _notice = null;
     _error = null;
@@ -1126,6 +1151,10 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
     _wsService.disconnect();
     _isConnected = false;
     _role = null;
+    // Lo que no se subió queda en disco y se envía en la próxima apertura.
+    // Va después de `_role = null` para que el listener del uploader no
+    // notifique (leaveRoom puede llamarse desde dispose()).
+    if (wasRunner) _uploader.stop();
     _roomCode = null;
     _isRunner = false;
     _trackingStopped = false;
@@ -1137,6 +1166,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
     _currentDistance = 0;
     _distanceAcc.reset();
     _pendingLocations = 0;
+    _uploadFailing = false;
     _plannedRoute = null;
     _routeProgress = null;
     _sessionStartedAt = null;
@@ -1151,6 +1181,9 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _uploader.pendingCount.removeListener(_onUploaderChanged);
+    _uploader.lastUploadFailed.removeListener(_onUploaderChanged);
+    if (_role == TrackingRole.runner) _uploader.stop();
     _powerUpController.close();
     _socketSubscription?.cancel();
     _positionSubscription?.cancel();

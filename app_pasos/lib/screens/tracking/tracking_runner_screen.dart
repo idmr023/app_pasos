@@ -492,7 +492,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
                               ? null
                               : p.routeProgress!.remainingMeters / 1000,
                       gpsStale: p.gpsStale,
-                      offline: !p.isConnected || p.pendingLocations > 20,
+                      offline: p.uploadFailing || p.pendingLocations > 20,
                       onUnlock: () => setState(() => _pocketLocked = false),
                     ),
               ),
@@ -604,14 +604,20 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
             text:
                 'Sin señal GPS. El tiempo sigue; los km se recuperan al volver la señal.',
           ),
-        if (!provider.isConnected || provider.pendingLocations > 20)
+        // Los puntos van por HTTP con cola en disco: el aviso depende de esas
+        // subidas, no del socket (que solo lleva chat y ánimos).
+        if (provider.uploadFailing || provider.pendingLocations > 20)
           _StatusBanner(
             icon: Icons.cloud_off,
             color: AppTheme.secondary,
             text:
-                provider.pendingLocations > 0
-                    ? 'Señal débil: ${provider.pendingLocations} puntos guardados, se enviarán al reconectar.'
-                    : 'Reconectando… tu carrera se sigue grabando.',
+                'Señal débil: ${provider.pendingLocations} puntos guardados en tu celular, se enviarán solos al volver la señal.',
+          )
+        else if (!provider.isConnected)
+          const _StatusBanner(
+            icon: Icons.chat_bubble_outline,
+            color: AppTheme.secondary,
+            text: 'Reconectando chat y ánimos… tu carrera se envía normal.',
           ),
         // Dashboard de métricas en vivo
         Padding(

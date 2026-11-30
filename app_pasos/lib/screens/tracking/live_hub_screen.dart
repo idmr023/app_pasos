@@ -8,6 +8,9 @@ import 'package:app_pasos/config/api.dart';
 import 'package:app_pasos/config/theme.dart';
 import 'package:app_pasos/services/error_messages.dart';
 import 'package:app_pasos/widgets/location_permission_gate.dart';
+import 'package:app_pasos/widgets/battery_optimization_prompt.dart';
+import 'package:app_pasos/providers/tracking_provider.dart';
+import 'package:provider/provider.dart';
 import 'tracking_runner_screen.dart';
 import 'tracking_spectator_screen.dart';
 
@@ -28,6 +31,11 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
   void initState() {
     super.initState();
     _loadPastSessions();
+    // Puntos de carreras anteriores que quedaron en el celular (la app se
+    // cerró o no había señal al terminar): se suben en segundo plano.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<TrackingProvider>().uploadSavedLocations();
+    });
   }
 
   Future<void> _loadPastSessions() async {
@@ -156,6 +164,10 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
       setState(() => _isLoading = false);
       return;
     }
+    // Sin cable, el ahorro de batería de Android puede cortar el GPS o los
+    // datos a mitad de carrera. Se ofrece la excepción (nunca bloquea).
+    await ensureBatteryOptimizationExemption(context);
+    if (!mounted) return;
     // Ruta planificada opcional (.gpx): los espectadores verán cuánto falta.
     final choice = await showDialog<String>(
       context: context,

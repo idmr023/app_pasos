@@ -10,6 +10,7 @@ const { finalizeSession } = require('../utils/finalizeTracking');
 const { clearRoomSession, setSessionIdForRoom } = require('../utils/roomSessions');
 const { getCheersRecap, getCheerCountsByRoom } = require('../utils/powerUps');
 const { normalizePlannedRoute, samplePoints } = require('../utils/plannedRoute');
+const { normalizeBatch, shouldReopenSession, ingestLocationBatch } = require('../utils/locationIngest');
 
 // Generar código de sala único (6 caracteres)
 function generateRoomCode() {
@@ -211,6 +212,58 @@ router.delete('/:roomCode/route', auth, async (req, res) => {
 });
 
 // Terminar sesión
+// Lote de puntos GPS del corredor. Es la vía principal de la app: cada
+// subida es una petición corta e idempotente que se reintenta sola, mucho
+// más estable con datos móviles que mantener un socket abierto.
+router.post('/:roomCode/locations', auth, async (req, res) => {
+  try {
+    const roomCode = req.params.roomCode.toUpperCase();
+    const session = await TrackingSession.findOne({ code: roomCode });
+    if (!session) {
+      return res.status(404).json({ error: 'Sala no encontrada' });
+    }
+    if (session.runner.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ error: 'Solo el corredor puede enviar ubicaciones' });
+    }
+
+    const points = normalizeBatch(req.body?.points);
+    if (points.length === 0) return res.json({ ok: true, count: 0 });
+
+    const io = req.app.get('io');
+    const emit = (event, payload) => { if (io) io.to(roomCode).emit(event, payload); };
+
+    // Sala cerrada por desconexión larga y el corredor sigue corriendo:
+    // se reabre (igual que al reconectar el socket).
+    if (shouldReopenSession(session, points)) {
+      session.status = 'active';
+      session.autoClosed = false;
+      session.endedAt = undefined;
+      await session.save();
+      setSessionIdForRoom(session.code, session._id);
+      emit('trackingResumed', { message: 'El corredor recuperó la conexión' });
+    }
+
+    const count = await ingestLocationBatch({
+      roomCode,
+      runnerId: req.user._id,
+      points,
+      TrackingSession,
+      TrackingLocation,
+      emit,
+    });
+
+    const touchRunner = req.app.get('touchRunner');
+    if (session.status === 'active' && typeof touchRunner === 'function') {
+      touchRunner(roomCode, req.user._id);
+    }
+
+    res.json({ ok: true, count });
+  } catch (error) {
+    console.error('Error guardando lote de ubicaciones:', error);
+    res.status(500).json({ error: 'Error guardando ubicaciones' });
+  }
+});
+
 router.post('/:roomCode/close', auth, async (req, res) => {
   try {
     const { roomCode } = req.params;

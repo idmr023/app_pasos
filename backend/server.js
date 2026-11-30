@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const { ipKeyGenerator } = require('express-rate-limit');
 const dns = require('dns');
 require('dotenv').config();
 
@@ -29,7 +30,8 @@ const TrackingSession = require('./models/TrackingSession');
 const TrackingLocation = require('./models/TrackingLocation');
 const LiveMessage = require('./models/LiveMessage');
 const { finalizeSession } = require('./utils/finalizeTracking');
-const { normalizeLocationPoint, samplePoints } = require('./utils/plannedRoute');
+const { normalizeLocationPoint } = require('./utils/plannedRoute');
+const { normalizeBatch, ingestLocationBatch } = require('./utils/locationIngest');
 const {
   getSessionIdForRoom,
   clearRoomSession,
@@ -78,9 +80,24 @@ const apiLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Demasiadas peticiones, intenta de nuevo en unos minutos' },
+  // El corredor sube su GPS cada pocos segundos: tiene su propio límite
+  // abajo (con datos móviles muchos usuarios comparten IP por CGNAT).
+  skip: (req) => LOCATIONS_PATH.test(req.path),
+});
+
+const LOCATIONS_PATH = /^\/tracking\/[^/]+\/locations\/?$/;
+const locationsLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  // Por usuario (token), no por IP.
+  keyGenerator: (req) => req.header('Authorization') || ipKeyGenerator(req.ip),
+  message: { error: 'Demasiadas subidas de ubicación' },
 });
 
 app.use('/api', apiLimiter);
+app.use('/api/tracking/:roomCode/locations', locationsLimiter);
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -153,7 +170,6 @@ const runnerTimers = {};
 // Carreras largas con mala señal (arena, cerros): 20 min de gracia antes de
 // cerrar la sala; si el corredor vuelve después, se reabre (autoClosed).
 const runnerDisconnectGraceMs = Number(process.env.RUNNER_GRACE_MS) || 20 * 60 * 1000;
-const MAX_BATCH_POINTS = 500;
 
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -168,6 +184,46 @@ const io = new Server(server, {
   pingTimeout: 20000,
   pingInterval: 20000,
 });
+
+// Cierre automático de la sala si el corredor desaparece. Se programa al
+// caerse su socket y se reprograma con cada lote de puntos que llega por
+// HTTP: si el socket murió pero los puntos siguen llegando, la carrera sigue
+// viva y la sala no se cierra.
+function scheduleRunnerClose(roomCode, userId) {
+  const timerKey = `${roomCode}:${userId}`;
+  if (runnerTimers[timerKey]) clearTimeout(runnerTimers[timerKey]);
+  runnerTimers[timerKey] = setTimeout(async () => {
+    delete runnerTimers[timerKey];
+    try {
+      // Si el 'disconnect' de un socket viejo llegó después de que el
+      // corredor ya se reconectó con otro, no cerrar la sala.
+      const inRoom = await io.in(roomCode).fetchSockets();
+      if (inRoom.some((s) => s.handshake?.query?.isRunner === 'true')) return;
+      const session = await TrackingSession.findOne({ code: roomCode });
+      if (session && session.status === 'active') {
+        await finalizeSession(session, { autoClosed: true });
+        clearRoomSession(roomCode);
+        io.to(roomCode).emit('trackingStopped', {
+          message: 'El corredor perdió la conexión. Si vuelve, la carrera continúa.',
+          totalDistance: session.totalDistance,
+          avgSpeed: session.avgSpeed,
+          maxSpeed: session.maxSpeed,
+          avgPace: session.avgPace,
+          pointCount: session.pointCount,
+        });
+      }
+    } catch (err) {
+      console.error('Error en runner disconnect timeout:', err);
+    }
+  }, runnerDisconnectGraceMs);
+}
+
+/** Llamado por la ruta HTTP de ubicaciones: el corredor sigue activo. */
+function touchRunner(roomCode, userId) {
+  const timerKey = `${roomCode}:${userId}`;
+  if (runnerTimers[timerKey]) scheduleRunnerClose(roomCode, userId);
+}
+app.set('touchRunner', touchRunner);
 
 // Exponer io a las rutas Express (p.ej. /tracking/:roomCode/close) para
 // poder notificar a los espectadores en tiempo real al cerrar una sesión.
@@ -298,43 +354,26 @@ io.on('connection', (socket) => {
   // Evento: lote de ubicaciones con ack (corredor). La app encola todos los
   // puntos y los envía así; sin señal se acumulan y llegan al reconectar.
   // Idempotente: un lote reenviado (ack perdido) no duplica puntos.
+  // Vía antigua (apps anteriores): la app actual envía por HTTP
+  // POST /api/tracking/:roomCode/locations, que usa la misma ingesta.
   socket.on('locationBatch', async (data, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
     if (socket.handshake.query?.isRunner !== 'true') {
       return reply({ ok: false, error: 'Solo el corredor' });
     }
-    const raw = data && Array.isArray(data.points) ? data.points.slice(0, MAX_BATCH_POINTS) : [];
-    const points = raw.map(normalizeLocationPoint).filter(Boolean);
+    const points = normalizeBatch(data?.points);
     if (points.length === 0) return reply({ ok: true, count: 0 });
 
     try {
-      const sessionId = await getSessionIdForRoom(socket.roomCode, TrackingSession);
-      const stamps = points.map((p) => new Date(p.timestamp));
-      const existing = await TrackingLocation.find({
+      const count = await ingestLocationBatch({
         roomCode: socket.roomCode,
-        timestamp: { $in: stamps },
-      }).select('timestamp -_id').lean();
-      const seen = new Set(existing.map((e) => new Date(e.timestamp).getTime()));
-      const fresh = points.filter((p) => !seen.has(p.timestamp));
-
-      if (fresh.length > 0) {
-        await TrackingLocation.insertMany(
-          fresh.map((p) => ({
-            ...p,
-            roomCode: socket.roomCode,
-            session: sessionId,
-            runner: socket.userId,
-            timestamp: new Date(p.timestamp),
-          })),
-          { ordered: false },
-        );
-        if (fresh.length === 1) {
-          socket.to(socket.roomCode).emit('locationUpdate', fresh[0]);
-        } else {
-          socket.to(socket.roomCode).emit('locationBatch', { points: samplePoints(fresh, 300) });
-        }
-      }
-      reply({ ok: true, count: fresh.length });
+        runnerId: socket.userId,
+        points,
+        TrackingSession,
+        TrackingLocation,
+        emit: (event, payload) => socket.to(socket.roomCode).emit(event, payload),
+      });
+      reply({ ok: true, count });
     } catch (err) {
       console.error('Error saving location batch:', err);
       reply({ ok: false, error: 'Error guardando ubicaciones' });
@@ -503,31 +542,7 @@ io.on('connection', (socket) => {
     });
 
     if (socket.isRunner) {
-      const timerKey = `${socket.roomCode}:${socket.userId}`;
-      runnerTimers[timerKey] = setTimeout(async () => {
-        delete runnerTimers[timerKey];
-        try {
-          // Si el 'disconnect' de un socket viejo llegó después de que el
-          // corredor ya se reconectó con otro, no cerrar la sala.
-          const inRoom = await io.in(socket.roomCode).fetchSockets();
-          if (inRoom.some((s) => s.handshake?.query?.isRunner === 'true')) return;
-          const session = await TrackingSession.findOne({ code: socket.roomCode });
-          if (session && session.status === 'active') {
-            await finalizeSession(session, { autoClosed: true });
-            clearRoomSession(socket.roomCode);
-            io.to(socket.roomCode).emit('trackingStopped', {
-              message: 'El corredor perdió la conexión. Si vuelve, la carrera continúa.',
-              totalDistance: session.totalDistance,
-              avgSpeed: session.avgSpeed,
-              maxSpeed: session.maxSpeed,
-              avgPace: session.avgPace,
-              pointCount: session.pointCount,
-            });
-          }
-        } catch (err) {
-          console.error('Error en runner disconnect timeout:', err);
-        }
-      }, runnerDisconnectGraceMs);
+      scheduleRunnerClose(socket.roomCode, socket.userId);
     }
   });
 });
