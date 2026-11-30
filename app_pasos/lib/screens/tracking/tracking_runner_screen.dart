@@ -15,6 +15,7 @@ import 'package:app_pasos/screens/share_aura/cover_editor_screen.dart';
 import 'package:app_pasos/services/error_messages.dart';
 import 'package:app_pasos/utils/gpx.dart';
 import 'package:app_pasos/utils/gpx_picker.dart';
+import 'package:app_pasos/utils/gps_simulator.dart';
 import 'package:app_pasos/widgets/pocket_lock_overlay.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
@@ -24,6 +25,7 @@ class TrackingRunnerScreen extends StatefulWidget {
   final bool isRunner;
   final double goalDistance; // Meta en km (0 = sin meta)
   final GpxRoute? plannedRoute; // Ruta .gpx elegida antes de empezar
+  final SimulatedPace? simulation; // != null: GPS simulado (modo desarrollo)
 
   const TrackingRunnerScreen({
     super.key,
@@ -31,6 +33,7 @@ class TrackingRunnerScreen extends StatefulWidget {
     required this.isRunner,
     this.goalDistance = 5.0,
     this.plannedRoute,
+    this.simulation,
   });
 
   @override
@@ -66,6 +69,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
         widget.goalDistance,
         widget.isRunner,
         plannedRoute: widget.plannedRoute,
+        simulation: widget.simulation,
       );
     } catch (e) {
       if (!mounted) return;
@@ -604,6 +608,22 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
             text:
                 'Sin señal GPS. El tiempo sigue; los km se recuperan al volver la señal.',
           ),
+        if (provider.isSimulated)
+          const _StatusBanner(
+            icon: Icons.science_outlined,
+            color: AppTheme.gold,
+            text: 'MODO PRUEBA: recorrido simulado, no es tu GPS real.',
+          ),
+        // GPS impreciso: el mapa se mueve pero esos puntos no suman km.
+        if (!provider.gpsStale &&
+            (provider.lastGpsAccuracy ?? 0) > provider.maxAccuracyForDistance)
+          _StatusBanner(
+            icon: Icons.gps_not_fixed,
+            color: AppTheme.gold,
+            text:
+                'GPS impreciso (±${provider.lastGpsAccuracy!.round()} m): estos puntos no suman km. '
+                'Sal a cielo abierto o saca el celular del bolsillo un momento.',
+          ),
         // Los puntos van por HTTP con cola en disco: el aviso depende de esas
         // subidas, no del socket (que solo lleva chat y ánimos).
         if (provider.uploadFailing || provider.pendingLocations > 20)
@@ -702,6 +722,14 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
                         ),
                       ),
                     ),
+                ],
+                if (hasGps && provider.lastGpsAccuracy != null) ...[
+                  const SizedBox(height: 12),
+                  _GpsAccuracyLabel(
+                    accuracy: provider.lastGpsAccuracy!,
+                    maxForDistance: provider.maxAccuracyForDistance,
+                    ignored: provider.fixesTooImprecise,
+                  ),
                 ],
                 if (!hasGps) ...[
                   const SizedBox(height: 14),
@@ -880,6 +908,41 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
 
 /// Recap de ánimos para el resumen de fin de carrera: conteo por tipo, top
 /// supporters y algunos ánimos de voz.
+/// "GPS ±8 m" con color según si ese fix suma km o no. Ayuda a entender en
+/// la calle por qué la distancia no sube.
+class _GpsAccuracyLabel extends StatelessWidget {
+  final double accuracy;
+  final double maxForDistance;
+  final int ignored;
+  const _GpsAccuracyLabel({
+    required this.accuracy,
+    required this.maxForDistance,
+    required this.ignored,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = accuracy <= 15
+        ? AppTheme.tertiary
+        : accuracy <= maxForDistance
+            ? AppTheme.gold
+            : AppTheme.error;
+    return Row(
+      key: const ValueKey('gpsAccuracyLabel'),
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.gps_fixed, size: 14, color: color),
+        const SizedBox(width: 6),
+        Text(
+          'GPS ±${accuracy.round()} m'
+          '${ignored > 0 ? ' · $ignored puntos sin sumar' : ''}',
+          style: TextStyle(color: color, fontSize: 11, letterSpacing: 0.5),
+        ),
+      ],
+    );
+  }
+}
+
 class _StatusBanner extends StatelessWidget {
   final IconData icon;
   final Color color;

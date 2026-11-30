@@ -11,6 +11,7 @@ import 'package:app_pasos/widgets/location_permission_gate.dart';
 import 'package:app_pasos/widgets/battery_optimization_prompt.dart';
 import 'package:app_pasos/providers/tracking_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:app_pasos/utils/gps_simulator.dart';
 import 'tracking_runner_screen.dart';
 import 'tracking_spectator_screen.dart';
 
@@ -80,7 +81,7 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
   }
 
   /// Devuelve el roomCode creado, o lanza con un mensaje apto para el usuario.
-  Future<String> _createTrackingSession() async {
+  Future<String> _createTrackingSession({String title = 'Carrera en Vivo'}) async {
     final token = await _storage.read(key: 'auth_token');
     if (token == null) {
       throw Exception('Sesión no válida. Cierra sesión y vuelve a entrar.');
@@ -93,7 +94,7 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
             'Content-Type': 'application/json',
             'Authorization': 'Bearer $token',
           },
-          body: json.encode({'title': 'Carrera en Vivo', 'isPublic': true}),
+          body: json.encode({'title': title, 'isPublic': true}),
         )
         .timeout(ApiConfig.timeout);
 
@@ -152,22 +153,54 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
     );
   }
 
-  Future<void> _startAsRunner() async {
+  /// Modo de prueba (solo builds de desarrollo): elige el ritmo y arranca
+  /// una carrera con GPS simulado, sin tener que salir a caminar.
+  Future<void> _startSimulated() async {
+    final pace = await showDialog<SimulatedPace>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        backgroundColor: AppTheme.surface,
+        title: const Text('Recorrido simulado'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+              'Genera puntos GPS falsos (con ruido realista) desde tu última '
+              'ubicación conocida. Si cargas un GPX, sigue esa ruta. Todo lo '
+              'demás es real: km, subida al servidor y mapa del espectador.',
+              style: TextStyle(color: Colors.white70, fontSize: 13),
+            ),
+          ),
+          for (final p in SimulatedPace.values)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, p),
+              child: Text(p.label),
+            ),
+        ],
+      ),
+    );
+    if (pace == null || !mounted) return;
+    await _startAsRunner(simulation: pace);
+  }
+
+  Future<void> _startAsRunner({SimulatedPace? simulation}) async {
     // Crear sesión real en el backend para obtener un roomCode válido
     // y arrancar la grabación de inmediato (sin elegir meta previa).
     // Antes de crear la sala: verificar GPS/permisos y explicar lo que falte.
     if (_isLoading) return;
     setState(() => _isLoading = true);
-    final canTrack = await ensureTrackingLocationAccess(context);
-    if (!mounted) return;
-    if (!canTrack) {
-      setState(() => _isLoading = false);
-      return;
+    if (simulation == null) {
+      final canTrack = await ensureTrackingLocationAccess(context);
+      if (!mounted) return;
+      if (!canTrack) {
+        setState(() => _isLoading = false);
+        return;
+      }
+      // Sin cable, el ahorro de batería de Android puede cortar el GPS o los
+      // datos a mitad de carrera. Se ofrece la excepción (nunca bloquea).
+      await ensureBatteryOptimizationExemption(context);
+      if (!mounted) return;
     }
-    // Sin cable, el ahorro de batería de Android puede cortar el GPS o los
-    // datos a mitad de carrera. Se ofrece la excepción (nunca bloquea).
-    await ensureBatteryOptimizationExemption(context);
-    if (!mounted) return;
     // Ruta planificada opcional (.gpx): los espectadores verán cuánto falta.
     final choice = await showDialog<String>(
       context: context,
@@ -213,7 +246,9 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
     String? roomCode;
     String? errorMsg;
     try {
-      roomCode = await _createTrackingSession();
+      roomCode = await _createTrackingSession(
+        title: simulation == null ? 'Carrera en Vivo' : 'Prueba simulada',
+      );
     } on Exception catch (e) {
       debugPrint('[Tracking] Error creando sala: $e');
       errorMsg = friendlyTrackingError(e);
@@ -238,6 +273,7 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
               isRunner: true,
               goalDistance: 0, // Sin meta: se muestra la distancia en vivo
               plannedRoute: plannedRoute,
+              simulation: simulation,
             ),
       ),
     ).then((_) => _loadPastSessions());
@@ -341,7 +377,7 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
                   ),
                   const SizedBox(height: 48),
                   ElevatedButton.icon(
-                    onPressed: _isLoading ? null : _startAsRunner,
+                    onPressed: _isLoading ? null : () => _startAsRunner(),
                     style: ElevatedButton.styleFrom(
                       minimumSize: const Size(double.infinity, 56),
                       backgroundColor: AppTheme.primary,
@@ -360,6 +396,15 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
                       ),
                     ),
                   ),
+                  if (GpsSimulator.isAvailable) ...[
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      key: const ValueKey('startSimulatedRun'),
+                      onPressed: _isLoading ? null : _startSimulated,
+                      icon: const Icon(Icons.science_outlined, size: 18),
+                      label: const Text('Probar con recorrido simulado (modo desarrollo)'),
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   OutlinedButton.icon(
                     onPressed: _isLoading ? null : _joinAsSpectator,

@@ -14,6 +14,7 @@ import '../services/location_uploader.dart';
 import '../services/error_messages.dart';
 import '../services/tts_service.dart';
 import '../utils/distance_accumulator.dart';
+import '../utils/gps_simulator.dart';
 import '../utils/gpx.dart';
 
 enum TrackingRole { runner, spectator }
@@ -75,6 +76,11 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool _uploadFailing = false;
   final LocationUploader _uploader = LocationUploader.instance;
 
+  // --- Diagnóstico GPS y modo de prueba ---
+  double? _lastGpsAccuracy; // precisión (m) del último fix recibido
+  int _fixesTooImprecise = 0; // fixes que no suman km por precisión > 30 m
+  GpsSimulator? _simulator; // != null: recorrido simulado (solo desarrollo)
+
   // --- Ruta planificada (GPX) ---
   GpxRoute? _plannedRoute;
   RouteProgress? _routeProgress;
@@ -110,6 +116,21 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   /// La última subida de puntos del corredor falló (sin datos / señal débil).
   bool get uploadFailing => _uploadFailing;
+
+  /// Precisión en metros del último fix GPS (null = aún sin fix).
+  double? get lastGpsAccuracy => _lastGpsAccuracy;
+
+  /// Fixes recibidos que no sumaron km por ser demasiado imprecisos.
+  int get fixesTooImprecise => _fixesTooImprecise;
+
+  /// Precisión máxima (m) para que un fix sume distancia.
+  double get maxAccuracyForDistance => _distanceAcc.maxAccuracyForDistance;
+
+  /// La carrera actual usa un recorrido simulado (modo de prueba).
+  bool get isSimulated => _simulator != null;
+
+  Stream<Position> _openGpsStream() =>
+      _simulator?.stream() ?? _locationService.startTracking();
 
   GpxRoute? get plannedRoute => _plannedRoute;
   RouteProgress? get routeProgress => _routeProgress;
@@ -259,7 +280,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
     debugPrint('[Tracking] Reiniciando stream GPS (sin fixes)');
     await _locationService.stopTracking();
     await _positionSubscription?.cancel();
-    _positionSubscription = _locationService.startTracking().listen(
+    _positionSubscription = _openGpsStream().listen(
       _sendPositionAsRunner,
       onError: (e) => _setNotice('Error de GPS: $e'),
     );
@@ -406,8 +427,21 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
     double goal,
     bool isRunner, {
     GpxRoute? plannedRoute,
+    SimulatedPace? simulation,
   }) async {
     _role = TrackingRole.runner;
+    _lastGpsAccuracy = null;
+    _fixesTooImprecise = 0;
+    _simulator = null;
+    if (simulation != null && GpsSimulator.isAvailable) {
+      _simulator = GpsSimulator(
+        pace: simulation,
+        path: plannedRoute != null && plannedRoute.points.length >= 2
+            ? plannedRoute.points
+            : GpsSimulator.loopAround(await _simulationStart()),
+        loop: plannedRoute == null,
+      );
+    }
     _roomCode = roomCode;
     _isRunner = isRunner;
     _isTracking = true;
@@ -483,7 +517,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
 
       // Iniciar GPS y reenviar posiciones por socket
-      _positionSubscription = _locationService.startTracking().listen(
+      _positionSubscription = _openGpsStream().listen(
         _sendPositionAsRunner,
         onError: (e) => _setNotice('Error de GPS: ${friendlyTrackingError(e)}'),
       );
@@ -516,8 +550,25 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   DateTime? _lastAcceptedPositionTime;
 
+  /// Punto de partida de la simulación: la última posición conocida del
+  /// celular (para que el mapa muestre tu zona) o un punto por defecto.
+  Future<GpxPoint> _simulationStart() async {
+    try {
+      final last = await Geolocator.getLastKnownPosition()
+          .timeout(const Duration(seconds: 3));
+      if (last != null) return GpxPoint(last.latitude, last.longitude);
+    } catch (_) {}
+    return GpsSimulator.defaultStart;
+  }
+
   void _sendPositionAsRunner(Position position) {
     _lastFixAt = DateTime.now();
+    if (position.accuracy.isFinite && position.accuracy > 0) {
+      _lastGpsAccuracy = position.accuracy;
+      if (position.accuracy > _distanceAcc.maxAccuracyForDistance) {
+        _fixesTooImprecise++;
+      }
+    }
     if (_gpsStale) {
       _gpsStale = false;
       notifyListeners();
@@ -1155,6 +1206,9 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
     // Va después de `_role = null` para que el listener del uploader no
     // notifique (leaveRoom puede llamarse desde dispose()).
     if (wasRunner) _uploader.stop();
+    _simulator = null;
+    _lastGpsAccuracy = null;
+    _fixesTooImprecise = 0;
     _roomCode = null;
     _isRunner = false;
     _trackingStopped = false;
