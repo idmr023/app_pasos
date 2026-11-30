@@ -59,8 +59,14 @@ class _TrackingNoticeListenerState extends State<TrackingNoticeListener> {
 
   @override
   Widget build(BuildContext context) {
-    final showReconnecting =
-        !widget.provider.isConnected && !widget.provider.trackingStopped;
+    final p = widget.provider;
+    // El corredor envía su carrera por HTTP: para él un socket caído solo
+    // afecta chat/ánimos y tiene su propio aviso (menos alarmante) en
+    // TrackingRunnerScreen. Sin sala (ya cerrada) no se muestra nada.
+    final showReconnecting = p.roomCode != null &&
+        p.role != TrackingRole.runner &&
+        !p.isConnected &&
+        !p.trackingStopped;
     return Column(
       children: [
         AnimatedSize(

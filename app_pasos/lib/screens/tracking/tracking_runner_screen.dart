@@ -633,7 +633,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
             text:
                 'Señal débil: ${provider.pendingLocations} puntos guardados en tu celular, se enviarán solos al volver la señal.',
           )
-        else if (!provider.isConnected)
+        else if (!provider.isConnected && provider.isTracking)
           const _StatusBanner(
             icon: Icons.chat_bubble_outline,
             color: AppTheme.secondary,

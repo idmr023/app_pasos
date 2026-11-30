@@ -36,7 +36,7 @@ class LocationUploader {
   static const int maxPending = 7200; // ~6 h a 1 punto cada 3 s
   static const int batchSize = 200;
   static const Duration _requestTimeout = Duration(seconds: 15);
-  static const Duration _maxBackoff = Duration(seconds: 30);
+  static const Duration _maxBackoff = Duration(seconds: 15);
   static const Duration _orphanMaxAge = Duration(days: 3);
 
   final http.Client _client;
