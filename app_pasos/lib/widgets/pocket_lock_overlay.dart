@@ -59,7 +59,7 @@ class _PocketLockOverlayState extends State<PocketLockOverlay> with SingleTicker
               ),
             const SizedBox(height: 16),
             if (widget.gpsStale) const Text('Sin señal GPS', style: TextStyle(color: Color(0xFF8A6A00), fontSize: 14)),
-            if (widget.offline) const Text('Sin internet · guardando puntos', style: TextStyle(color: Color(0xFF8A4A20), fontSize: 14)),
+            if (widget.offline) const Text('Señal débil · guardando puntos', style: TextStyle(color: Color(0xFF8A4A20), fontSize: 14)),
             const Spacer(flex: 3),
             GestureDetector(
               onTapDown: (_) => _hold.forward(from: 0),

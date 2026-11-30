@@ -161,8 +161,12 @@ const io = new Server(server, {
     origin: allowedOrigins.length > 0 ? allowedOrigins : '*',
     methods: ['GET', 'POST'],
   },
-  pingTimeout: 60000,
-  pingInterval: 25000,
+  // Con datos móviles la conexión muere en silencio al cambiar de antena.
+  // Antes se tardaba 25 s + 60 s (85 s) en detectarlo y la app quedaba
+  // "sin internet" ese tiempo; ahora ~40 s (y el corredor lo detecta antes
+  // por el ack de locationBatch).
+  pingTimeout: 20000,
+  pingInterval: 20000,
 });
 
 // Exponer io a las rutas Express (p.ej. /tracking/:roomCode/close) para

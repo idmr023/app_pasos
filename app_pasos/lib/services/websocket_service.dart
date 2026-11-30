@@ -137,8 +137,14 @@ class WebSocketService {
       if (gen != _connectGen) return;
       _isConnected = false;
       debugPrint('[WS] Error de conexión: $err');
-      if (!completer.isCompleted) {
-        // Primer intento: el error lo maneja quien llamó a connect().
+      // Solo un rechazo del servidor (token inválido, etc.) es definitivo.
+      // Un fallo de red en el primer intento es MUY común con datos móviles
+      // (la radio sale de reposo, DNS lento, cambio de antena): antes se
+      // abortaba aquí y la app decía "sin conexión" aunque hubiera datos.
+      // Ahora se deja que la reconexión automática siga intentando hasta el
+      // timeout de abajo.
+      final isAuthError = '$err'.contains('Authentication error');
+      if (isAuthError && !completer.isCompleted) {
         completer.completeError(Exception('Error de conexión: $err'));
       }
       // En reconexiones no se emite aviso por cada intento fallido: la UI
@@ -169,7 +175,7 @@ class WebSocketService {
     _socket!.connect();
 
     try {
-      await completer.future.timeout(const Duration(seconds: 20));
+      await completer.future.timeout(const Duration(seconds: 25));
       // Verificar estabilidad: si el socket se desconectó inmediatamente
       // después del handshake (problema común con redes móviles inestables
       // o proxies que cortan la conexión), esperar la reconexión automática.
@@ -248,8 +254,15 @@ class WebSocketService {
     try {
       while (_pending.isNotEmpty && _isConnected && _socket != null) {
         final batch = _pending.take(_batchSize).toList();
-        final ok = await _emitBatch(batch);
-        if (!ok) break; // se reintenta en la próxima reconexión
+        final result = await _emitBatch(batch);
+        if (result == _AckResult.timeout) {
+          // Sin respuesta del servidor: con datos móviles esto casi siempre
+          // es un socket "zombie" (cambio de antena/IP mientras corres). Se
+          // fuerza la reconexión en vez de esperar ~85 s al ping.
+          _restartDeadTransport();
+          break;
+        }
+        if (result != _AckResult.ok) break; // se reintenta con el próximo punto
         _pending.removeRange(0, batch.length);
         _eventsController.add({'type': 'pendingLocations', 'data': _pending.length});
       }
@@ -258,18 +271,41 @@ class WebSocketService {
     }
   }
 
-  Future<bool> _emitBatch(List<Map<String, dynamic>> batch) {
-    final completer = Completer<bool>();
-    final timer = Timer(const Duration(seconds: 15), () {
-      if (!completer.isCompleted) completer.complete(false);
+  Future<_AckResult> _emitBatch(List<Map<String, dynamic>> batch) {
+    final completer = Completer<_AckResult>();
+    final timer = Timer(const Duration(seconds: 10), () {
+      if (!completer.isCompleted) completer.complete(_AckResult.timeout);
     });
     _socket!.emitWithAck('locationBatch', {'points': batch}, ack: (resp) {
       timer.cancel();
       if (!completer.isCompleted) {
-        completer.complete(resp is Map && resp['ok'] == true);
+        completer.complete(
+          resp is Map && resp['ok'] == true ? _AckResult.ok : _AckResult.rejected,
+        );
       }
     });
     return completer.future;
+  }
+
+  DateTime? _lastForcedReconnect;
+
+  /// Cierra y reabre el socket actual (misma sala, mismos handlers). Con
+  /// datos móviles la conexión TCP puede morir en silencio al cambiar de
+  /// antena: el cliente sigue "conectado" hasta que el ping lo detecta
+  /// (pingInterval + pingTimeout) y mientras tanto la app mostraba
+  /// "Sin internet" aunque el celular sí tenía datos.
+  void _restartDeadTransport() {
+    final socket = _socket;
+    if (socket == null) return;
+    final now = DateTime.now();
+    final last = _lastForcedReconnect;
+    if (last != null && now.difference(last) < const Duration(seconds: 15)) {
+      return; // evitar reconectar en bucle con señal muy mala
+    }
+    _lastForcedReconnect = now;
+    debugPrint('[WS] Ack sin respuesta: reconectando el socket');
+    socket.disconnect();
+    socket.connect();
   }
 
   bool sendChatMessage(String message) {
@@ -326,3 +362,5 @@ class WebSocketService {
     );
   }
 }
+
+enum _AckResult { ok, rejected, timeout }
