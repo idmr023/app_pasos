@@ -11,6 +11,9 @@ const { clearRoomSession, setSessionIdForRoom } = require('../utils/roomSessions
 const { getCheersRecap, getCheerCountsByRoom } = require('../utils/powerUps');
 const { normalizePlannedRoute, samplePoints } = require('../utils/plannedRoute');
 const { normalizeBatch, shouldReopenSession, ingestLocationBatch } = require('../utils/locationIngest');
+const {
+  TRASH_DAYS, purgeDateFor, daysLeft, purgeCutoff, hardDeleteSessions, purgeExpiredTrash,
+} = require('../utils/trackingTrash');
 
 // Generar código de sala único (6 caracteres)
 function generateRoomCode() {
@@ -61,7 +64,7 @@ router.post('/join', async (req, res) => {
 
     const session = await TrackingSession.findOne({ code: roomCode.toUpperCase() });
 
-    if (!session) {
+    if (!session || session.deletedAt) {
       return res.status(404).json({ error: 'Sala no encontrada' });
     }
 
@@ -102,19 +105,112 @@ router.get('/sessions', auth, async (req, res) => {
   try {
     const limit = Math.min(parseInt(req.query.limit, 10) || 20, 50);
 
-    const sessions = await TrackingSession.find({ runner: req.user._id })
-      .sort({ startedAt: -1 })
-      .limit(limit)
-      .select(
-        'code title status startedAt endedAt totalDistance avgSpeed maxSpeed avgPace pointCount'
-      )
-      .lean();
+    const [sessions, trashCount] = await Promise.all([
+      TrackingSession.find({ runner: req.user._id, deletedAt: null })
+        .sort({ startedAt: -1 })
+        .limit(limit)
+        .select(
+          'code title status startedAt endedAt totalDistance avgSpeed maxSpeed avgPace pointCount'
+        )
+        .lean(),
+      TrackingSession.countDocuments({
+        runner: req.user._id,
+        deletedAt: { $ne: null, $gt: purgeCutoff() },
+      }),
+    ]);
 
     // Ánimos recibidos por carrera (1 aggregation para todo el listado).
     const cheerCounts = await getCheerCountsByRoom(sessions.map((s) => s.code));
     for (const s of sessions) s.cheersCount = cheerCounts[s.code] || 0;
 
-    res.json({ success: true, sessions });
+    res.json({ success: true, sessions, trashCount });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ---- Papelera (TRASH_DAYS días). Rutas /sessions/trash ANTES de /sessions/:code.
+
+router.get('/sessions/trash', auth, async (req, res) => {
+  try {
+    await purgeExpiredTrash(req.user._id);
+    const sessions = await TrackingSession.find({ runner: req.user._id, deletedAt: { $ne: null } })
+      .sort({ deletedAt: -1 })
+      .limit(100)
+      .select('code title status startedAt endedAt totalDistance avgPace deletedAt')
+      .lean();
+    const now = new Date();
+    for (const s of sessions) {
+      s.purgeAt = purgeDateFor(s.deletedAt);
+      s.daysLeft = daysLeft(s.deletedAt, now);
+    }
+    res.json({ success: true, trashDays: TRASH_DAYS, sessions });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Vaciar papelera (borrado definitivo de todo lo eliminado).
+router.delete('/sessions/trash', auth, async (req, res) => {
+  try {
+    const deleted = await hardDeleteSessions({ runner: req.user._id });
+    res.json({ success: true, deleted });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Mover a la papelera. Una carrera en curso no se puede eliminar.
+router.delete('/sessions/:code', auth, async (req, res) => {
+  try {
+    const session = await TrackingSession.findOne({
+      code: req.params.code.toUpperCase(),
+      runner: req.user._id,
+    });
+    if (!session) return res.status(404).json({ error: 'Carrera no encontrada' });
+    if (session.status === 'active') {
+      return res.status(409).json({ error: 'Termina la carrera antes de eliminarla' });
+    }
+    if (!session.deletedAt) {
+      session.deletedAt = new Date();
+      await session.save();
+    }
+    clearRoomSession(session.code);
+    res.json({
+      success: true,
+      deletedAt: session.deletedAt,
+      purgeAt: purgeDateFor(session.deletedAt),
+      trashDays: TRASH_DAYS,
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Restaurar desde la papelera.
+router.post('/sessions/:code/restore', auth, async (req, res) => {
+  try {
+    const session = await TrackingSession.findOneAndUpdate(
+      { code: req.params.code.toUpperCase(), runner: req.user._id, deletedAt: { $ne: null } },
+      { $set: { deletedAt: null } },
+      { new: true }
+    ).lean();
+    if (!session) return res.status(404).json({ error: 'No está en la papelera' });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Borrado definitivo de una carrera que ya está en la papelera.
+router.delete('/sessions/:code/permanent', auth, async (req, res) => {
+  try {
+    const deleted = await hardDeleteSessions({
+      code: req.params.code.toUpperCase(),
+      runner: req.user._id,
+    });
+    if (!deleted) return res.status(404).json({ error: 'No está en la papelera' });
+    res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -129,7 +225,8 @@ router.get('/:roomCode', async (req, res) => {
       '-__v'
     );
 
-    if (!session) {
+    // Eliminada (papelera): para espectadores ya no existe.
+    if (!session || session.deletedAt) {
       return res.status(404).json({ error: 'Sala no encontrada' });
     }
 
@@ -337,8 +434,8 @@ router.get('/:roomCode/history', async (req, res) => {
     const full = req.query.full === 'true';
     const code = roomCode.toUpperCase();
 
-    const session = await TrackingSession.findOne({ code }).select('isPublic status');
-    if (!session) {
+    const session = await TrackingSession.findOne({ code }).select('isPublic status deletedAt');
+    if (!session || session.deletedAt) {
       return res.status(404).json({ error: 'Sala no encontrada' });
     }
     const authHeader = req.headers.authorization;
@@ -356,9 +453,10 @@ router.get('/:roomCode/history', async (req, res) => {
     let locations;
     if (full) {
       // Todo el recorrido muestreado a ≤ limit puntos (carreras largas).
+      // altitude: perfil de elevación en el detalle de carrera.
       const all = await TrackingLocation.find({ roomCode: code })
         .sort({ timestamp: 1 })
-        .select('latitude longitude distance speed pace timestamp -_id')
+        .select('latitude longitude distance speed pace altitude accuracy timestamp -_id')
         .lean();
       locations = samplePoints(all, limit);
     } else if (recent) {

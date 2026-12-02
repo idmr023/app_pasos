@@ -130,7 +130,17 @@ mongoose.connect(process.env.MONGODB_URI, {
   socketTimeoutMS: 45000,
   maxPoolSize: 50,
 })
-  .then(() => console.log('Conectado a MongoDB Atlas'))
+  .then(() => {
+    console.log('Conectado a MongoDB Atlas');
+    // Papelera de recorridos: borra lo que lleva > 15 días eliminado. También
+    // se purga al abrir la papelera (Render dormido no corre el intervalo).
+    const { purgeExpiredTrash } = require('./utils/trackingTrash');
+    const purge = () => purgeExpiredTrash()
+      .then((n) => { if (n) console.log(`[Tracking] Papelera: ${n} carrera(s) purgadas`); })
+      .catch((e) => console.error('[Tracking] Error purgando papelera:', e.message));
+    purge();
+    setInterval(purge, 6 * 60 * 60 * 1000).unref();
+  })
   .catch(err => console.error('Error conectando a MongoDB:', err));
 
 app.use('/api/auth', authRoutes);

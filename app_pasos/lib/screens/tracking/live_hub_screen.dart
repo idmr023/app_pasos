@@ -13,6 +13,9 @@ import 'package:provider/provider.dart';
 import 'package:app_pasos/utils/gps_simulator.dart';
 import 'tracking_runner_screen.dart';
 import 'tracking_spectator_screen.dart';
+import 'tracking_trash_screen.dart';
+import 'run_detail_screen.dart';
+import 'package:app_pasos/services/tracking_trash_api.dart';
 import 'package:app_pasos/config/http_client.dart';
 
 class LiveHubScreen extends StatefulWidget {
@@ -26,6 +29,7 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
   final _storage = const FlutterSecureStorage();
   bool _isLoading = false;
   List<Map<String, dynamic>> _pastSessions = [];
+  int _trashCount = 0;
   bool _loadingSessions = false;
 
   @override
@@ -60,6 +64,7 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
                 sessions
                     .map((s) => Map<String, dynamic>.from(s as Map))
                     .toList();
+            _trashCount = (data['trashCount'] as num?)?.toInt() ?? 0;
           });
         }
       }
@@ -68,6 +73,63 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
     } finally {
       if (mounted) setState(() => _loadingSessions = false);
     }
+  }
+
+  /// Mueve la carrera a la papelera (quita de la lista al instante) con
+  /// "Deshacer". Si el servidor falla, la devuelve a su sitio.
+  Future<void> _moveToTrash(Map<String, dynamic> session) async {
+    final code = session['code']?.toString();
+    if (code == null) return;
+    final index = _pastSessions.indexOf(session);
+    setState(() {
+      _pastSessions.remove(session);
+      _trashCount++;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await TrackingTrashApi.moveToTrash(code);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text('Movida a la papelera (15 días para recuperarla)'),
+            action: SnackBarAction(
+              label: 'Deshacer',
+              onPressed: () async {
+                try {
+                  await TrackingTrashApi.restore(code);
+                } catch (_) {}
+                if (mounted) _loadPastSessions();
+              },
+            ),
+          ),
+        );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _pastSessions.insert(index.clamp(0, _pastSessions.length), session);
+        _trashCount = (_trashCount - 1).clamp(0, 1 << 30);
+      });
+      messenger.showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
+  }
+
+  Future<void> _openRunDetail(Map<String, dynamic> session) async {
+    final deleted = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => RunDetailScreen(session: session)),
+    );
+    if (deleted == true && mounted) _loadPastSessions();
+  }
+
+  Future<void> _openTrash() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const TrackingTrashScreen()),
+    );
+    if (mounted) _loadPastSessions();
   }
 
   String _formatSessionDate(dynamic isoDate) {
@@ -439,24 +501,46 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
                     const SizedBox(height: 32),
                     const CircularProgressIndicator(),
                   ],
-                  if (_pastSessions.isNotEmpty) ...[
+                  if (_pastSessions.isNotEmpty || _trashCount > 0) ...[
                     const SizedBox(height: 32),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Mis carreras',
-                        style: AppTheme.titleMedium.copyWith(
-                          fontWeight: FontWeight.bold,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Mis carreras',
+                            style: AppTheme.titleMedium.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: _openTrash,
+                          icon: const Icon(Icons.delete_outline, size: 18),
+                          label: Text(
+                            _trashCount > 0
+                                ? 'Papelera ($_trashCount)'
+                                : 'Papelera',
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_pastSessions.isNotEmpty)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Toca para ver el detalle · desliza a la izquierda para eliminar',
+                          style: AppTheme.bodySmall.copyWith(
+                            color: AppTheme.darkGrey,
+                          ),
                         ),
                       ),
-                    ),
                     const SizedBox(height: 8),
                     ..._pastSessions.take(10).map((session) {
                       final distance =
                           (session['totalDistance'] as num?)?.toDouble() ?? 0;
                       final status = session['status'] ?? '';
                       final endedAt = session['endedAt'];
-                      return Container(
+                      final card = Container(
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,
@@ -540,6 +624,32 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
                             ),
                           ],
                         ),
+                      );
+                      // Una carrera en curso no se elimina (el servidor da 409).
+                      if (status == 'active') return card;
+                      final tappable = GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _openRunDetail(session),
+                        child: card,
+                      );
+                      return Dismissible(
+                        key: ValueKey('run-${session['code']}'),
+                        direction: DismissDirection.endToStart,
+                        background: Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.only(right: 20),
+                          alignment: Alignment.centerRight,
+                          decoration: BoxDecoration(
+                            color: Colors.redAccent.withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.delete_outline,
+                            color: Colors.white,
+                          ),
+                        ),
+                        onDismissed: (_) => _moveToTrash(session),
+                        child: tappable,
                       );
                     }),
                   ],

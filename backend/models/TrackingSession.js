@@ -74,11 +74,19 @@ const trackingSessionSchema = new mongoose.Schema({
     },
     default: undefined,
   },
+  // Papelera: fecha en que el corredor la eliminó. null = visible. Pasados
+  // TRASH_DAYS (utils/trackingTrash.js) se borra de verdad con sus puntos GPS.
+  deletedAt: {
+    type: Date,
+    default: null,
+  },
 }, {
   timestamps: true,
 });
 
 trackingSessionSchema.index({ runner: 1, status: 1 });
+trackingSessionSchema.index({ runner: 1, deletedAt: 1, startedAt: -1 });
+trackingSessionSchema.index({ deletedAt: 1 }, { partialFilterExpression: { deletedAt: { $type: 'date' } } });
 trackingSessionSchema.index({ createdAt: -1 });
 
 module.exports = mongoose.model('TrackingSession', trackingSessionSchema);
