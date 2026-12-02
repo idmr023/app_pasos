@@ -10,6 +10,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 /**
@@ -30,6 +31,8 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "app_pasos/raw_gps")
+            .setStreamHandler(RawGpsStreamHandler(applicationContext))
     }
 
     private fun isIgnoringBatteryOptimizations(): Boolean {

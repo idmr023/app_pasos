@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 
 /// Estado del acceso a ubicación antes de iniciar una carrera.
@@ -124,16 +125,80 @@ class LocationService {
       yield current;
     } catch (_) {}
 
-    // Stream periódico de ubicaciones.
-    final stream = Geolocator.getPositionStream(
+    // Stream periódico de ubicaciones. En Android se fusiona con el GPS
+    // crudo (ver [_withRawGps]).
+    Stream<Position> stream = Geolocator.getPositionStream(
       locationSettings: locationSettings,
     );
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      stream = _withRawGps(stream);
+    }
 
     await for (final position in stream) {
       if (!_isTracking) break;
       _currentPosition = position;
       yield position;
     }
+  }
+
+  static const EventChannel _rawGpsChannel = EventChannel('app_pasos/raw_gps');
+
+  /// Fusiona [fused] con los fixes del chip GPS leídos directo de
+  /// LocationManager (canal nativo `app_pasos/raw_gps`).
+  ///
+  /// Con WiFi apagado y datos móviles, Google Fused Location dejaba de
+  /// entregar fixes a la app durante minutos aunque el GPS los tenía (lo
+  /// vimos en `dumpsys location` de un Oppo/ColorOS): la app mostraba "Sin
+  /// señal GPS". El GPS crudo no depende de WiFi ni de la detección de
+  /// "quieto" de Fused. Los fixes repetidos o viejos los descarta el
+  /// TrackingProvider por timestamp.
+  Stream<Position> _withRawGps(Stream<Position> fused) {
+    late final StreamController<Position> controller;
+    StreamSubscription<Position>? fusedSub;
+    StreamSubscription<dynamic>? rawSub;
+    controller = StreamController<Position>(
+      onListen: () {
+        fusedSub = fused.listen(
+          controller.add,
+          onError: controller.addError,
+          onDone: controller.close,
+        );
+        rawSub = _rawGpsChannel.receiveBroadcastStream().listen(
+          (event) {
+            final p = _positionFromRaw(event);
+            if (p != null) controller.add(p);
+          },
+          // Sin GPS crudo (permiso/proveedor): queda solo Fused, como antes.
+          onError: (Object e) => debugPrint('[Location] GPS crudo no disponible: $e'),
+        );
+      },
+      onCancel: () async {
+        await rawSub?.cancel();
+        await fusedSub?.cancel();
+      },
+    );
+    return controller.stream;
+  }
+
+  static Position? _positionFromRaw(dynamic event) {
+    if (event is! Map) return null;
+    double d(String k) => (event[k] as num?)?.toDouble() ?? 0.0;
+    final lat = event['latitude'];
+    final lng = event['longitude'];
+    final ts = event['timestamp'];
+    if (lat is! num || lng is! num || ts is! num) return null;
+    return Position(
+      latitude: lat.toDouble(),
+      longitude: lng.toDouble(),
+      timestamp: DateTime.fromMillisecondsSinceEpoch(ts.toInt(), isUtc: true),
+      accuracy: d('accuracy'),
+      altitude: d('altitude'),
+      altitudeAccuracy: d('altitudeAccuracy'),
+      heading: d('heading'),
+      headingAccuracy: d('headingAccuracy'),
+      speed: d('speed'),
+      speedAccuracy: d('speedAccuracy'),
+    );
   }
 
   Future<void> stopTracking() async {
