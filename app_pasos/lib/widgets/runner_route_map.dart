@@ -165,7 +165,7 @@ class _RunnerRouteMapState extends State<RunnerRouteMap> {
                     ),
                   ],
                 ),
-              const RichAttributionWidget(
+              RichAttributionWidget(
                 alignment: AttributionAlignment.bottomLeft,
                 attributions: [TextSourceAttribution(MapTileCache.attribution)],
               ),

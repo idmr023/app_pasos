@@ -32,4 +32,20 @@ void main() {
     expect(tiles.contains(tileOf(-15.30, -75.10)), isTrue);
     expect(tiles.contains(tileOf(-15.39, -75.10)), isTrue);
   });
+
+  test('una maratón respeta el límite de 250 teselas de zoom >= 13 (OSM)', () {
+    final marathon = GpxRoute('42K', [
+      for (var i = 0; i <= 420; i++)
+        GpxPoint(-15.30 - i * 0.0009, -75.10 + (i % 20) * 0.0004),
+    ]);
+    final plan = MapTileCache.planPrefetch(marathon);
+    expect(plan.where((t) => t.$1 >= 13).length,
+        lessThanOrEqualTo(MapTileCache.maxPrefetchTiles));
+    expect(plan.any((t) => t.$1 == 15), isTrue);
+  });
+
+  test('una ruta de 10 km se guarda completa hasta zoom 16', () {
+    final plan = MapTileCache.planPrefetch(route);
+    expect(plan.map((t) => t.$1).toSet(), {12, 13, 14, 15, 16});
+  });
 }

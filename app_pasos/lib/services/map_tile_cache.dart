@@ -16,20 +16,33 @@ import '../utils/gpx.dart';
 /// Las teselas del mapa se guardan en disco
 /// (`getApplicationSupportDirectory()/map_tiles/z/x/y.png`) y se leen de ahí
 /// antes de pedirlas a internet. [prefetchRoute] descarga por adelantado un
-/// corredor alrededor de una ruta .gpx (zoom 12–16, como permiten las reglas
-/// de uso de los servidores de teselas: nada de zonas grandes ni zoom ≥ 17).
+/// corredor alrededor de una ruta .gpx.
+///
+/// Teselas de OpenStreetMap (sin API key; CARTO empezó a exigirla y devolvía
+/// una imagen "API KEY REQUIRED"). Su política de uso prohíbe guardar para
+/// uso sin conexión más de 250 teselas de zoom ≥ 13 por zona, así que
+/// [planPrefetch] se ajusta a ese límite.
 class MapTileCache {
   MapTileCache._();
 
-  /// Estilo usado en todos los mapas de la app (CARTO Voyager, datos de OSM).
-  static const urlTemplate =
-      'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';
+  static const _osmTemplate = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  // En el navegador no se puede fijar el User-Agent que exige OSM: ahí se
+  // usa Esri (sin key), igual que backend/public/track.html.
+  static const _esriTemplate =
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+
+  /// Teselas usadas en todos los mapas de la app.
+  static String get urlTemplate => kIsWeb ? _esriTemplate : _osmTemplate;
   static const userAgentPackageName = 'com.apppasos.app_pasos';
-  static const attribution = '© OpenStreetMap contributors © CARTO';
+  static String get attribution => kIsWeb
+      ? 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors'
+      : '© OpenStreetMap contributors';
 
   static const int prefetchMinZoom = 12;
   static const int prefetchMaxZoom = 16;
-  static const int maxPrefetchTiles = 3000;
+
+  /// Máximo de teselas de zoom ≥ 13 que se guardan por ruta (política OSM).
+  static const int maxPrefetchTiles = 250;
   static const Duration _timeout = Duration(seconds: 12);
 
   static final http.Client _client = http.Client();
@@ -39,7 +52,12 @@ class MapTileCache {
     final cached = _dir;
     if (cached != null) return cached;
     final base = await getApplicationSupportDirectory();
-    return _dir = Directory('${base.path}/map_tiles');
+    // `map_tiles` (CARTO) guardó imágenes de "API KEY REQUIRED": se borra.
+    final old = Directory('${base.path}/map_tiles');
+    if (await old.exists()) {
+      unawaited(old.delete(recursive: true).catchError((_) => old));
+    }
+    return _dir = Directory('${base.path}/map_tiles_osm');
   }
 
   static Future<File> _file(int z, int x, int y) async =>
@@ -149,6 +167,19 @@ class MapTileCache {
     return y.floor().clamp(0, n - 1);
   }
 
+  /// Teselas a guardar para [route] respetando [maxPrefetchTiles] en zoom
+  /// ≥ 13: primero margen de 400 m hasta zoom 16; si no cabe, 250 m; luego
+  /// sin zoom 16; al final se recorta. El zoom 12 (pocas teselas) va aparte.
+  static List<(int, int, int)> planPrefetch(GpxRoute route) {
+    final z12 = tilesForRoute(route, minZoom: 12, maxZoom: 12);
+    for (final (maxZoom, buffer) in [(16, 400.0), (16, 250.0), (15, 400.0), (15, 250.0), (14, 400.0)]) {
+      final t = tilesForRoute(route, minZoom: 13, maxZoom: maxZoom, bufferMeters: buffer);
+      if (t.length <= maxPrefetchTiles) return [...z12, ...t];
+    }
+    final t = tilesForRoute(route, minZoom: 13, maxZoom: 14, bufferMeters: 250);
+    return [...z12, ...t.take(maxPrefetchTiles)];
+  }
+
   /// Descarga las teselas de la ruta que aún no están en disco.
   /// [onProgress] recibe (procesadas, total). Devuelve el resultado.
   static Future<TilePrefetchResult> prefetchRoute(
@@ -156,14 +187,7 @@ class MapTileCache {
     void Function(int done, int total)? onProgress,
     bool Function()? isCancelled,
   }) async {
-    var tiles = tilesForRoute(route);
-    if (tiles.length > maxPrefetchTiles) {
-      // Ruta muy larga: se sacrifica el zoom más cercano.
-      tiles = tilesForRoute(route, maxZoom: prefetchMaxZoom - 1);
-      if (tiles.length > maxPrefetchTiles) {
-        tiles = tiles.sublist(0, maxPrefetchTiles);
-      }
-    }
+    final tiles = planPrefetch(route);
     final total = tiles.length;
     var done = 0, downloaded = 0, cached = 0, failed = 0;
     var next = 0;
@@ -201,7 +225,7 @@ class MapTileCache {
 
   /// Cuántas teselas de la ruta ya están guardadas (0..1).
   static Future<double> routeCoverage(GpxRoute route) async {
-    final tiles = tilesForRoute(route);
+    final tiles = planPrefetch(route);
     if (tiles.isEmpty) return 0;
     var have = 0;
     for (final (z, x, y) in tiles) {
@@ -232,7 +256,9 @@ class CachedTileProvider extends TileProvider {
 
   @override
   ImageProvider getImage(TileCoordinates coordinates, TileLayer options) =>
-      _CachedTileImage(coordinates.z, coordinates.x, coordinates.y);
+      kIsWeb // sin disco en el navegador
+          ? NetworkImage(getTileUrl(coordinates, options))
+          : _CachedTileImage(coordinates.z, coordinates.x, coordinates.y);
 }
 
 @immutable

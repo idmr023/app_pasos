@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:app_pasos/services/map_tile_cache.dart';
 import 'package:provider/provider.dart';
 import 'package:app_pasos/config/theme.dart';
 import 'package:app_pasos/providers/tracking_provider.dart';
@@ -26,6 +27,7 @@ class TrackingSpectatorScreen extends StatefulWidget {
 class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
   final TextEditingController _messageController = TextEditingController();
   final MapController _mapController = MapController();
+  final CachedTileProvider _tiles = CachedTileProvider();
   String? _startError;
   bool _starting = true;
   bool _followRunner = true;
@@ -219,17 +221,15 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
             ),
             children: [
               TileLayer(
-                // No usar directamente los servidores voluntarios de OSM
-                // desde Flutter Web: pueden bloquear tráfico sin un User-Agent
-                // configurable por la aplicación.
-                urlTemplate:
-                    'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.apppasos.app_pasos',
+                // OSM en el celular, Esri en Flutter Web (ver MapTileCache).
+                urlTemplate: MapTileCache.urlTemplate,
+                userAgentPackageName: MapTileCache.userAgentPackageName,
+                tileProvider: _tiles,
                 maxZoom: 19,
               ),
               RichAttributionWidget(
                 attributions: [
-                  TextSourceAttribution('© OpenStreetMap contributors © CARTO'),
+                  TextSourceAttribution(MapTileCache.attribution),
                 ],
               ),
               // Ruta planificada (.gpx del corredor) debajo del recorrido real.

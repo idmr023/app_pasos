@@ -189,7 +189,7 @@ class _GpxViewerScreenState extends State<GpxViewerScreen> {
       ),
       children: [
         TileLayer(
-          urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+          urlTemplate: MapTileCache.urlTemplate,
           userAgentPackageName: 'com.apppasos.app_pasos',
           tileProvider: _tiles,
           maxZoom: 19,
@@ -199,7 +199,7 @@ class _GpxViewerScreenState extends State<GpxViewerScreen> {
           Marker(point: pts.first, width: 30, height: 30, child: const Icon(Icons.play_circle_fill, color: AppTheme.tertiary, size: 28)),
           Marker(point: pts.last, width: 32, height: 32, child: const Icon(Icons.sports_score, color: AppTheme.error, size: 30)),
         ]),
-        const RichAttributionWidget(attributions: [TextSourceAttribution('© OpenStreetMap contributors © CARTO')]),
+        RichAttributionWidget(attributions: [TextSourceAttribution(MapTileCache.attribution)]),
       ],
     );
   }
