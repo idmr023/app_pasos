@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:latlong2/latlong.dart';
@@ -10,6 +11,7 @@ import '../models/power_up.dart';
 import '../services/websocket_service.dart';
 import '../services/location_service.dart';
 import '../services/location_uploader.dart';
+import '../services/map_tile_cache.dart';
 import '../services/error_messages.dart';
 import '../services/tts_service.dart';
 import '../utils/distance_accumulator.dart';
@@ -87,6 +89,23 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
   DateTime? _sessionStartedAt;
   DateTime? _lastPointAt;
 
+  // --- Aviso fuera de ruta (corredor) ---
+  // Histéresis: sale a > 50 m (2 fixes seguidos), vuelve a < 25 m. Solo
+  // avisa después de haber estado sobre la ruta (llegar al punto de
+  // partida no cuenta como desvío).
+  static const double offRouteEnterMeters = 50;
+  static const double offRouteExitMeters = 25;
+  bool _offRoute = false;
+  bool _wasOnRoute = false;
+  int _offRouteStreak = 0;
+
+  // --- Mapa sin conexión de la ruta ---
+  int _mapTilesDone = 0;
+  int _mapTilesTotal = 0;
+  bool _mapDownloading = false;
+  TilePrefetchResult? _mapDownloadResult;
+  int _mapDownloadGen = 0;
+
   TrackingProvider() {
     WidgetsBinding.instance.addObserver(this);
     _uploader.pendingCount.addListener(_onUploaderChanged);
@@ -125,6 +144,72 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Precisión máxima (m) para que un fix sume distancia.
   double get maxAccuracyForDistance => _distanceAcc.maxAccuracyForDistance;
+
+  /// El corredor se salió de la ruta planificada (con histéresis).
+  bool get offRoute => _offRoute;
+
+  /// Descarga del mapa de la ruta para usarlo sin datos.
+  bool get mapDownloading => _mapDownloading;
+  int get mapTilesDone => _mapTilesDone;
+  int get mapTilesTotal => _mapTilesTotal;
+  TilePrefetchResult? get mapDownloadResult => _mapDownloadResult;
+
+  /// Descarga en segundo plano el mapa alrededor de [route] (lo que ya está
+  /// guardado no se vuelve a bajar).
+  Future<void> downloadRouteMap(GpxRoute route) async {
+    final gen = ++_mapDownloadGen;
+    _mapDownloading = true;
+    _mapDownloadResult = null;
+    _mapTilesDone = 0;
+    _mapTilesTotal = 0;
+    notifyListeners();
+    var lastNotify = DateTime(2000);
+    final result = await MapTileCache.prefetchRoute(
+      route,
+      isCancelled: () => gen != _mapDownloadGen,
+      onProgress: (done, total) {
+        if (gen != _mapDownloadGen) return;
+        _mapTilesDone = done;
+        _mapTilesTotal = total;
+        final now = DateTime.now();
+        if (now.difference(lastNotify) > const Duration(milliseconds: 400) || done == total) {
+          lastNotify = now;
+          notifyListeners();
+        }
+      },
+    );
+    if (gen != _mapDownloadGen) return;
+    _mapDownloading = false;
+    _mapDownloadResult = result;
+    notifyListeners();
+  }
+
+  void _checkOffRoute(double accuracy) {
+    final progress = _routeProgress;
+    if (_role != TrackingRole.runner || progress == null) return;
+    // Un fix impreciso no decide nada (evita falsas alarmas).
+    if (accuracy > 30) return;
+    final off = progress.offRouteMeters;
+    if (off < offRouteExitMeters) {
+      _offRouteStreak = 0;
+      _wasOnRoute = true;
+      if (_offRoute) {
+        _offRoute = false;
+        _ttsService.enqueue('Volviste a la ruta.');
+      }
+      return;
+    }
+    if (!_wasOnRoute || _offRoute || off <= offRouteEnterMeters) {
+      if (off <= offRouteEnterMeters) _offRouteStreak = 0;
+      return;
+    }
+    if (++_offRouteStreak < 2) return;
+    _offRoute = true;
+    HapticFeedback.heavyImpact();
+    _ttsService.enqueue(
+      'Atención: te saliste de la ruta. Estás a ${off.round()} metros.',
+    );
+  }
 
   /// La carrera actual usa un recorrido simulado (modo de prueba).
   bool get isSimulated => _simulator != null;
@@ -201,6 +286,11 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
     final simplified = route.simplified(3000);
     _plannedRoute = simplified;
     _routeProgress = null;
+    _offRoute = false;
+    _wasOnRoute = false;
+    _offRouteStreak = 0;
+    // Guarda el mapa de la ruta en el celular mientras haya datos.
+    unawaited(downloadRouteMap(simplified));
     final loc = _currentRunnerLocation;
     if (loc != null && loc['latitude'] is num && loc['longitude'] is num) {
       _updateRouteProgress((loc['latitude'] as num).toDouble(), (loc['longitude'] as num).toDouble());
@@ -473,6 +563,9 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
     _uploadFailing = false;
     _plannedRoute = null;
     _routeProgress = null;
+    _offRoute = false;
+    _wasOnRoute = false;
+    _offRouteStreak = 0;
     _locationService.stopTracking();
     // Los puntos se suben por HTTP con cola en disco, independiente del
     // socket (que queda para chat y ánimos).
@@ -598,6 +691,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
     );
     _currentDistance = _distanceAcc.km;
     _updateRouteProgress(position.latitude, position.longitude);
+    _checkOffRoute(position.accuracy);
 
     // Pace (min/km) desde speed (m/s): pace = 60 / (speed * 3.6)
     double pace = 0;

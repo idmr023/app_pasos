@@ -16,6 +16,7 @@ import 'package:app_pasos/utils/gpx.dart';
 import 'package:app_pasos/utils/gpx_picker.dart';
 import 'package:app_pasos/utils/gps_simulator.dart';
 import 'package:app_pasos/widgets/pocket_lock_overlay.dart';
+import 'package:app_pasos/widgets/runner_route_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:app_pasos/config/http_client.dart';
@@ -251,6 +252,12 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
       }
     }
     return null;
+  }
+
+  void _openFullMap() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const _FullRunnerMapScreen()),
+    );
   }
 
   Future<void> _pickRoute() async {
@@ -586,6 +593,10 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
       progress = (distanceKm / widget.goalDistance).clamp(0.0, 1.0);
     }
     final eta = provider.estimatedRemaining;
+    // El mapa crece con la pantalla pero deja sitio al chat.
+    final screenH = MediaQuery.sizeOf(context).height;
+    final mapHeight =
+        (screenH * (route != null ? 0.28 : 0.18)).clamp(110.0, 280.0);
 
     return Column(
       children: [
@@ -638,7 +649,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
@@ -671,7 +682,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 14),
                 Row(
                   children: [
                     _buildMetric(
@@ -700,7 +711,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  if (routeProgress != null && routeProgress.isOffRoute)
+                  if (routeProgress != null && provider.offRoute)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
@@ -739,6 +750,17 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
                   ),
                 ],
               ],
+            ),
+          ),
+        ),
+        // Mapa del corredor: ruta, recorrido y posición en vivo.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: SizedBox(
+            height: mapHeight,
+            child: RunnerRouteMap(
+              provider: provider,
+              onExpand: _openFullMap,
             ),
           ),
         ),
@@ -1053,6 +1075,79 @@ class _CheersRecap extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+
+/// Mapa del corredor a pantalla completa, con tiempo, distancia y lo que
+/// falta de la ruta encima.
+class _FullRunnerMapScreen extends StatelessWidget {
+  const _FullRunnerMapScreen();
+
+  String _fmt(Duration d) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return d.inHours > 0
+        ? '${d.inHours}:${two(d.inMinutes.remainder(60))}:${two(d.inSeconds.remainder(60))}'
+        : '${two(d.inMinutes)}:${two(d.inSeconds.remainder(60))}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Mapa de la ruta')),
+      body: Consumer<TrackingProvider>(
+        builder: (context, p, _) {
+          final rp = p.routeProgress;
+          final route = p.plannedRoute;
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: RunnerRouteMap(provider: p),
+              ),
+              Positioned(
+                left: 12,
+                right: 60,
+                bottom: 40,
+                child: Card(
+                  color: AppTheme.surface.withValues(alpha: 0.92),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _FullMapStat('Tiempo', _fmt(p.elapsedTime)),
+                        _FullMapStat('Distancia', '${p.currentDistance.toStringAsFixed(2)} km'),
+                        if (route != null && rp != null)
+                          _FullMapStat('Faltan', '${(rp.remainingMeters / 1000).toStringAsFixed(1)} km'),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _FullMapStat extends StatelessWidget {
+  final String label;
+  final String value;
+  const _FullMapStat(this.label, this.value);
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(value,
+            style: const TextStyle(
+                color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+        Text(label, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+      ],
     );
   }
 }

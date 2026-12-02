@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import '../../config/theme.dart';
 import '../../providers/route_provider.dart';
+import '../../services/map_tile_cache.dart';
 import '../../utils/gpx.dart';
 import '../../utils/gpx_picker.dart';
 
@@ -23,6 +24,11 @@ class _GpxViewerScreenState extends State<GpxViewerScreen> {
   bool _saving = false;
   bool _saved = false;
   int _mapKey = 0;
+  final CachedTileProvider _tiles = CachedTileProvider();
+  // Mapa sin conexión de la ruta.
+  double? _offlineCoverage; // 0..1 de teselas ya guardadas
+  bool _downloading = false;
+  int _dlDone = 0, _dlTotal = 0;
 
   @override
   void initState() {
@@ -30,7 +36,39 @@ class _GpxViewerScreenState extends State<GpxViewerScreen> {
     _route = widget.initialRoute;
     if (_route == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _pick());
+    } else {
+      _checkCoverage();
     }
+  }
+
+  Future<void> _checkCoverage() async {
+    final r = _route;
+    if (r == null) return;
+    final c = await MapTileCache.routeCoverage(r);
+    if (mounted && r == _route) setState(() => _offlineCoverage = c);
+  }
+
+  Future<void> _downloadOffline() async {
+    final r = _route;
+    if (r == null) return;
+    setState(() {
+      _downloading = true;
+      _dlDone = 0;
+      _dlTotal = 0;
+    });
+    final result = await MapTileCache.prefetchRoute(r, onProgress: (d, t) {
+      if (mounted) setState(() { _dlDone = d; _dlTotal = t; });
+    });
+    if (!mounted) return;
+    setState(() => _downloading = false);
+    await _checkCoverage();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(result.complete
+          ? 'Mapa guardado: podrás verlo en la carrera aunque no tengas datos'
+          : 'Faltaron ${result.failed} partes del mapa. Revisa tu conexión y vuelve a intentarlo'),
+      backgroundColor: result.complete ? null : AppTheme.error,
+    ));
   }
 
   Future<void> _pick() async {
@@ -39,8 +77,10 @@ class _GpxViewerScreenState extends State<GpxViewerScreen> {
     setState(() {
       _route = r;
       _saved = false;
+      _offlineCoverage = null;
       _mapKey++; // recrea el mapa para encuadrar la nueva ruta
     });
+    _checkCoverage();
   }
 
   Future<void> _save() async {
@@ -119,6 +159,10 @@ class _GpxViewerScreenState extends State<GpxViewerScreen> {
                   ),
                 ),
                 Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: _offlineButton(),
+                ),
+                Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Text(
                     'Para que tus espectadores la vean en vivo, cárgala al iniciar una carrera en Tracking.',
@@ -147,6 +191,7 @@ class _GpxViewerScreenState extends State<GpxViewerScreen> {
         TileLayer(
           urlTemplate: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.apppasos.app_pasos',
+          tileProvider: _tiles,
           maxZoom: 19,
         ),
         PolylineLayer(polylines: [Polyline(points: pts, strokeWidth: 5, color: AppTheme.secondary)]),
@@ -155,6 +200,41 @@ class _GpxViewerScreenState extends State<GpxViewerScreen> {
           Marker(point: pts.last, width: 32, height: 32, child: const Icon(Icons.sports_score, color: AppTheme.error, size: 30)),
         ]),
         const RichAttributionWidget(attributions: [TextSourceAttribution('© OpenStreetMap contributors © CARTO')]),
+      ],
+    );
+  }
+
+  Widget _offlineButton() {
+    final ready = (_offlineCoverage ?? 0) >= 0.999;
+    final String label;
+    if (_downloading) {
+      final pct = _dlTotal == 0 ? 0 : (100 * _dlDone / _dlTotal).round();
+      label = 'Guardando mapa… $pct%';
+    } else if (ready) {
+      label = 'Mapa guardado para usar sin datos';
+    } else {
+      label = 'Guardar mapa para usar sin datos';
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OutlinedButton.icon(
+          onPressed: _downloading || ready ? null : _downloadOffline,
+          icon: Icon(ready ? Icons.offline_pin : Icons.download_for_offline),
+          label: Text(label),
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+        ),
+        if (_downloading && _dlTotal > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: LinearProgressIndicator(value: _dlDone / _dlTotal),
+          ),
+        const SizedBox(height: 6),
+        Text(
+          'Hazlo con WiFi o datos antes de ir a correr a un lugar sin señal: '
+          'durante la carrera verás la ruta y tu posición sobre el mapa sin internet.',
+          style: AppTheme.bodySmall,
+        ),
       ],
     );
   }
