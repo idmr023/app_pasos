@@ -304,6 +304,9 @@ function detectIntent(raw) {
   if (/(que (me )?toca|toca hoy|mi plan\b|plan de (hoy|entrenamiento)|que corro hoy|entreno de hoy|hoy que corro)/.test(n)) {
     return { name: 'planToday', params: {} };
   }
+  if (/(mi diario|como me (fue|ha ido|esta yendo)|como (vengo|voy) entrenando|que te dije (ayer|hoy)|mis (ultimos|ultimas) (dias|entrenos|sesiones))/.test(n)) {
+    return { name: 'myDiary', params: {} };
+  }
   if (/(veredicto|check-?in|reporte (de la )?semana|como voy (esta|la) semana|que hago (esta|la) semana|que cambio (esta|la) semana|sigo la hoja|bajo (el )?volumen)/.test(n)) {
     return { name: 'weeklyVerdict', params: {} };
   }
@@ -555,6 +558,22 @@ async function resolveIntent(intent, user, models) {
         return '🗓️ Aún no haces tu check-in semanal. Ve a **Explorar → Coach de maratón**: llena tu perfil (lesiones, FC suave, semana tipo) y cada domingo anota dolor, sueño y carreras. Te doy el veredicto (seguir / mantener / bajar) y qué cambia día por día.';
       }
       return `🗓️ Tu último check-in (semana del ${last.weekStart}):\n\n${last.reply}\n\nPara actualizarlo: **Explorar → Coach de maratón → Check-in**.`;
+    }
+
+    case 'myDiary': {
+      if (!models.DailyCheck) return null;
+      const days = await models.DailyCheck.find({ user: user._id }).sort({ date: -1 }).limit(7).lean();
+      if (!days.length) return '📓 Aún no me has contado cómo te fue ningún día. En **Inicio** te pregunto "¿ya entrenaste?" y "¿cómo te fue?": con eso voy armando tu diario.';
+      const { answerSummary } = require('./coachCompanion');
+      const done = days.filter((d) => d.status === 'done');
+      const feels = done.map((d) => d.feeling).filter(Boolean);
+      const avg = feels.length ? feels.reduce((a, b) => a + b, 0) / feels.length : null;
+      const pains = days.filter((d) => d.pain?.level >= 2);
+      const lines = days.map((d) => `- **${d.date}**${d.planned?.title ? ` (${d.planned.title}${d.planned.km ? ` ${d.planned.km} km` : ''})` : ''}: ${answerSummary(d)}`);
+      const tail = [];
+      tail.push(`Entrenaste ${done.length} de ${days.length} días anotados${avg ? `, sensación media ${avg.toFixed(1).replace('.', ',')}/5` : ''}.`);
+      if (pains.length) tail.push(`Ojo: ${pains[0].pain.label || 'dolor'} apareció ${pains.length} día${pains.length === 1 ? '' : 's'}; si llega a 4/10, fisio.`);
+      return `📓 Tus últimos días:\n${lines.join('\n')}\n\n${tail.join(' ')}`;
     }
 
     case 'myRecords': {

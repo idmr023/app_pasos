@@ -4,7 +4,15 @@ const RunnerProfile = require('../models/RunnerProfile');
 const WeeklyCheckin = require('../models/WeeklyCheckin');
 const { sanitizeProfile, sanitizeCheckin } = require('../utils/runnerProfile');
 const { buildSnapshot, defaultWeekStart } = require('../services/coachSnapshot');
-const { coachWeek, formatReply, mondayOf } = require('../services/weeklyCoach');
+const { coachWeek, formatReply, mondayOf, addDays } = require('../services/weeklyCoach');
+const DailyCheck = require('../models/DailyCheck');
+const TrainingPlan = require('../models/TrainingPlan');
+const TrackingSession = require('../models/TrackingSession');
+const TrainingSession = require('../models/TrainingSession');
+const Workout = require('../models/Workout');
+const ChatConversation = require('../models/ChatConversation');
+const { localDateStr } = require('../services/planGenerator');
+const { companionState, replyToDaily, plannedFor, answerSummary, sanitizeAnswer } = require('../services/coachCompanion');
 
 // Coach de maratón: perfil del corredor + check-in del domingo + veredicto
 // semanal (seguir / mantener / bajar / parar / no entrenar) + bitácora del
@@ -126,6 +134,131 @@ router.delete('/checkins/:id', auth, async (req, res) => {
     const r = await WeeklyCheckin.deleteOne({ _id: req.params.id, user: req.user._id });
     if (!r.deletedCount) return res.status(404).json({ error: 'Check-in no encontrado' });
     res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ───── Coach compañero (avatar de Inicio) ─────
+
+/** Todo lo que el avatar necesita saber de hoy. */
+async function todayInput(user, tz, now = new Date()) {
+  const today = localDateStr(now, tz);
+  const from = new Date(Date.parse(`${today}T00:00:00Z`) - tz * 60000);
+  const to = new Date(from.getTime() + 86400000);
+  const yesterday = addDays(today, -1);
+  const weekStart = mondayOf(today);
+  const [profile, plan, appRuns, tSessions, gym, checks, weekly] = await Promise.all([
+    RunnerProfile.findOne({ user: user._id }).lean(),
+    TrainingPlan.findOne({ user: user._id, active: true }).lean(),
+    TrackingSession.find({ runner: user._id, status: 'completed', deletedAt: null, startedAt: { $gte: from, $lt: to } })
+      .select('totalDistance avgPace').lean(),
+    TrainingSession.find({ user: user._id, startDate: { $gte: from, $lt: to }, sport: { $in: ['run', 'trail'] } })
+      .select('distance movingTime averageHeartRate source').lean(),
+    Workout.exists({ user: user._id, date: { $gte: from, $lt: to } }),
+    DailyCheck.find({ user: user._id, date: { $in: [today, yesterday] } }).lean(),
+    WeeklyCheckin.findOne({ user: user._id, weekStart }).select('decision').lean(),
+  ]);
+  // Si la carrera está en Entrenamiento (Strava/manual) manda ese dato (trae FC).
+  const runs = tSessions.length
+    ? tSessions.map((s) => {
+      const km = (s.distance || 0) / 1000;
+      return { km: Math.round(km * 100) / 100, paceMinKm: km > 0 && s.movingTime ? s.movingTime / 60 / km : null, avgHr: s.averageHeartRate || null, source: s.source };
+    })
+    : appRuns.filter((r) => r.totalDistance > 0).map((r) => ({ km: r.totalDistance, paceMinKm: r.avgPace || null, avgHr: null, source: 'app' }));
+  const local = new Date(now.getTime() + tz * 60000);
+  return {
+    today,
+    hour: local.getUTCHours(),
+    name: firstName(user),
+    plan,
+    profile,
+    todayRuns: runs,
+    todayGym: !!gym,
+    todayCheck: checks.find((c) => c.date === today) || null,
+    yesterdayCheck: checks.find((c) => c.date === yesterday) || null,
+    weekly: weekly ? { weekStart, verdict: weekly.decision?.verdict || null } : null,
+    weeklyDone: !!weekly,
+  };
+}
+
+function painOptions(profile) {
+  return (profile?.injuries || []).filter((i) => i.status !== 'resolved')
+    .map((i) => ({ injuryId: String(i._id), label: `${i.zone || 'molestia'}${i.side && i.side !== 'na' ? ` ${i.side}` : ''}`.trim() }));
+}
+
+// GET /api/coach/today?tz=-300 → qué dice y pregunta el avatar ahora.
+router.get('/today', auth, async (req, res) => {
+  try {
+    const input = await todayInput(req.user, tzOf(req.query.tz));
+    const state = companionState(input);
+    res.json({ success: true, ...state, injuries: painOptions(input.profile), hasProfile: !!input.profile, hasPlan: !!input.plan });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST /api/coach/today { status, feeling?, rpe?, pain?{injuryId,label,level}, reason?, notes?, tzOffsetMin? }
+// Guarda la respuesta del día, responde el coach y lo deja en la conversación del chat.
+router.post('/today', auth, async (req, res) => {
+  try {
+    const { answer, error } = sanitizeAnswer(req.body || {});
+    if (error) return res.status(400).json({ error });
+    const input = await todayInput(req.user, tzOf(req.body?.tzOffsetMin));
+    const before = companionState({ ...input, todayCheck: null });
+    const { mood, text } = replyToDaily(input, answer);
+    const planned = plannedFor(input.today, input);
+    const run = input.todayRuns[0];
+    const doc = {
+      user: req.user._id,
+      date: input.today,
+      ...answer,
+      planned: planned ? { type: planned.type, title: planned.title, km: planned.km || 0 } : null,
+      actual: input.todayRuns.length
+        ? { km: Math.round(input.todayRuns.reduce((a, r) => a + r.km, 0) * 100) / 100, paceMinKm: run.paceMinKm ? Math.round(run.paceMinKm * 100) / 100 : null, avgHr: run.avgHr, source: run.source }
+        : null,
+      mood,
+      reply: text,
+    };
+    const check = await DailyCheck.findOneAndReplace({ user: req.user._id, date: input.today }, doc, { upsert: true, new: true, runValidators: true }).lean();
+    // Memoria del chat: la pregunta, tu respuesta y la devolución quedan en la conversación.
+    try {
+      await ChatConversation.updateOne(
+        { user: req.user._id },
+        { $push: { messages: { $each: [
+          { role: 'assistant', content: before.bubble, mode: 'coach' },
+          { role: 'user', content: answerSummary(answer) },
+          { role: 'assistant', content: text, mode: 'coach' },
+        ], $slice: -200 } } },
+        { upsert: true },
+      );
+    } catch (err) {
+      console.error('[Coach] daily → chat error:', err.message);
+    }
+    const state = companionState({ ...input, todayCheck: check });
+    res.json({ success: true, check, reply: text, mood, ...state, injuries: painOptions(input.profile) });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// DELETE /api/coach/today?tz → borrar la respuesta de hoy (para cambiarla).
+router.delete('/today', auth, async (req, res) => {
+  try {
+    const today = localDateStr(new Date(), tzOf(req.query.tz));
+    await DailyCheck.deleteOne({ user: req.user._id, date: today });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /api/coach/days?limit=14 → diario (respuestas de cada día).
+router.get('/days', auth, async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 14, 1), 120);
+    const days = await DailyCheck.find({ user: req.user._id }).sort({ date: -1 }).limit(limit).lean();
+    res.json({ success: true, days });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

@@ -15,8 +15,10 @@ const TrainingPlan = require('../models/TrainingPlan');
 const RunRecord = require('../models/RunRecord');
 const RunnerProfile = require('../models/RunnerProfile');
 const WeeklyCheckin = require('../models/WeeklyCheckin');
+const DailyCheck = require('../models/DailyCheck');
+const { dailyContextText } = require('./coachCompanion');
 const { profileContextText } = require('../utils/runnerProfile');
-const KB_MODELS = { StepEntry, TrackingSession, Workout, Challenge, TrainingPlan, RunRecord, WeeklyCheckin };
+const KB_MODELS = { StepEntry, TrackingSession, Workout, Challenge, TrainingPlan, RunRecord, WeeklyCheckin, DailyCheck };
 
 function startOfDay(d = new Date()) {
   const s = new Date(d);
@@ -213,6 +215,9 @@ async function buildUserContext(userId) {
     ]);
     const text = profileContextText(runner, last, new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10));
     if (text) contextParts.push(text);
+    const days = await DailyCheck.find({ user: userId }).sort({ date: -1 }).limit(7).lean();
+    const diary = dailyContextText(days.reverse());
+    if (diary) contextParts.push(diary);
   } catch (err) {
     console.error('[Coach] runner profile context error:', err.message);
   }

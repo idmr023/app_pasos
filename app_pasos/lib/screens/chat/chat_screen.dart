@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../config/theme.dart';
 import '../../providers/chat_provider.dart';
 import '../../models/chat_message.dart';
+import '../../widgets/coach_avatar.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/loading_states.dart';
 
@@ -17,6 +18,15 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
+  CoachAvatarStyle _avatar = const CoachAvatarStyle();
+
+  @override
+  void initState() {
+    super.initState();
+    CoachAvatarStyle.load().then((s) {
+      if (mounted) setState(() => _avatar = s);
+    });
+  }
 
   @override
   void dispose() {
@@ -56,11 +66,25 @@ class _ChatScreenState extends State<ChatScreen> {
             const SizedBox(height: 16),
             Row(
               children: [
+                GestureDetector(
+                  onLongPress: () async {
+                    final s = await showCoachAvatarCustomizer(context, _avatar);
+                    if (s != null && mounted) setState(() => _avatar = s);
+                  },
+                  child: Consumer<ChatProvider>(
+                    builder: (_, chat, __) => CoachAvatar(
+                      size: 56,
+                      style: _avatar,
+                      mood: chat.isLoading ? CoachMood.curious : CoachMood.happy,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('COACH IA', style: AppTheme.titleLarge.copyWith(letterSpacing: 2)),
+                      Text(_avatar.name == 'Coach' ? 'COACH IA' : '${_avatar.name.toUpperCase()} · COACH IA', style: AppTheme.titleLarge.copyWith(letterSpacing: 2), maxLines: 1, overflow: TextOverflow.ellipsis),
                       const SizedBox(height: 4),
                       Consumer<ChatProvider>(
                         builder: (_, chat, __) => Text(
@@ -204,6 +228,12 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Etiqueta de origen: 🤖 IA o 📚 base de conocimiento + fuentes usadas.
   Widget _buildOrigin(ChatMessage msg) {
     if (msg.mode == null) return const SizedBox.shrink();
+    if (msg.fromCompanion) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text('🏠 Desde Inicio · diario del coach', style: AppTheme.bodySmall.copyWith(fontSize: 10, color: AppTheme.secondary)),
+      );
+    }
     final kb = msg.fromKnowledgeBase;
     final label = kb ? '📚 Base de conocimiento' : '🤖 IA';
     final sources = msg.sources.map((s) => s.title).join(' · ');

@@ -56,4 +56,7 @@ class ChatMessage {
   bool get isUser => role == 'user';
   bool get isAssistant => role == 'assistant';
   bool get fromKnowledgeBase => mode == 'kb';
+
+  /// Mensaje del avatar de Inicio ("¿cómo te fue?") guardado en el chat.
+  bool get fromCompanion => mode == 'coach';
 }

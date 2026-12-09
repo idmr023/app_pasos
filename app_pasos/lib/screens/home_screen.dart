@@ -14,6 +14,7 @@ import '../widgets/player_avatar.dart';
 import '../widgets/neon_button.dart';
 import '../widgets/animated_counter.dart';
 import 'main_shell.dart';
+import '../widgets/coach_companion_card.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -37,7 +38,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     super.dispose();
   }
 
+  final _coachKey = GlobalKey<CoachCompanionCardState>();
+
   void _refreshData() {
+    _coachKey.currentState?.reload();
     final auth = context.read<AuthProvider>();
     if (auth.token == null) return;
 
@@ -86,6 +90,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverToBoxAdapter(child: _buildHeader(user)),
+                SliverToBoxAdapter(child: CoachCompanionCard(key: _coachKey)),
                 SliverToBoxAdapter(child: _buildTodaySteps(stepProv.todaySteps)),
                 const SliverToBoxAdapter(child: AutoStepsCard()),
                 SliverToBoxAdapter(child: _buildTabs()),

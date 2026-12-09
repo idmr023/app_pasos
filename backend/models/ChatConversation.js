@@ -10,11 +10,11 @@ const messageSchema = new mongoose.Schema({
     type: String,
     required: true
   },
-  // Solo respuestas del Coach: 'ai' (Gemini + RAG) o 'kb' (base de
-  // conocimiento, sin IA) y las entradas de la base que se usaron.
+  // Solo respuestas del Coach: 'ai' (Gemini + RAG), 'kb' (base de
+  // conocimiento, sin IA) o 'coach' (avatar de Inicio: "¿cómo te fue?").
   mode: {
     type: String,
-    enum: ['ai', 'kb'],
+    enum: ['ai', 'kb', 'coach'],
   },
   sources: {
     type: [{ _id: false, id: String, title: String, category: String }],

@@ -24,6 +24,7 @@ class _MarathonCoachScreenState extends State<MarathonCoachScreen> {
   Map<String, dynamic>? _profile;
   List<Map<String, dynamic>> _checkins = [];
   Map<String, dynamic>? _plan;
+  List<Map<String, dynamic>> _days = [];
   bool _loading = true;
   String? _error;
 
@@ -35,11 +36,17 @@ class _MarathonCoachScreenState extends State<MarathonCoachScreen> {
 
   Future<void> _load() async {
     try {
-      final r = await Future.wait([_api.get('/coach/profile'), _api.get('/coach/checkins', {'limit': '30'}), _api.plan()]);
+      final r = await Future.wait([
+        _api.get('/coach/profile'),
+        _api.get('/coach/checkins', {'limit': '30'}),
+        _api.plan(),
+        _api.get('/coach/days', {'limit': '14'}),
+      ]);
       setState(() {
         _profile = r[0]['profile'] is Map ? Map<String, dynamic>.from(r[0]['profile'] as Map) : null;
         _checkins = [for (final c in (r[1]['checkins'] as List)) Map<String, dynamic>.from(c as Map)];
         _plan = r[2]['plan'] is Map ? Map<String, dynamic>.from(r[2]['plan'] as Map) : null;
+        _days = [for (final d in (r[3]['days'] as List? ?? const [])) Map<String, dynamic>.from(d as Map)];
         _loading = false;
         _error = null;
       });
@@ -120,6 +127,11 @@ class _MarathonCoachScreenState extends State<MarathonCoachScreen> {
                         onTap: () => _open(_plan == null ? const PlanImportScreen() : const PlanScreen()),
                         trailing: _plan == null ? null : TextButton(onPressed: () => _open(const PlanImportScreen()), child: const Text('Importar')),
                       ),
+                      const SectionTitle('Diario', hint: 'Lo que le contaste al coach en Inicio, día a día. Toca un día para ver qué te dijo.'),
+                      if (_days.isEmpty)
+                        Text('Cuando el coach te pregunte en Inicio "¿cómo te fue?", tus respuestas aparecen aquí.', style: AppTheme.bodySmall.copyWith(color: AppTheme.grey))
+                      else
+                        DiaryStrip(days: _days),
                       const SectionTitle('Bitácora del running', hint: 'Cada check-in queda guardado: veredicto, km, dolor y sueño.'),
                       if (_checkins.isEmpty)
                         const RfEmpty(icon: Icons.menu_book, title: 'Aún no hay semanas registradas', subtitle: 'Haz tu primer check-in el domingo.')
@@ -347,4 +359,74 @@ class _Dot extends StatelessWidget {
         const SizedBox(width: 4),
         Text(text, style: AppTheme.bodySmall),
       ]);
+}
+
+/// Últimos días del diario: una ficha por día con la cara, km y dolor.
+class DiaryStrip extends StatelessWidget {
+  final List<Map<String, dynamic>> days;
+  const DiaryStrip({super.key, required this.days});
+
+  static String faceOf(Map d) {
+    if (d['status'] == 'skipped') return d['reason'] == 'sick' ? '🤒' : d['reason'] == 'pain' ? '🤕' : '❌';
+    if (d['status'] == 'rest') return '😴';
+    const faces = ['😫', '😕', '😐', '🙂', '🤩'];
+    final f = (d['feeling'] as num?)?.toInt();
+    return f == null || f < 1 || f > 5 ? '✅' : faces[f - 1];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = [...days]..sort((a, b) => (a['date'] as String).compareTo(b['date'] as String));
+    return SizedBox(
+      height: 100,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        reverse: true,
+        itemCount: list.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 6),
+        itemBuilder: (context, i) {
+          final d = list[list.length - 1 - i];
+          final date = DateTime.tryParse(d['date'] as String? ?? '');
+          final pain = (d['pain'] as Map?)?['level'] as num?;
+          final km = (d['actual'] as Map?)?['km'] as num?;
+          return InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => showModalBottomSheet(
+              context: context,
+              backgroundColor: AppTheme.surface,
+              builder: (_) => Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${faceOf(d)}  ${date == null ? d['date'] : '${weekdayShort[date.weekday - 1]} ${fmtDay(date)}'}', style: AppTheme.titleMedium),
+                  if (d['planned']?['title'] != null)
+                    Text('Tocaba: ${d['planned']['title']}${(d['planned']['km'] ?? 0) > 0 ? ' ${d['planned']['km']} km' : ''}', style: AppTheme.bodySmall),
+                  if ((d['notes'] ?? '').toString().isNotEmpty) Text('Tú: ${d['notes']}', style: AppTheme.bodySmall),
+                  const SizedBox(height: 10),
+                  Text(d['reply']?.toString() ?? '', style: AppTheme.bodyMedium),
+                ]),
+              ),
+            ),
+            child: Container(
+              width: 58,
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              decoration: BoxDecoration(color: AppTheme.surface, borderRadius: BorderRadius.circular(14)),
+              child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Text(date == null ? '' : weekdayShort[date.weekday - 1], style: AppTheme.bodySmall.copyWith(fontSize: 10, color: AppTheme.grey)),
+                Text(faceOf(d), style: const TextStyle(fontSize: 22)),
+                Text(km != null && km > 0 ? '${km.toStringAsFixed(1).replaceAll('.', ',')} km' : (date == null ? '' : '${date.day}'), style: AppTheme.bodySmall.copyWith(fontSize: 10)),
+                Container(
+                  width: 18,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: pain == null || pain < 2 ? Colors.transparent : painColor(pain),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ]),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
