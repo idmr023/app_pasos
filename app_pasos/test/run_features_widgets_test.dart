@@ -1,3 +1,4 @@
+import 'package:app_pasos/screens/run_features/plan_journal_screen.dart';
 import 'package:app_pasos/screens/run_features/plan_screen.dart';
 import 'package:app_pasos/screens/run_features/record_celebration.dart';
 import 'package:app_pasos/screens/run_features/rf_common.dart';
@@ -58,5 +59,40 @@ void main() {
     ));
     expect(find.text('Hoy: descanso'), findsOneWidget);
     expect(find.textContaining('Próxima: Fondo (12 km)'), findsOneWidget);
+  });
+
+  test('bitácora: semanas que faltan', () {
+    expect(weeksLeftText(0), '¡Es hoy! 🏁');
+    expect(weeksLeftText(1), 'Faltan 1 día');
+    expect(weeksLeftText(42), 'Faltan 6 semanas (42 días)');
+    expect(weeksLeftText(45), 'Faltan 7 semanas (45 días)');
+  });
+
+  testWidgets('bitácora: cabecera con meta, fecha y avance', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: JournalHeader(journal: {
+            'goal': {'km': 21.1, 'label': '21K', 'raceName': 'Media Maratón de Lima', 'raceDate': '2027-05-16', 'startDate': '2026-12-07'},
+            'daysLeft': 42,
+            'weeksTotal': 23,
+            'currentWeek': 17,
+            'timePct': 74,
+            'km': {'planned': 520.4, 'plannedToDate': 360.0, 'done': 330.5, 'pct': 64},
+            'status': 'al-dia',
+            'runs': 48,
+            'longestKm': 18.2,
+            'longTargetKm': 19,
+            'avgPaceMinKm': 5.8,
+          }),
+        ),
+      ),
+    ));
+    expect(find.text('Media Maratón de Lima'), findsOneWidget);
+    expect(find.text('Faltan 6 semanas (42 días)'), findsOneWidget);
+    expect(find.text('Semana 17 de 23'), findsOneWidget);
+    expect(find.text('330.5 / 520 km'), findsOneWidget);
+    expect(find.textContaining('Vas al día'), findsOneWidget);
+    expect(find.text('5:48'), findsOneWidget);
   });
 }

@@ -96,6 +96,36 @@ void main() {
     });
   });
 
+  test('cámara de vuelo: sigue al corredor (sin girar 360°)', () {
+    // Ruta en "L": 1 km al norte y luego 1 km al este.
+    final pts = [
+      for (var i = 0; i <= 50; i++) LatLng(-12.0 + i * 0.00018, -77.0),
+      for (var i = 1; i <= 50; i++) LatLng(-12.0 + 50 * 0.00018, -77.0 + i * 0.000184),
+    ];
+    final terrain = Terrain3D(n: 8, heights: Float64List(64), bounds: squareBoundsFor(pts), realElevation: false);
+    final scene = Scene3D.build(terrain, pts);
+
+    // Tramo norte: la cámara mira al norte (yaw ≈ 0) y el corredor queda al centro.
+    final north = chaseCamera(scene, 0.2, exaggeration: 1);
+    expect(north.yaw, closeTo(0, 0.05));
+    expect(north.zoom, greaterThan(2));
+    final i = (0.2 * (scene.rx.length - 1)).floor();
+    final p = project3D(scene.rx[i], scene.ry[i], north.tz, cam: north, cx: 100, cy: 100, scale: 50);
+    expect(p.$1, closeTo(100, 1e-6));
+    expect(p.$2, closeTo(100, 1e-6));
+    // Lo que tiene delante (más al norte) está más lejos de la cámara.
+    final ahead = project3D(scene.rx[i], scene.ry[i] + 0.1, north.tz, cam: north, cx: 0, cy: 0, scale: 1);
+    expect(ahead.$3, greaterThan(0));
+
+    // Tramo este: yaw ≈ +90°.
+    final east = chaseCamera(scene, 0.85, exaggeration: 1);
+    expect(east.yaw, closeTo(math.pi / 2, 0.05));
+
+    // Interpolación por el camino corto: de 170° a −170° pasa por 180°, no por 0°.
+    final mid = Camera3D.lerp(const Camera3D(yaw: 170 * math.pi / 180), const Camera3D(yaw: -170 * math.pi / 180), 0.5);
+    expect(mid.yaw.abs(), closeTo(math.pi, 1e-9));
+  });
+
   test('nombre de espectador: espejo de backend/utils/spectatorName.js', () {
     expect(normalizeSpectatorName('  Ana   María '), 'Ana María');
     expect(normalizeSpectatorName('x' * 50)!.length, 30);

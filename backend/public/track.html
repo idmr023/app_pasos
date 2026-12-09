@@ -173,7 +173,7 @@
     <div id="v3dBottom">
       <label>Relieve <input type="range" id="exag" min="1" max="5" step="0.1" value="2" /> <b id="exagVal">×2.0</b></label>
       <button class="ghost" id="flyBtn">▶ Vuelo</button>
-      <button class="ghost" id="rotBtn">⏸ Giro</button>
+      <button class="ghost" id="rotBtn">🔄 Giro</button>
       <button id="storyBtn">📸 Historia</button>
       <button id="videoBtn">🎬 Video</button>
     </div>
@@ -762,8 +762,10 @@
       camera.up.set(0, 0, 1);
       camera.position.set(-2.1, -3.1, 2.5);
       controls = new OrbitControls(camera, renderer.domElement);
+      // Tocar la maqueta durante el vuelo lo corta y devuelve el control.
+      renderer.domElement.addEventListener('pointerdown', () => { if (flying || settle) stopFlight(); });
       controls.enableDamping = true;
-      controls.autoRotate = true;
+      controls.autoRotate = false; // sin giro 360° automático (se activa con "Giro")
       controls.autoRotateSpeed = 1.2;
       controls.maxPolarAngle = Math.PI * 0.47;
       controls.minDistance = 1;
@@ -853,8 +855,15 @@
       };
       pin(curvePts[0], 0x22c55e);
       if (curvePts[0].distanceTo(curvePts[curvePts.length - 1]) > 80 * s.m2u) pin(curvePts[curvePts.length - 1], 0xef4444);
+      // Marcador del corredor (visible durante el vuelo y el video).
+      const runner = new THREE.Group();
+      runner.add(new THREE.Mesh(new THREE.SphereGeometry(0.014, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff6b35 })));
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.026, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff6b35, transparent: true, opacity: 0.3 }));
+      runner.add(halo);
+      runner.visible = false;
+      rg.add(runner);
       routeMesh = rg;
-      routeMesh.userData = { tube, total: tube.index.count, segs };
+      routeMesh.userData = { tube, total: tube.index.count, segs, curve, runner };
       scene.add(rg);
     }
 
@@ -868,23 +877,84 @@
     }
     window.addEventListener('resize', resize);
 
+    // ── Cámara de vuelo: detrás del corredor (no gira 360°) ──
+    // Distancias en unidades de la maqueta (mide ~2 de lado): más cerca que
+    // la vista general pero con el entorno a la vista.
+    function chaseParams() {
+      return { back: 0.55, up: 0.45, ahead: 0.12 };
+    }
+    // Pose para la fracción u del recorrido: posición de cámara, punto de mira
+    // y posición del corredor. El rumbo usa un tramo (no un punto) para no
+    // dar tirones en las curvas cerradas.
+    function chasePose(u) {
+      const { curve } = routeMesh.userData;
+      const { back, up, ahead } = chaseParams();
+      const uu = Math.min(1, Math.max(0, u));
+      const runner = curve.getPointAt(uu);
+      const a = curve.getPointAt(Math.min(1, uu + 0.03));
+      const b = curve.getPointAt(Math.max(0, uu - 0.012));
+      const dir = a.clone().sub(b); dir.z = 0;
+      if (dir.lengthSq() < 1e-10) dir.set(0, 1, 0);
+      dir.normalize();
+      const pos = runner.clone().addScaledVector(dir, -back); pos.z = runner.z + up;
+      const look = runner.clone().addScaledVector(dir, ahead);
+      return { pos, look, runner };
+    }
+    function drawRouteUpTo(u) {
+      const { tube, total, segs } = routeMesh.userData;
+      const perSeg = total / segs;
+      tube.setDrawRange(0, Math.max(perSeg, Math.round(Math.min(1, u) * segs) * perSeg));
+    }
+    const easeIO = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    let camLook = null, overview = null, settle = null, lastT = 0;
+
     function startFlight() {
       if (!routeMesh) return;
-      flying = { t0: performance.now(), dur: 9000 };
-      controls.autoRotate = true;
-      document.getElementById('rotBtn').textContent = '⏸ Giro';
+      if (!flying && !settle) overview = { pos: camera.position.clone(), target: controls.target.clone() };
+      flying = { t0: performance.now(), dur: 12000 };
+      settle = null;
+      controls.autoRotate = false;
+      controls.enabled = false;
+      document.getElementById('rotBtn').textContent = '🔄 Giro';
+      const p0 = chasePose(0);
+      camera.position.copy(p0.pos);
+      camLook = p0.look.clone();
+      routeMesh.userData.runner.visible = true;
     }
     function animate() {
       raf = requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
+      lastT = now;
       if (document.getElementById('v3d').hidden || recording) return;
       if (flying && routeMesh) {
-        const p = Math.min(1, (performance.now() - flying.t0) / flying.dur);
-        const { tube, total } = routeMesh.userData;
-        const perSeg = total / routeMesh.userData.segs;
-        tube.setDrawRange(0, Math.max(perSeg, Math.round(p * routeMesh.userData.segs) * perSeg));
-        if (p >= 1) flying = null;
+        const p = Math.min(1, (now - flying.t0) / flying.dur);
+        drawRouteUpTo(p);
+        const pose = chasePose(p);
+        const k = 1 - Math.exp(-dt * 4);
+        camera.position.lerp(pose.pos, k);
+        camLook.lerp(pose.look, 1 - Math.exp(-dt * 6));
+        camera.lookAt(camLook);
+        routeMesh.userData.runner.position.copy(pose.runner);
+        if (p >= 1) {
+          flying = null;
+          settle = { t0: now, from: camera.position.clone(), look: camLook.clone() };
+        }
+      } else if (settle && routeMesh) {
+        // Al llegar a la meta, se aleja a la vista general.
+        const t = easeIO(Math.min(1, (now - settle.t0) / 1800));
+        camera.position.lerpVectors(settle.from, overview.pos, t);
+        camera.lookAt(new THREE.Vector3().lerpVectors(settle.look, overview.target, t));
+        if (t >= 1) {
+          settle = null;
+          routeMesh.userData.runner.visible = false;
+          controls.target.copy(overview.target);
+          controls.enabled = true;
+          controls.update();
+        }
+      } else {
+        controls.update();
       }
-      controls.update();
       renderer.render(scene, camera);
     }
 
@@ -895,15 +965,32 @@
       e.target.textContent = controls.autoRotate ? '⏸ Giro' : '🔄 Giro';
     });
     document.getElementById('exag').addEventListener('input', (e) => {
+      stopFlight();
       state.exag = +e.target.value;
       document.getElementById('exagVal').textContent = '×' + state.exag.toFixed(1);
       buildMeshes();
     });
 
+    // Corta el vuelo y deja la vista general con la ruta completa.
+    function stopFlight() {
+      if (!routeMesh) return;
+      const { tube, total, runner } = routeMesh.userData;
+      tube.setDrawRange(0, total);
+      runner.visible = false;
+      if ((flying || settle) && overview) {
+        camera.position.copy(overview.pos);
+        controls.target.copy(overview.target);
+        camera.lookAt(overview.target);
+      }
+      flying = null; settle = null;
+      controls.enabled = true;
+      controls.update();
+    }
+
     // Historia 9:16 con fondo, maqueta, métricas y perfil.
     document.getElementById('storyBtn').addEventListener('click', async () => {
       if (!renderer) return;
-      if (flying) { const { tube, total } = routeMesh.userData; tube.setDrawRange(0, total); flying = null; }
+      stopFlight();
       renderer.render(scene, camera);
       const td = window.trackData, st = td.runStats(), info = td.sessionInfo || {};
       const W = 1080, H = 1920, cv = document.createElement('canvas');
@@ -988,6 +1075,7 @@
       recording = true;
       btn.disabled = true;
       controls.autoRotate = false;
+      stopFlight();
 
       const stream = cv.captureStream(30);
       const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
@@ -999,11 +1087,13 @@
       renderer.setPixelRatio(1);
       renderer.setSize(W, SCENE_H, false);
       camera.aspect = W / SCENE_H; camera.updateProjectionMatrix();
-      const target = controls.target.clone();
-      const off = camera.position.clone().sub(target);
-      const radius = Math.hypot(off.x, off.y), z0 = off.z, a0 = Math.atan2(off.y, off.x);
-      const { tube, total, segs } = routeMesh.userData;
-      const perSeg = total / segs;
+      // Vista general (para el final) y estado de la cámara de seguimiento.
+      const ovPos = camera.position.clone(), ovTarget = controls.target.clone();
+      const { tube, total, runner } = routeMesh.userData;
+      const start = chasePose(0);
+      const camPos = start.pos.clone(), look = start.look.clone();
+      let prevT = 0, pull = null;
+      runner.visible = true;
 
       const bg = ctx.createLinearGradient(0, 0, 0, H);
       bg.addColorStop(0, '#0b1022'); bg.addColorStop(0.6, '#151a3a'); bg.addColorStop(1, '#2a1430');
@@ -1013,13 +1103,28 @@
       const t0 = performance.now();
       await new Promise(resolve => {
         function frame() {
-          const p = Math.min(1, (performance.now() - t0) / DUR);
-          const draw = Math.min(1, p / 0.75);           // la ruta se dibuja en el 75 % del video
-          tube.setDrawRange(0, Math.max(perSeg, Math.round(ease(draw) * segs) * perSeg));
-          const ang = a0 + p * Math.PI * 1.2;           // media vuelta y algo más
-          const zoom = 1.08 - 0.18 * Math.sin(p * Math.PI);
-          camera.position.set(target.x + Math.cos(ang) * radius * zoom, target.y + Math.sin(ang) * radius * zoom, target.z + z0 * zoom);
-          camera.lookAt(target);
+          const el = (performance.now() - t0) / 1000;
+          const p = Math.min(1, el * 1000 / DUR);
+          const dt = Math.min(0.1, el - prevT); prevT = el;
+          // 0–78 %: la cámara va detrás del corredor mientras dibuja la ruta.
+          // 78–100 %: se aleja a la vista general con la ruta completa.
+          const draw = Math.min(1, p / 0.78);
+          const u = ease(draw);
+          drawRouteUpTo(u);
+          if (draw < 1) {
+            const pose = chasePose(u);
+            camPos.lerp(pose.pos, 1 - Math.exp(-dt * 4));
+            look.lerp(pose.look, 1 - Math.exp(-dt * 6));
+            runner.position.copy(pose.runner);
+            camera.position.copy(camPos);
+            camera.lookAt(look);
+          } else {
+            if (!pull) pull = { p0: p, from: camPos.clone(), look: look.clone() };
+            const t = ease(Math.min(1, (p - pull.p0) / Math.max(0.01, 0.95 - pull.p0)));
+            runner.visible = t < 0.6;
+            camera.position.lerpVectors(pull.from, ovPos, t);
+            camera.lookAt(new THREE.Vector3().lerpVectors(pull.look, ovTarget, t));
+          }
           renderer.render(scene, camera);
 
           ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
@@ -1052,10 +1157,14 @@
 
       renderer.setPixelRatio(prevRatio);
       tube.setDrawRange(0, total);
+      runner.visible = false;
+      camera.position.copy(ovPos);
+      controls.target.copy(ovTarget);
+      camera.lookAt(ovTarget);
       recording = false;
       btn.disabled = false;
       resize();
-      controls.autoRotate = true;
+      controls.update();
       const type = mime.split(';')[0];
       const ext = type === 'video/mp4' ? 'mp4' : 'webm';
       lastVideo = new File([new Blob(chunks, { type })], `recorrido3d_${code}.${ext}`, { type });

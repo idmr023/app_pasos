@@ -14,6 +14,17 @@ const planSessionSchema = new mongoose.Schema({
   sessionCode: String,
 }, { _id: true });
 
+// Bitácora: cada entreno registrado (carrera de la app, .gpx, Strava o manual).
+const logEntrySchema = new mongoose.Schema({
+  date: { type: String, required: true },
+  km: { type: Number, required: true },
+  durationSec: Number,
+  source: { type: String, enum: ['app', 'gpx', 'strava', 'manual'], default: 'manual' },
+  externalId: String, // app:<código>, strava:<id>, gpx:<hash>: evita duplicados
+  name: String,
+  planSessionId: String,
+}, { _id: true, timestamps: { createdAt: true, updatedAt: false } });
+
 const trainingPlanSchema = new mongoose.Schema({
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   goalKm: { type: Number, required: true },
@@ -25,6 +36,8 @@ const trainingPlanSchema = new mongoose.Schema({
   tzOffsetMin: { type: Number, default: -300 }, // Lima por defecto
   weeks: [{ index: Number, phase: String, weekStart: String, targetKm: Number, _id: false }],
   sessions: [planSessionSchema],
+  log: [logEntrySchema],
+  stravaSyncedAt: Date,
   active: { type: Boolean, default: true },
 }, { timestamps: true });
 

@@ -31,7 +31,8 @@ function parseDate(str) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(str || ''));
   if (!m) return null;
   const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-  return Number.isNaN(d.getTime()) ? null : d;
+  // Rechaza fechas que se desbordan (2026-13-40 → 2027-02-09).
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== m[0] ? null : d;
 }
 
 function fmtDate(d) {

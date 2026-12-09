@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../config/theme.dart';
 import '../../services/run_features_api.dart';
+import 'plan_journal_screen.dart';
 import 'rf_common.dart';
 
 const planTypeIcon = {
@@ -302,6 +303,29 @@ class _PlanView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
+        RfCard(
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlanJournalScreen())),
+          child: Row(
+            children: [
+              const Text('📓', style: TextStyle(fontSize: 30)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Bitácora de entrenamiento', style: AppTheme.titleMedium),
+                    Text(
+                      '${weeksLeftText((plan['daysToRace'] as num?)?.toInt() ?? 0)} · tu avance con la app, .gpx y Strava',
+                      style: AppTheme.bodySmall.copyWith(color: AppTheme.grey),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
         TodaySessionTile(session: todaySession, next: progress['next'] as Map?),
         for (final w in weeks)
           _WeekTile(

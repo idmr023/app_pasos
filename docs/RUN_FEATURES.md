@@ -43,7 +43,7 @@ El resultado se guarda en `session.achievements` y se devuelve en `POST /api/tra
 | `/api/runs` | `GET records`, `GET stats?tz&weeks`, `GET feed` (amigos, 21 días), `POST /:code/react {type}` (alterna la reacción; solo amigos; si la carrera está en vivo emite `feedReaction`) |
 | `/api/shoes` | `GET`, `POST`, `PUT /:id`, `DELETE /:id`. La vista incluye `status` y `percent`. `POST /api/tracking/create` acepta `shoeId` |
 | `/api/segments` | `GET ?lat&lng&radiusKm` (cercanos, máx. 50 km) o sin coordenadas (los que creaste o corriste); `POST {name, points}` (200 m–50 km; detecta tus últimas 20 carreras); `GET /:id` (leaderboard + `myHistory`); `DELETE /:id` (solo el creador) |
-| `/api/plan` | `GET ?tz` (plan activo, `today`, progreso); `POST {goalKm, raceDate, daysPerWeek, raceName, tzOffsetMin, preview}`; `PATCH /sessions/:sid {done}`; `DELETE` |
+| `/api/plan` | `GET ?tz` (plan activo, `today`, progreso); `POST {goalKm, raceDate, daysPerWeek, raceName, tzOffsetMin, preview}`; `PATCH /sessions/:sid {done}`; `DELETE`. **Bitácora**: `GET /journal?tz` (además suma sola las carreras de la app del periodo y quita las eliminadas); `POST /log {date, km, durationSec?, name?, source: 'gpx'\|'manual', externalId?}` (409 si el `externalId` ya está); `DELETE /log/:id` (las de la app se quitan desde Mis carreras); `POST /strava-sync` (409 `STRAVA_NOT_CONNECTED` si falta conectar) |
 | `/api/clubs` | `GET` (mis clubes); `POST`; `POST join {code}`; `GET /:id` (progreso del mes, ranking, causa, miembros en vivo, salidas); `PUT /:id` (solo el dueño: meta y causa; `cause: null` la quita); `POST /:id/leave`; `POST /:id/outings`; `POST /:id/outings/:oid/rsvp` |
 | `/api/safety` | `GET`/`PUT contacts` (máx. 3; un celular peruano de 9 dígitos recibe el prefijo 51); `POST sos {roomCode, latitude, longitude, reason}`; `POST sos/resolve` |
 
@@ -64,7 +64,26 @@ En ambos casos aparece "¿Estás bien?" con una cuenta de 30 s. Si nadie respond
 
 **Plan (3)**: `generatePlan` arma entre 2 y 24 semanas con fases base, construcción, descarga (cada 4.ª semana), taper y carrera. La tirada larga es el domingo y la calidad el jueves. El pico depende del objetivo (5/10/21,1/42,2 km). La tarjeta "Hoy toca" se muestra en Explorar y el Coach responde "¿qué me toca hoy?". Los recordatorios funcionan **solo dentro de la app**: no hay push.
 
-**Video 3D (4)**: en el visor web, `MediaRecorder` graba un canvas de 720×1280 durante 11 s. La cámara orbita, la ruta se dibuja en el primer 75 % y al final aparecen las métricas. Usa mp4/H.264 si el navegador lo soporta y, si no, webm. El botón cambia a "📤 Compartir video" (Web Share o descarga). Desde la app se abre `/track/CODE#video`, que graba solo al cargar.
+**Bitácora de entrenamiento** (`plan_journal_screen.dart`, `services/planJournal.js`; se abre desde la tarjeta 📓 del plan). Muestra:
+
+- la meta: nombre, distancia y fecha;
+- **cuántas semanas y días faltan**, y en qué semana del plan vas;
+- dos barras de avance: tiempo del plan y km hechos sobre los planificados;
+- el estado: adelantada (≥ 105 % de lo previsto a hoy), al día (≥ 85 %) o atrasada;
+- tu carrera más larga frente al fondo objetivo, y tu ritmo medio;
+- un gráfico de km acumulados (plan vs. hecho) y las semanas con su barra;
+- la lista de entrenos.
+
+Fuentes de los entrenos:
+
+- **App**: se suman solos al cerrar la carrera (`runPostProcess`).
+- **.gpx**: `lib/utils/gpx_activity.dart` saca la fecha local, los km y la duración de los `<time>` del archivo; si no trae horas, pide la fecha. El id `gpx:<inicio>` evita subir el mismo archivo dos veces.
+- **Strava**: `POST /plan/strava-sync` trae las carreras (`Run`, `TrailRun`, `VirtualRun`) desde el inicio del plan. Al abrir la bitácora se sincroniza solo si pasaron más de 6 h.
+- **Manual**.
+
+Cada entreno de ese día marca la sesión del plan si cubre ≥ 60 % de su distancia. Al quitarlo, la sesión se desmarca, salvo que otro entreno del mismo día la siga cubriendo.
+
+**Video 3D (4)**: en el visor web, `MediaRecorder` graba un canvas de 720×1280 durante 11 s. La cámara va **detrás del corredor** (`chasePose`: 0,55 detrás, 0,45 de alto, rumbo suavizado) mientras se dibuja la ruta (78 % del video). Luego se aleja a la vista general y aparecen las métricas. No gira 360°. Usa mp4/H.264 si el navegador lo soporta y, si no, webm. El botón cambia a "📤 Compartir video" (Web Share o descarga). Desde la app se abre `/track/CODE#video`, que graba solo al cargar.
 
 **Clubes y causas (5, 8)**: cada club tiene un código, una meta mensual de km y un ranking del mes por suma de km de sus carreras. La causa solidaria tiene meta de km, fechas y un compromiso (por ejemplo, "1 sol por km"). La app no cobra ni procesa dinero.
 

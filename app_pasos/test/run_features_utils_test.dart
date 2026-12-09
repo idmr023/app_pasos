@@ -1,3 +1,5 @@
+import 'package:app_pasos/utils/gpx.dart';
+import 'package:app_pasos/utils/gpx_activity.dart';
 import 'package:app_pasos/utils/safety.dart';
 import 'package:app_pasos/utils/step_counter_math.dart';
 import 'package:app_pasos/utils/voice_coach.dart';
@@ -143,6 +145,38 @@ void main() {
       expect(s.date, '2026-12-10');
       expect(s.today, 200);
       expect(DailyStepState.fromJson(s.toJson())!.today, 200);
+    });
+  });
+
+  group('bitácora: .gpx', () {
+    String gpx({bool withTime = true}) {
+      final b = StringBuffer('<?xml version="1.0"?><gpx><trk><name>Fondo domingo</name><trkseg>');
+      for (var i = 0; i <= 100; i++) {
+        final t = DateTime.utc(2026, 12, 14, 2, 30).add(Duration(seconds: i * 30)); // 21:30 del 13 en Lima
+        b.write('<trkpt lat="${-12 + i * 0.0009}" lon="-77.0">${withTime ? '<time>${t.toIso8601String()}</time>' : ''}</trkpt>');
+      }
+      return '$b</trkseg></trk></gpx>';
+    }
+
+    test('fecha local, km, duración e id estable', () {
+      final a = summarizeGpxActivity(gpx(), tzOffsetMin: -300);
+      expect(a.name, 'Fondo domingo');
+      expect(a.km, closeTo(10.0, 0.1));
+      expect(a.date, '2026-12-13'); // en Lima aún era el 13
+      expect(a.durationSec, 3000);
+      expect(a.paceMinKm, closeTo(5.0, 0.1));
+      expect(a.externalId, summarizeGpxActivity(gpx(), tzOffsetMin: -300).externalId);
+    });
+
+    test('sin horas: pide la fecha', () {
+      final a = summarizeGpxActivity(gpx(withTime: false), tzOffsetMin: -300);
+      expect(a.date, isNull);
+      expect(a.durationSec, isNull);
+      expect(a.withDate('2026-12-10').date, '2026-12-10');
+    });
+
+    test('archivo inválido', () {
+      expect(() => summarizeGpxActivity('<html></html>', tzOffsetMin: 0), throwsA(isA<GpxParseException>()));
     });
   });
 }

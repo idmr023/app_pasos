@@ -58,15 +58,19 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
   Camera3D _camAtGestureStart = const Camera3D();
   double _exaggeration = 2;
   bool _satellite = true;
-  bool _autoRotate = true;
+  bool _autoRotate = false;
   bool _busy = false;
 
-  // Vuelo animado: la ruta se dibuja de 0 a 1 mientras la cámara gira.
+  // Vuelo animado: la ruta se dibuja de 0 a 1 y la cámara va detrás del
+  // corredor (chaseCamera); al llegar a la meta se aleja a la vista general.
   late final Ticker _ticker;
   Duration _lastTick = Duration.zero;
   double _progress = 1;
   bool _flying = false;
-  static const _flightSeconds = 9.0;
+  static const _flightSeconds = 12.0;
+  static const _settleSeconds = 1.8;
+  double? _settle; // 0–1 mientras la cámara vuelve a la vista general
+  Camera3D _settleFrom = const Camera3D();
 
   @override
   void initState() {
@@ -115,8 +119,28 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
     var changed = false;
     if (_flying) {
       _progress = math.min(1, _progress + dt / _flightSeconds);
-      _cam = _cam.copyWith(yaw: _cam.yaw + dt * 0.35);
-      if (_progress >= 1) _flying = false;
+      final want = chaseCamera(_scene!, _progress, exaggeration: _exaggeration);
+      // Suavizado: el punto de mira sigue rápido al corredor, el giro va más
+      // lento para no marear en las curvas.
+      final a = 1 - math.exp(-dt * 6);
+      final b = 1 - math.exp(-dt * 2.5);
+      final moved = Camera3D.lerp(_cam, want, b);
+      _cam = moved.copyWith(
+        tx: _cam.tx + (want.tx - _cam.tx) * a,
+        ty: _cam.ty + (want.ty - _cam.ty) * a,
+        tz: _cam.tz + (want.tz - _cam.tz) * a,
+      );
+      if (_progress >= 1) {
+        _flying = false;
+        _settle = 0;
+        _settleFrom = _cam;
+      }
+      changed = true;
+    } else if (_settle != null) {
+      _settle = math.min(1, _settle! + dt / _settleSeconds);
+      final t = Curves.easeInOutCubic.transform(_settle!);
+      _cam = Camera3D.lerp(_settleFrom, Camera3D(yaw: _settleFrom.yaw), t);
+      if (_settle! >= 1) _settle = null;
       changed = true;
     } else if (_autoRotate) {
       _cam = _cam.copyWith(yaw: _cam.yaw + dt * 0.18);
@@ -126,10 +150,13 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
   }
 
   void _startFlight() {
+    if (_scene == null) return;
     setState(() {
       _progress = 0;
       _flying = true;
-      _cam = _cam.copyWith(pitch: 1.0, zoom: 1.05);
+      _settle = null;
+      // Arranca ya detrás del corredor, en la salida.
+      _cam = chaseCamera(_scene!, 0, exaggeration: _exaggeration);
     });
   }
 
@@ -137,10 +164,11 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
 
   void _onScaleStart(ScaleStartDetails d) {
     _camAtGestureStart = _cam;
-    if (_autoRotate || _flying) {
+    if (_autoRotate || _flying || _settle != null) {
       setState(() {
         _autoRotate = false;
         _flying = false;
+        _settle = null;
         _progress = 1;
       });
     }
@@ -167,6 +195,7 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
       _cam = const Camera3D();
       _progress = 1;
       _flying = false;
+      _settle = null;
     });
   }
 

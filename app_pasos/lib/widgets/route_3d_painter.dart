@@ -255,10 +255,80 @@ class Scene3D {
 /// (0 = vista cenital, ~1,2 rad = casi al ras), [zoom] escala.
 class Camera3D {
   final double yaw, pitch, zoom;
-  const Camera3D({this.yaw = -0.5, this.pitch = 0.95, this.zoom = 1});
 
-  Camera3D copyWith({double? yaw, double? pitch, double? zoom}) =>
-      Camera3D(yaw: yaw ?? this.yaw, pitch: pitch ?? this.pitch, zoom: zoom ?? this.zoom);
+  /// Punto al que mira la cámara, en unidades de la maqueta (0,0,0 = centro).
+  /// En el vuelo es la posición del corredor.
+  final double tx, ty, tz;
+
+  const Camera3D({this.yaw = -0.5, this.pitch = 0.95, this.zoom = 1.1, this.tx = 0, this.ty = 0, this.tz = 0});
+
+  Camera3D copyWith({double? yaw, double? pitch, double? zoom, double? tx, double? ty, double? tz}) => Camera3D(
+        yaw: yaw ?? this.yaw,
+        pitch: pitch ?? this.pitch,
+        zoom: zoom ?? this.zoom,
+        tx: tx ?? this.tx,
+        ty: ty ?? this.ty,
+        tz: tz ?? this.tz,
+      );
+
+  /// Interpolación (el yaw por el camino más corto, sin dar vueltas).
+  static Camera3D lerp(Camera3D a, Camera3D b, double t) {
+    double l(double x, double y) => x + (y - x) * t;
+    var dy = (b.yaw - a.yaw) % (2 * math.pi);
+    if (dy > math.pi) dy -= 2 * math.pi;
+    if (dy < -math.pi) dy += 2 * math.pi;
+    return Camera3D(
+      yaw: a.yaw + dy * t,
+      pitch: l(a.pitch, b.pitch),
+      zoom: l(a.zoom, b.zoom),
+      tx: l(a.tx, b.tx),
+      ty: l(a.ty, b.ty),
+      tz: l(a.tz, b.tz),
+    );
+  }
+
+  bool sameAs(Camera3D o) => o.yaw == yaw && o.pitch == pitch && o.zoom == zoom && o.tx == tx && o.ty == ty && o.tz == tz;
+}
+
+/// Cámara "detrás del corredor" para el vuelo: mira al punto del recorrido en
+/// [progress] (0–1), orientada según el rumbo de los próximos [lookMeters]
+/// metros (así no da tirones en cada curva cerrada).
+Camera3D chaseCamera(
+  Scene3D s,
+  double progress, {
+  required double exaggeration,
+  double zoom = 2.4,
+  double pitch = 1.1,
+  double lookMeters = 150,
+}) {
+  final count = s.rx.length;
+  if (count < 2) return const Camera3D();
+  final i = (progress.clamp(0.0, 1.0) * (count - 1)).floor();
+  final cum = s.routeCumMeters;
+  final here = cum[i];
+  var j = i;
+  while (j < count - 1 && cum[j] - here < lookMeters) {
+    j++;
+  }
+  var k = i;
+  while (k > 0 && here - cum[k] < lookMeters * 0.4) {
+    k--;
+  }
+  var dx = s.rx[j] - s.rx[k], dy = s.ry[j] - s.ry[k];
+  if (dx * dx + dy * dy < 1e-12) {
+    dx = 0;
+    dy = 1;
+  }
+  // En project3D la profundidad crece hacia (sin yaw, cos yaw): con este yaw
+  // el rumbo del corredor apunta "hacia adentro" de la pantalla.
+  return Camera3D(
+    yaw: math.atan2(dx, dy),
+    pitch: pitch,
+    zoom: zoom,
+    tx: s.rx[i],
+    ty: s.ry[i],
+    tz: s.rh[i] * s.metersToUnit * exaggeration,
+  );
 }
 
 /// Proyección perspectiva (pura, testeable). Devuelve (sx, sy, depth); a
@@ -273,6 +343,9 @@ class Camera3D {
   required double scale,
   double distance = 3.6,
 }) {
+  x -= cam.tx;
+  y -= cam.ty;
+  z -= cam.tz;
   final cs = math.cos(cam.yaw), sn = math.sin(cam.yaw);
   final x1 = x * cs - y * sn;
   final y1 = x * sn + y * cs;
@@ -522,7 +595,8 @@ class Route3DPainter extends CustomPainter {
       }
     }
 
-    final w = math.max(2.5, scale / 90);
+    // Grosor de la ruta: crece poco con el zoom (en el vuelo de cerca no es un tubo).
+    final w = math.max(2.5, scale / camera.zoom * math.sqrt(camera.zoom) / 90);
     final path = Path()..addPolygon(pts, false);
     canvas.drawPath(
       path,
@@ -576,7 +650,7 @@ class Route3DPainter extends CustomPainter {
     canvas.drawLine(ground, tip, Paint()
       ..color = Colors.white
       ..strokeWidth = 2);
-    final r = math.max(6.0, scale / 45);
+    final r = math.max(6.0, scale / camera.zoom / 45);
     canvas.drawCircle(tip, r + 2, Paint()..color = Colors.white);
     canvas.drawCircle(tip, r, Paint()..color = color);
     if (label == null) return;
@@ -585,7 +659,7 @@ class Route3DPainter extends CustomPainter {
         text: label,
         style: TextStyle(
           color: Colors.white,
-          fontSize: math.max(11, scale / 26),
+          fontSize: math.max(11, scale / camera.zoom / 26),
           fontWeight: FontWeight.w800,
           shadows: const [Shadow(color: Colors.black, blurRadius: 4)],
         ),
@@ -598,9 +672,7 @@ class Route3DPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant Route3DPainter old) =>
       old.scene != scene ||
-      old.camera.yaw != camera.yaw ||
-      old.camera.pitch != camera.pitch ||
-      old.camera.zoom != camera.zoom ||
+      !old.camera.sameAs(camera) ||
       old.exaggeration != exaggeration ||
       old.progress != progress ||
       old.satellite != satellite;

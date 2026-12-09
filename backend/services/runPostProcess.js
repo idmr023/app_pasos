@@ -6,7 +6,8 @@ const TrainingPlan = require('../models/TrainingPlan');
 const { computeBestEfforts, cumulativeTrack, diffRecords } = require('../utils/bestEfforts');
 const { matchSegment } = require('../utils/segments');
 const { bbox } = require('../utils/geo');
-const { markRunInPlan, localDateStr } = require('./planGenerator');
+const { localDateStr } = require('./planGenerator');
+const { addLogEntry } = require('./planJournal');
 
 // Tras cerrar una carrera: récords personales, segmentos, km de zapatilla y
 // sesión del plan. Cada parte es best-effort (un fallo no rompe el cierre) e
@@ -112,10 +113,16 @@ async function processPlan(session) {
   const plan = await TrainingPlan.findOne({ user: session.runner, active: true });
   if (!plan) return null;
   const date = localDateStr(session.startedAt, plan.tzOffsetMin);
-  const marked = markRunInPlan(plan, date, session.totalDistance, session.code);
-  if (!marked) return null;
+  if (date < plan.startDate || date > plan.raceDate || !(session.totalDistance >= 0.1)) return null;
+  // Entra a la bitácora (idempotente por código) y marca la sesión del día.
+  const durationSec = session.endedAt ? Math.round((new Date(session.endedAt) - new Date(session.startedAt)) / 1000) : null;
+  const { added, marked } = addLogEntry(plan, {
+    date, km: session.totalDistance, durationSec, source: 'app', externalId: `app:${session.code}`, name: session.title || 'Carrera en la app',
+  });
+  if (!added) return null;
   plan.markModified('sessions');
   await plan.save();
+  if (!marked) return null;
   return { date, title: marked.title, distanceKm: marked.distanceKm, doneKm: marked.doneKm };
 }
 
