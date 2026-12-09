@@ -29,6 +29,7 @@ const segmentRoutes = require('./routes/segments');
 const planRoutes = require('./routes/plan');
 const clubRoutes = require('./routes/clubs');
 const safetyRoutes = require('./routes/safety');
+const coachRoutes = require('./routes/coach');
 
 // Modelos para el manejo de sockets
 const jwt = require('jsonwebtoken');
@@ -171,6 +172,7 @@ app.use('/api/segments', segmentRoutes);
 app.use('/api/plan', planRoutes);
 app.use('/api/clubs', clubRoutes);
 app.use('/api/safety', safetyRoutes);
+app.use('/api/coach', coachRoutes);
 
 // Visor público de seguimiento en vivo (enlace compartible)
 const path = require('path');

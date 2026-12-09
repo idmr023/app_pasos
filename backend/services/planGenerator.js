@@ -78,13 +78,27 @@ function qualitySession(weekIdx, km, phase) {
  * Genera el plan. Lanza Error con mensaje para el usuario si los datos no
  * sirven. Devuelve { goalKm, goalLabel, startDate, raceDate, daysPerWeek, weeks, sessions }.
  */
-function generatePlan({ goalKm, raceDate, startDate, daysPerWeek = 4, currentWeeklyKm = 0 }) {
+/**
+ * Días de carrera a partir de la semana tipo del perfil (7 días, lunes
+ * primero): { runDays, longDay, qualityDay } o null si no sirve.
+ */
+function patternFromTemplate(template) {
+  if (!Array.isArray(template) || template.length !== 7) return null;
+  const runKinds = new Set(['easy', 'quality', 'long', 'technique']);
+  const runDays = template.map((d, i) => (d && runKinds.has(d.kind) ? i : -1)).filter((i) => i >= 0);
+  if (runDays.length < 2) return null;
+  const longDay = template.findIndex((d) => d && d.kind === 'long');
+  const qualityDay = template.findIndex((d) => d && d.kind === 'quality');
+  return { runDays, longDay: longDay >= 0 ? longDay : runDays[runDays.length - 1], qualityDay };
+}
+
+function generatePlan({ goalKm, raceDate, startDate, daysPerWeek = 4, currentWeeklyKm = 0, pattern: custom = null }) {
   const goal = normalizeGoal(goalKm);
   const cfg = GOALS[goal];
   const race = parseDate(raceDate);
   let start = parseDate(startDate);
   if (!race || !start) throw new Error('Fechas inválidas');
-  const days = Math.max(3, Math.min(6, Math.round(Number(daysPerWeek) || 4)));
+  const days = custom ? custom.runDays.length : Math.max(3, Math.min(6, Math.round(Number(daysPerWeek) || 4)));
 
   const totalDays = Math.round((race - start) / DAY_MS);
   if (totalDays < 7 * MIN_WEEKS - 1) throw new Error(`La carrera debe ser en al menos ${MIN_WEEKS} semanas`);
@@ -98,7 +112,10 @@ function generatePlan({ goalKm, raceDate, startDate, daysPerWeek = 4, currentWee
   const buildWeeks = Math.max(1, nWeeks - taper);
 
   const startVol = Math.min(cfg.peakKm * 0.9, Math.max(Number(currentWeeklyKm) || 0, cfg.peakKm * 0.45));
-  const pattern = DAY_PATTERNS[days];
+  // Semana tipo del corredor si la tiene; si no, la estándar (fondo domingo, calidad jueves).
+  const pattern = custom ? custom.runDays : DAY_PATTERNS[days];
+  const LONG = custom ? custom.longDay : LONG_DAY;
+  const QUALITY = custom ? custom.qualityDay : QUALITY_DAY;
   const weeks = [];
 
   for (let w = 0; w < nWeeks; w++) {
@@ -131,14 +148,14 @@ function generatePlan({ goalKm, raceDate, startDate, daysPerWeek = 4, currentWee
       sessions.push({ date: fmtDate(race), type: 'race', distanceKm: goal, title: `¡Carrera ${cfg.label}!`, description: 'Sal controlado el primer km, hidrátate y disfruta. ¡A por ello! 🏁' });
     } else {
       const longKm = r1(Math.min(cfg.longPeak * (isTaper ? 0.65 : 1), Math.max(3, volume * 0.33)));
-      const qualityKm = days >= 3 ? r1(Math.max(4, volume * 0.2)) : 0;
-      const easyDays = pattern.filter((d) => d !== LONG_DAY && d !== QUALITY_DAY);
+      const qualityKm = days >= 3 && pattern.includes(QUALITY) ? r1(Math.max(4, volume * 0.2)) : 0;
+      const easyDays = pattern.filter((d) => d !== LONG && d !== QUALITY);
       const easyKm = r1(Math.max(3, (volume - longKm - qualityKm) / Math.max(1, easyDays.length)));
       for (const d of pattern) {
         const date = fmtDate(addDays(monday, d));
-        if (d === LONG_DAY) {
+        if (d === LONG) {
           sessions.push({ date, type: 'long', distanceKm: longKm, title: 'Fondo', description: `${longKm} km a ritmo conversacional. Practica tu hidratación.` });
-        } else if (d === QUALITY_DAY) {
+        } else if (d === QUALITY) {
           sessions.push({ date, distanceKm: qualityKm, ...qualitySession(w, qualityKm, phase) });
         } else {
           sessions.push({ date, type: 'easy', distanceKm: easyKm, title: 'Rodaje suave', description: `${easyKm} km suaves: debes poder conversar.` });
@@ -202,6 +219,7 @@ function planProgress(plan, todayStr) {
 module.exports = {
   GOALS,
   generatePlan,
+  patternFromTemplate,
   sessionForDate,
   markRunInPlan,
   planProgress,

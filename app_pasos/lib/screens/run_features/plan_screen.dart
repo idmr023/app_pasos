@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../config/theme.dart';
 import '../../services/run_features_api.dart';
+import '../coach/plan_import_screen.dart';
 import 'plan_journal_screen.dart';
 import 'rf_common.dart';
 
@@ -12,6 +13,9 @@ const planTypeIcon = {
   'intervals': '🔴',
   'race': '🏁',
   'rest': '⚪',
+  'quality': '🔴',
+  'technique': '🟣',
+  'recovery': '🟢',
 };
 
 String _phaseLabel(String? p) => switch (p) {
@@ -20,6 +24,7 @@ String _phaseLabel(String? p) => switch (p) {
       'recovery' => 'Descarga',
       'taper' => 'Afinamiento',
       'race' => 'Carrera',
+      'custom' => 'Mi hoja',
       _ => '',
     };
 
@@ -71,7 +76,16 @@ class _PlanScreenState extends State<PlanScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Plan de carrera')),
+      appBar: AppBar(title: const Text('Plan de carrera'), actions: [
+        IconButton(
+          tooltip: 'Importar mi hoja de plan',
+          icon: const Icon(Icons.upload_file),
+          onPressed: () async {
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => const PlanImportScreen()));
+            await _key.currentState?.reload();
+          },
+        ),
+      ]),
       body: LoadBuilder<Map<String, dynamic>>(
         key: _key,
         load: _load,

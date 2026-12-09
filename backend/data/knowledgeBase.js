@@ -550,6 +550,21 @@ Consejo: activa "sin restricción de batería" cuando la app lo pida para que el
 👑 **Segmentos:** tramos fijos (una subida, una vuelta al parque). Créalos desde una carrera en **Mis carreras → Crear segmento**. Se detectan solos cada vez que pasas por ahí y tienen **ranking**: el más rápido es el *rey de la montaña*.`,
   },
   {
+    id: 'app-coach-maraton',
+    category: 'app',
+    title: 'Coach de maratón: perfil, check-in del domingo y bitácora del running',
+    tags: ['coach', 'check-in', 'veredicto', 'lesion', 'dolor', 'rodilla', 'tobillo', 'fc suave', 'semana tipo', 'hoja', 'importar plan', 'bitacora'],
+    questions: ['como funciona el check-in', 'como registro mis lesiones', 'como importo mi plan', 'como decide el coach', 'que pasa si me duele'],
+    answer: `🏃 En **Explorar → Coach de maratón**:
+
+- **Mi perfil**: marcas, lesiones (zona, lado, diagnóstico, qué las empeora), FC máx y tu **rango suave en ppm** (si tu suave es 140–155, la app no lo trata como "zona 3"), sueño, objetivo, ritmos, **semana tipo** (qué día es calidad, fondo, gym), días especiales, aprendizajes y nutrición.
+- **Check-in del domingo**: la app junta sola tu Entrenamiento (ACWR, CTL/ATL/TSB, VDOT), tus sesiones, el riesgo de Mi progreso, km vs plan y zapatillas. Tú pones el **dolor 0–10** de cada lesión, sueño, si estás enfermo y las carreras de la semana siguiente.
+- **Veredicto**: seguir / mantener / bajar (o parar / no entrenar), **solo lo que cambia día por día** y **una cosa a vigilar**.
+- **Reglas**: ACWR 0,8–1,3 y TSB ≥ −20 → sigues; ACWR 1,3–1,5 o TSB < −20 → mantienes; ACWR > 1,5, TSB < −30 o riesgo alto → bajas ~25 %; dolor ≥ 4, que cambia la pisada o > 3 días → paras y fisio; fiebre o síntomas bajo el cuello → no entrenas. Zapatilla a 800 km → cambio antes del fondo.
+- **Tu propia hoja**: en Plan de carrera → "Importar mi hoja" pegas tus filas (fecha, sesión, km) y ese plan manda.
+- La **bitácora del running** guarda cada semana: veredicto, km, dolor y sueño.`,
+  },
+  {
     id: 'app-plan',
     category: 'app',
     title: 'Plan de entrenamiento con calendario',

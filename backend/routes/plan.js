@@ -2,7 +2,9 @@ const express = require('express');
 const auth = require('../middleware/auth');
 const TrainingPlan = require('../models/TrainingPlan');
 const TrackingSession = require('../models/TrackingSession');
-const { generatePlan, sessionForDate, planProgress, localDateStr } = require('../services/planGenerator');
+const { generatePlan, sessionForDate, planProgress, localDateStr, patternFromTemplate } = require('../services/planGenerator');
+const { parsePlanTable, buildImportedPlan } = require('../services/planImport');
+const RunnerProfile = require('../models/RunnerProfile');
 const { addLogEntry, removeLogEntry, buildJournal, entryFromStrava } = require('../services/planJournal');
 const { getStravaAccessToken, stravaGet, StravaError, hasStrava } = require('../services/stravaClient');
 
@@ -30,6 +32,7 @@ function view(plan, today) {
     weeks: p.weeks,
     sessions: p.sessions,
     stravaSyncedAt: p.stravaSyncedAt || null,
+    source: p.source || 'generated',
     today: sessionForDate(p, today),
     progress: planProgress(p, today),
     daysToRace: Math.round((Date.parse(p.raceDate) - Date.parse(today)) / 86400000),
@@ -58,9 +61,13 @@ router.post('/', auth, async (req, res) => {
       .select('totalDistance').lean();
     const currentWeeklyKm = runs.reduce((a, r) => a + (r.totalDistance || 0), 0) / 4;
 
+    // Respeta la semana tipo del perfil de corredor (días de calidad y fondo).
+    const runner = await RunnerProfile.findOne({ user: req.user._id }).select('weekTemplate').lean();
+    const pattern = req.body?.useTemplate === false ? null : patternFromTemplate(runner?.weekTemplate);
     let gen;
     try {
       gen = generatePlan({
+        pattern,
         goalKm: req.body?.goalKm,
         raceDate: req.body?.raceDate,
         startDate: today,
@@ -82,6 +89,33 @@ router.post('/', auth, async (req, res) => {
     await TrainingPlan.updateMany({ user: req.user._id, active: true }, { active: false });
     const plan = await TrainingPlan.create(doc);
     res.status(201).json({ success: true, today, plan: view(plan, today) });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST /api/plan/import { text, raceDate?, raceName?, goalKm?, tzOffsetMin?, preview? }
+// Plan propio pegado desde una hoja: una fila por sesión (fecha, tipo, km).
+router.post('/import', auth, async (req, res) => {
+  try {
+    const text = String(req.body?.text || '');
+    if (text.length > 200000) return res.status(400).json({ error: 'La hoja es demasiado grande' });
+    const tz = tzOf(req.body?.tzOffsetMin);
+    const today = localDateStr(new Date(), tz);
+    const year = parseInt((req.body?.raceDate || today).slice(0, 4), 10);
+    // Las hojas suelen empezar antes del año de la carrera (p. ej. ene–may).
+    const { sessions, skipped } = parsePlanTable(text, { defaultYear: Number.isFinite(year) ? year : undefined });
+    let gen;
+    try {
+      gen = buildImportedPlan(sessions, { raceDate: req.body?.raceDate, goalKm: req.body?.goalKm });
+    } catch (e) {
+      return res.status(400).json({ error: e.message, skipped });
+    }
+    const doc = { ...gen, user: req.user._id, raceName: String(req.body?.raceName || '').trim().slice(0, 80), tzOffsetMin: tz, active: true };
+    if (req.body?.preview) return res.json({ success: true, today, plan: view(doc, today), skipped, count: gen.sessions.length });
+    await TrainingPlan.updateMany({ user: req.user._id, active: true }, { active: false });
+    const plan = await TrainingPlan.create(doc);
+    res.status(201).json({ success: true, today, plan: view(plan, today), skipped, count: gen.sessions.length });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

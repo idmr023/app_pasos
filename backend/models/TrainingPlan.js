@@ -5,7 +5,7 @@ const mongoose = require('mongoose');
 const planSessionSchema = new mongoose.Schema({
   date: { type: String, required: true },
   week: Number,
-  type: { type: String, enum: ['easy', 'long', 'tempo', 'intervals', 'race', 'rest'], default: 'easy' },
+  type: { type: String, enum: ['easy', 'long', 'tempo', 'intervals', 'quality', 'technique', 'recovery', 'race', 'rest'], default: 'easy' },
   distanceKm: Number,
   title: String,
   description: String,
@@ -39,6 +39,7 @@ const trainingPlanSchema = new mongoose.Schema({
   log: [logEntrySchema],
   stravaSyncedAt: Date,
   active: { type: Boolean, default: true },
+  source: { type: String, enum: ['generated', 'imported'], default: 'generated' }, // imported = hoja propia
 }, { timestamps: true });
 
 trainingPlanSchema.index({ user: 1, active: 1 });

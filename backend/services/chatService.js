@@ -13,7 +13,10 @@ const kb = require('./knowledgeBase');
 
 const TrainingPlan = require('../models/TrainingPlan');
 const RunRecord = require('../models/RunRecord');
-const KB_MODELS = { StepEntry, TrackingSession, Workout, Challenge, TrainingPlan, RunRecord };
+const RunnerProfile = require('../models/RunnerProfile');
+const WeeklyCheckin = require('../models/WeeklyCheckin');
+const { profileContextText } = require('../utils/runnerProfile');
+const KB_MODELS = { StepEntry, TrackingSession, Workout, Challenge, TrainingPlan, RunRecord, WeeklyCheckin };
 
 function startOfDay(d = new Date()) {
   const s = new Date(d);
@@ -201,6 +204,17 @@ async function buildUserContext(userId) {
   } catch (err) {
     // Best-effort: un fallo del contexto diario no debe tumbar el chat.
     console.error('[Coach] daily context error:', err.message);
+  }
+
+  try {
+    const [runner, last] = await Promise.all([
+      RunnerProfile.findOne({ user: userId }).lean(),
+      WeeklyCheckin.findOne({ user: userId }).sort({ weekStart: -1 }).select('weekStart decision').lean(),
+    ]);
+    const text = profileContextText(runner, last, new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10));
+    if (text) contextParts.push(text);
+  } catch (err) {
+    console.error('[Coach] runner profile context error:', err.message);
   }
 
   const recentWorkouts = await Workout.find({ user: userId })

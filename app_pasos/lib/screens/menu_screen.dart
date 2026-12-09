@@ -12,6 +12,7 @@ import 'main_shell.dart';
 import 'routes/routes_screen.dart';
 import 'training/training_hub_screen.dart';
 import 'profile_screen.dart';
+import 'coach/marathon_coach_screen.dart';
 import 'run_features/clubs_screen.dart';
 import 'run_features/feed_screen.dart';
 import 'run_features/plan_screen.dart';
@@ -56,6 +57,13 @@ class MenuScreen extends StatelessWidget {
         subtitle: 'Análisis y plan de carrera',
         colors: const [Color(0xFFFC4C02), Color(0xFFE53935)],
         onTap: () => _push(context, const TrainingHubScreen()),
+      ),
+      _HubTile(
+        icon: Icons.sports_score,
+        label: 'Coach de maratón',
+        subtitle: 'Perfil, check-in y bitácora',
+        colors: const [Color(0xFFFF6B35), Color(0xFFEF4444)],
+        onTap: () => _push(context, const MarathonCoachScreen()),
       ),
       _HubTile(
         icon: Icons.event_note,
