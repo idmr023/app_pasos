@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../../config/theme.dart';
+import '../../services/coach_reminders.dart';
 import '../../services/run_features_api.dart';
 import '../run_features/plan_screen.dart';
 import '../run_features/rf_common.dart';
@@ -89,7 +90,10 @@ class _MarathonCoachScreenState extends State<MarathonCoachScreen> {
     final thisWeek = mondayKey(DateTime.now());
     final current = _checkins.where((c) => c['weekStart'] == thisWeek).firstOrNull;
     return Scaffold(
-      appBar: AppBar(title: const Text('Coach de maratón')),
+      appBar: AppBar(title: const Text('Coach de maratón'), actions: [
+        if (CoachReminders.supported)
+          IconButton(tooltip: 'Recordatorios', icon: const Icon(Icons.notifications_none), onPressed: () => showCoachReminderSettings(context)),
+      ]),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null

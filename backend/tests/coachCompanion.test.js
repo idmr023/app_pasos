@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  companionState, replyToDaily, plannedFor, sanitizeAnswer, answerSummary, dailyContextText, weekdayIdx,
+  upcomingDays, companionState, replyToDaily, plannedFor, sanitizeAnswer, answerSummary, dailyContextText, weekdayIdx,
 } = require('../services/coachCompanion');
 const { detectIntent } = require('../services/knowledgeBase');
 
@@ -161,4 +161,17 @@ test('chat: "¿cómo me fue?" va al diario', () => {
   assert.equal(detectIntent('¿Cómo me fue esta semana?')?.name, 'myDiary');
   assert.equal(detectIntent('muéstrame mi diario')?.name, 'myDiary');
   assert.equal(detectIntent('¿cómo voy esta semana?')?.name, 'weeklyVerdict');
+});
+
+test('upcomingDays: semana para los recordatorios', () => {
+  const d = upcomingDays({ today: '2027-03-09', plan, profile, days: 7, answeredToday: true, weeklyDone: false });
+  assert.equal(d.length, 7);
+  assert.equal(d[0].kind, 'run');
+  assert.equal(d[0].answered, true);
+  assert.match(d[0].hint, /7:00–7:30/);
+  assert.equal(d[2].kind, 'gym'); // jueves
+  assert.equal(d[5].type, 'long'); // domingo 14
+  assert.equal(d[5].weeklyCheckin, true);
+  assert.equal(d[4].kind, 'rest');
+  assert.equal(upcomingDays({ today: '2027-03-09', days: 3 })[0].kind, null);
 });

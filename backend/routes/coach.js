@@ -12,7 +12,7 @@ const TrainingSession = require('../models/TrainingSession');
 const Workout = require('../models/Workout');
 const ChatConversation = require('../models/ChatConversation');
 const { localDateStr } = require('../services/planGenerator');
-const { companionState, replyToDaily, plannedFor, answerSummary, sanitizeAnswer } = require('../services/coachCompanion');
+const { companionState, replyToDaily, plannedFor, answerSummary, sanitizeAnswer, upcomingDays } = require('../services/coachCompanion');
 
 // Coach de maratón: perfil del corredor + check-in del domingo + veredicto
 // semanal (seguir / mantener / bajar / parar / no entrenar) + bitácora del
@@ -248,6 +248,29 @@ router.delete('/today', auth, async (req, res) => {
     const today = localDateStr(new Date(), tzOf(req.query.tz));
     await DailyCheck.deleteOne({ user: req.user._id, date: today });
     res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /api/coach/upcoming?days=7&tz → qué toca los próximos días (para
+// programar los recordatorios en el teléfono).
+router.get('/upcoming', auth, async (req, res) => {
+  try {
+    const tz = tzOf(req.query.tz);
+    const n = Math.min(Math.max(parseInt(req.query.days, 10) || 7, 1), 14);
+    const today = localDateStr(new Date(), tz);
+    const [profile, plan, todayCheck, weekly] = await Promise.all([
+      RunnerProfile.findOne({ user: req.user._id }).lean(),
+      TrainingPlan.findOne({ user: req.user._id, active: true }).lean(),
+      DailyCheck.exists({ user: req.user._id, date: today }),
+      WeeklyCheckin.exists({ user: req.user._id, weekStart: mondayOf(today) }),
+    ]);
+    res.json({
+      success: true,
+      today,
+      days: upcomingDays({ today, plan, profile, days: n, answeredToday: !!todayCheck, weeklyDone: !!weekly }),
+    });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

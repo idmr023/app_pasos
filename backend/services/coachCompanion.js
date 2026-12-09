@@ -295,6 +295,31 @@ function replyToDaily(input, answer) {
   return { mood, text: lines.join(' ') };
 }
 
+/**
+ * Próximos días para los recordatorios: [{date, kind, type, title, km, hint,
+ * answered, weeklyCheckin}]. `weeklyCheckin` marca los domingos en que falta
+ * el check-in semanal.
+ */
+function upcomingDays({ today, plan, profile, days = 7, answeredToday = false, weeklyDone = false }) {
+  const out = [];
+  for (let i = 0; i < days; i++) {
+    const date = addDays(today, i);
+    const p = plannedFor(date, { plan, profile });
+    out.push({
+      date,
+      kind: p?.kind || null,
+      type: p?.type || null,
+      title: p?.title || null,
+      km: p?.km || 0,
+      hint: p?.kind === 'run' ? intensityHint(p.type, profile) : null,
+      done: !!p?.done,
+      answered: i === 0 ? answeredToday : false,
+      weeklyCheckin: weekdayIdx(date) === 6 && (i > 0 || !weeklyDone) && !!(plan || profile),
+    });
+  }
+  return out;
+}
+
 /** Resumen de la respuesta del usuario para la conversación del chat. */
 function answerSummary(answer) {
   const parts = [];
@@ -344,5 +369,5 @@ function dailyContextText(checks = []) {
 }
 
 module.exports = {
-  companionState, replyToDaily, plannedFor, intensityHint, answerSummary, sanitizeAnswer, dailyContextText, FEELING_EMOJI, weekdayIdx,
+  companionState, replyToDaily, plannedFor, intensityHint, upcomingDays, answerSummary, sanitizeAnswer, dailyContextText, FEELING_EMOJI, weekdayIdx,
 };

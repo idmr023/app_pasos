@@ -14,6 +14,8 @@ import 'home_screen.dart';
 import 'gym/gym_screen.dart';
 import 'chat/chat_screen.dart';
 import 'tracking/live_hub_screen.dart';
+import 'coach/weekly_checkin_screen.dart';
+import '../services/coach_reminders.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -68,6 +70,7 @@ class _MainShellState extends State<MainShell>
 
   @override
   void dispose() {
+    CoachReminders.instance.tapped.removeListener(_onReminderTap);
     _fade.dispose();
     super.dispose();
   }
@@ -83,7 +86,23 @@ class _MainShellState extends State<MainShell>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _initProviders());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initProviders();
+      _onReminderTap(); // la app pudo abrirse desde una notificación
+    });
+    CoachReminders.instance.tapped.addListener(_onReminderTap);
+  }
+
+  /// Tocar un recordatorio del coach: Inicio (donde pregunta "¿cómo te fue?")
+  /// o el check-in del domingo.
+  void _onReminderTap() {
+    final payload = CoachReminders.instance.tapped.value;
+    if (payload == null || !mounted) return;
+    CoachReminders.instance.tapped.value = null;
+    _goToTab(0);
+    if (payload == 'weekly') {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeeklyCheckinScreen()));
+    }
   }
 
   void _initProviders() {

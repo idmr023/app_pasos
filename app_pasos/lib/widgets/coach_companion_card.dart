@@ -10,6 +10,7 @@ import '../providers/chat_provider.dart';
 import '../screens/coach/runner_profile_screen.dart';
 import '../screens/coach/weekly_checkin_screen.dart';
 import '../screens/main_shell.dart';
+import '../services/coach_reminders.dart';
 import '../services/run_features_api.dart';
 import 'coach_avatar.dart';
 
@@ -33,6 +34,8 @@ class CoachCompanionCardState extends State<CoachCompanionCard> with WidgetsBind
   CoachAvatarStyle _style = const CoachAvatarStyle();
   bool _busy = false;
   bool _snoozed = false;
+  bool _offerReminders = false;
+  static const _offeredKey = 'coach_reminders_offered';
   _Step _step = _Step.idle;
   String _status = 'done'; // done | rest (recover/descanso)
 
@@ -73,12 +76,19 @@ class CoachCompanionCardState extends State<CoachCompanionCard> with WidgetsBind
       final d = await _api.get('/coach/today', {'tz': '${RunFeaturesApi.tzOffsetMin}'});
       final prefs = await SharedPreferences.getInstance();
       final until = prefs.getInt(_snoozeKey(d['today']?.toString() ?? ''));
+      final reminders = await CoachReminderSettings.load();
       if (!mounted) return;
       setState(() {
         _state = d;
         _snoozed = d['ask'] == 'done' && until != null && DateTime.now().millisecondsSinceEpoch < until;
         if (d['stage'] == 'answered') _step = _Step.idle;
+        _offerReminders = CoachReminders.supported &&
+            !reminders.enabled &&
+            prefs.getBool(_offeredKey) != true &&
+            (d['hasPlan'] == true || d['hasProfile'] == true);
       });
+      // Al día con lo que toca: reprograma "Hoy toca…" / "¿Ya entrenaste?".
+      if (reminders.enabled) CoachReminders.instance.sync(coachName: _style.name);
     } catch (_) {
       // Sin red o sin sesión: Inicio sigue sin el coach.
     }
@@ -132,6 +142,8 @@ class CoachCompanionCardState extends State<CoachCompanionCard> with WidgetsBind
         await reload();
       case 'chat':
         MainShellScope.of(context)?.goToTab(3);
+      case 'remind':
+        await _openReminders();
       case 'profile':
         await Navigator.push(context, MaterialPageRoute(builder: (_) => const RunnerProfileScreen()));
         reload();
@@ -169,6 +181,8 @@ class CoachCompanionCardState extends State<CoachCompanionCard> with WidgetsBind
         try {
           context.read<ChatProvider>().loadHistory();
         } catch (_) {}
+        // Ya respondiste: hoy no llega "¿Ya entrenaste?".
+        CoachReminders.instance.sync(coachName: _style.name);
         setState(() {
           _state = d;
           _step = _Step.idle;
@@ -179,6 +193,14 @@ class CoachCompanionCardState extends State<CoachCompanionCard> with WidgetsBind
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _openReminders() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_offeredKey, true);
+    if (!mounted) return;
+    setState(() => _offerReminders = false);
+    await showCoachReminderSettings(context, coachName: _style.name);
   }
 
   Future<void> _customize() async {
@@ -251,12 +273,21 @@ class CoachCompanionCardState extends State<CoachCompanionCard> with WidgetsBind
                 ],
               ]),
             ),
-            IconButton(
-              tooltip: 'Personalizar avatar',
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.tune, size: 18, color: AppTheme.grey),
-              onPressed: _customize,
-            ),
+            Column(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                tooltip: 'Personalizar avatar',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.tune, size: 18, color: AppTheme.grey),
+                onPressed: _customize,
+              ),
+              if (CoachReminders.supported)
+                IconButton(
+                  tooltip: 'Recordatorios',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.notifications_none, size: 18, color: AppTheme.grey),
+                  onPressed: _openReminders,
+                ),
+            ]),
           ]),
           const SizedBox(height: 10),
           AnimatedSize(
@@ -268,6 +299,7 @@ class CoachCompanionCardState extends State<CoachCompanionCard> with WidgetsBind
               _Step.idle => Wrap(spacing: 8, runSpacing: 6, children: [
                   for (final r in replies) _chip(r['label'].toString(), () => _onReply(r['id'].toString()), big: (r['id'] as String).startsWith('feel')),
                   for (final a in actions) _chip(a['label'].toString(), () => _onReply(a['id'].toString()), accent: true),
+                  if (_offerReminders) _chip('🔔 Avísame para entrenar', () => _onReply('remind'), accent: true),
                 ]),
             },
           ),

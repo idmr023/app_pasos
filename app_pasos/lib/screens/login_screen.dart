@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../config/theme.dart';
 import '../providers/auth_provider.dart';
@@ -13,8 +14,7 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen>
-    with SingleTickerProviderStateMixin {
+class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -24,10 +24,7 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   void initState() {
     super.initState();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 3000),
-    )..repeat(reverse: true);
+    _pulseController = AnimationController(vsync: this, duration: const Duration(milliseconds: 3000))..repeat(reverse: true);
   }
 
   @override
@@ -41,12 +38,12 @@ class _LoginScreenState extends State<LoginScreen>
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
     final auth = context.read<AuthProvider>();
-    final success = await auth.login(
-      _usernameController.text.trim(),
-      _passwordController.text,
-    );
+    final success = await auth.login(_usernameController.text.trim(), _passwordController.text);
     if (!mounted) return;
     if (success) {
+      // Ofrece guardar usuario y contraseña en el gestor (Google Contraseñas,
+      // llavero de iCloud). Debe ir antes de salir de la pantalla.
+      TextInput.finishAutofillContext();
       Navigator.pushReplacementNamed(context, '/main');
     }
   }
@@ -59,11 +56,7 @@ class _LoginScreenState extends State<LoginScreen>
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              AppTheme.background,
-              Color(0xFF1A0A00),
-              AppTheme.background,
-            ],
+            colors: [AppTheme.background, Color(0xFF1A0A00), AppTheme.background],
           ),
         ),
         child: SafeArea(
@@ -75,11 +68,7 @@ class _LoginScreenState extends State<LoginScreen>
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const PlayerAvatar(
-                      radius: 40,
-                      avatarType: 'runner',
-                      showGlow: true,
-                    ),
+                    const PlayerAvatar(radius: 40, avatarType: 'runner', showGlow: true),
                     const SizedBox(height: 16),
                     Text('APP PASOS', style: AppTheme.headlineLarge.copyWith(letterSpacing: 8)),
                     const SizedBox(height: 4),
@@ -88,71 +77,73 @@ class _LoginScreenState extends State<LoginScreen>
                     GlassCard(
                       padding: const EdgeInsets.all(24),
                       width: double.infinity,
-                      child: Column(
-                        children: [
-                          TextFormField(
-                            controller: _usernameController,
-                            decoration: const InputDecoration(
-                              labelText: 'Usuario',
-                              prefixIcon: Icon(Icons.person_outline),
+                      // AutofillGroup + autofillHints: Android (Google Contraseñas),
+                      // iOS (llavero) y el navegador reconocen el formulario de
+                      // inicio de sesión, sugieren lo guardado y ofrecen guardar.
+                      child: AutofillGroup(
+                        child: Column(
+                          children: [
+                            TextFormField(
+                              controller: _usernameController,
+                              autofillHints: const [AutofillHints.username],
+                              keyboardType: TextInputType.text,
+                              textInputAction: TextInputAction.next,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              decoration: const InputDecoration(labelText: 'Usuario', prefixIcon: Icon(Icons.person_outline)),
+                              style: const TextStyle(color: Colors.white),
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) return 'Ingresa tu usuario';
+                                return null;
+                              },
                             ),
-                            style: const TextStyle(color: Colors.white),
-                            validator: (value) {
-                              if (value == null || value.trim().isEmpty) return 'Ingresa tu usuario';
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          TextFormField(
-                            controller: _passwordController,
-                            obscureText: _obscurePassword,
-                            decoration: InputDecoration(
-                              labelText: 'Contraseña',
-                              prefixIcon: const Icon(Icons.lock_outline),
-                              suffixIcon: IconButton(
-                                icon: Icon(
-                                  _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                                  color: AppTheme.darkGrey,
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              controller: _passwordController,
+                              obscureText: _obscurePassword,
+                              autofillHints: const [AutofillHints.password],
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) => _login(),
+                              decoration: InputDecoration(
+                                labelText: 'Contraseña',
+                                prefixIcon: const Icon(Icons.lock_outline),
+                                suffixIcon: IconButton(
+                                  icon: Icon(_obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: AppTheme.darkGrey),
+                                  onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                                 ),
-                                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                               ),
+                              style: const TextStyle(color: Colors.white),
+                              validator: (value) {
+                                if (value == null || value.isEmpty) return 'Ingresa tu contraseña';
+                                return null;
+                              },
                             ),
-                            style: const TextStyle(color: Colors.white),
-                            validator: (value) {
-                              if (value == null || value.isEmpty) return 'Ingresa tu contraseña';
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 8),
-                          Consumer<AuthProvider>(
-                            builder: (context, auth, _) {
-                              if (auth.error != null) {
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: Text(auth.error!, style: const TextStyle(color: AppTheme.error, fontSize: 13)),
-                                );
-                              }
-                              return const SizedBox.shrink();
-                            },
-                          ),
-                          const SizedBox(height: 4),
-                          GestureDetector(
-                            onTap: () => Navigator.pushNamed(context, '/forgot-password'),
-                            child: Text('¿Olvidaste tu contraseña?',
-                              style: TextStyle(color: AppTheme.primary, fontSize: 12, fontWeight: FontWeight.w600),
+                            const SizedBox(height: 8),
+                            Consumer<AuthProvider>(
+                              builder: (context, auth, _) {
+                                if (auth.error != null) {
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Text(auth.error!, style: const TextStyle(color: AppTheme.error, fontSize: 13)),
+                                  );
+                                }
+                                return const SizedBox.shrink();
+                              },
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 4),
+                            GestureDetector(
+                              onTap: () => Navigator.pushNamed(context, '/forgot-password'),
+                              child: Text('¿Olvidaste tu contraseña?', style: TextStyle(color: AppTheme.primary, fontSize: 12, fontWeight: FontWeight.w600)),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 24),
                     Consumer<AuthProvider>(
-                      builder: (context, auth, _) => NeonButton(
-                        label: 'INICIAR SESIÓN',
-                        icon: Icons.login,
-                        onPressed: auth.isLoading ? null : _login,
-                        isLoading: auth.isLoading,
-                      ),
+                      builder:
+                          (context, auth, _) =>
+                              NeonButton(label: 'INICIAR SESIÓN', icon: Icons.login, onPressed: auth.isLoading ? null : _login, isLoading: auth.isLoading),
                     ),
                     const SizedBox(height: 16),
                     TextButton(
@@ -160,14 +151,7 @@ class _LoginScreenState extends State<LoginScreen>
                         context.read<AuthProvider>().clearError();
                         Navigator.pushNamed(context, '/register');
                       },
-                      child: Text(
-                        '¿No tienes cuenta? CREAR CUENTA',
-                        style: TextStyle(
-                          color: AppTheme.primary,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
-                      ),
+                      child: Text('¿No tienes cuenta? CREAR CUENTA', style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w600, fontSize: 14)),
                     ),
                   ],
                 ),

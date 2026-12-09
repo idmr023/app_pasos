@@ -76,7 +76,7 @@ flutter analyze
 
 ### Módulo Chat / Coach IA
 - **RAG con base de conocimiento propia, funciona sin IA** (ver `docs/COACH_RAG.md`): `backend/data/knowledgeBase.js` (running, fuerza, nutrición, salud, uso de la app) indexada con BM25 en `services/knowledgeBase.js` + intenciones deterministas (calculadora de ritmo, predicción Riegel, IMC, agua, calorías y datos del usuario: pasos, última/mejor carrera, km del mes, gimnasio, nivel, retos). Con Gemini: los fragmentos y el dato calculado van al prompt y se citan las fuentes (`mode: 'ai'`). Sin API key, sin cuota, con error o con el interruptor **"Sin IA"** de la app (`offline: true`): responde la base (`mode: 'kb'`). Nunca deja al usuario sin respuesta por la IA. La app muestra 🤖/📚, fuentes y preguntas sugeridas.
-- **Coach compañero en Inicio** (`lib/widgets/coach_companion_card.dart` + avatar `lib/widgets/coach_avatar.dart`, ver `docs/COACH_COMPANION.md`): sabe qué toca hoy (plan o semana tipo) y si ya entrenaste; pregunta "¿ya entrenaste?" / "¿cómo te fue?", responde con las reglas del coach, guarda el diario (`DailyCheck`) y lo deja en el chat (`mode: 'coach'`) y en su contexto
+- **Coach compañero en Inicio** (`lib/widgets/coach_companion_card.dart` + avatar `lib/widgets/coach_avatar.dart`, ver `docs/COACH_COMPANION.md`): sabe qué toca hoy (plan o semana tipo) y si ya entrenaste; pregunta "¿ya entrenaste?" / "¿cómo te fue?", responde con las reglas del coach, guarda el diario (`DailyCheck`) y lo deja en el chat (`mode: 'coach'`) y en su contexto. **Recordatorios** locales opcionales (`lib/services/coach_reminders.dart`, `flutter_local_notifications` 22.3.x: la 23 exige AGP 9): "Hoy toca…", "¿Ya entrenaste?" y check-in del domingo, programados con `GET /api/coach/upcoming`
 - **Intenciones de carrera**: `planToday` ("¿qué me toca hoy?"), `myDiary` ("¿cómo me fue?"), `weeklyVerdict` ("¿cómo voy esta semana?", último check-in), `injuryRisk`, `myRecords` (ver `docs/RUN_FEATURES.md`)
 - **Coach de maratón** (`lib/screens/coach/`, ver `docs/RUNNING_COACH.md`): perfil de corredor (lesiones, FC suave propia, marcas, objetivo, ritmos, semana tipo, días especiales, reglas), check-in del domingo → veredicto SEGUIR/MANTENER/BAJAR/PARAR/NO ENTRENAR + cambios día a día + una cosa a vigilar (`services/weeklyCoach.js`), bitácora del running (historial + dolor/sueño) e importación de la hoja de plan propia. El perfil entra como contexto del chat
 - **Coach IA**: chatbot con Gemini (Google AI) integrado vía backend Express
@@ -88,6 +88,9 @@ flutter analyze
 ### Sistema de Logros de Peso
 - Logros automáticos al levantar 25/50/75/100/150/200 kg en un ejercicio
 - Vista en perfil con progreso hacia el siguiente logro
+
+### Autocompletar de contraseñas
+- Login y registro van dentro de un `AutofillGroup` con `autofillHints`: `username`/`password` en el login, `newUsername`/`newPassword` en el registro. Al entrar o crear la cuenta se llama `TextInput.finishAutofillContext()` antes de navegar. Así Google Contraseñas (Android), el llavero de iCloud y el navegador sugieren y ofrecen guardar. No quitar el grupo ni navegar antes de cerrar el contexto.
 
 ## Backend Rutas
 
@@ -107,7 +110,7 @@ flutter analyze
 | `/api/runs` | GET records (mejores 1K/5K/10K/21K/42K), GET stats `?tz&weeks` (dashboard + riesgo de lesión), GET feed (amigos, 21 días), POST /:code/react `{type}` — ver `docs/RUN_FEATURES.md` |
 | `/api/shoes` | CRUD zapatillas (km, aviso 600 / cambio 800) |
 | `/api/segments` | GET cercanos o míos, POST crear (detecta tus últimas 20 carreras), GET /:id leaderboard, DELETE |
-| `/api/coach` | GET/PUT profile (perfil de corredor), GET weekly `?week&tz` (foto de la semana + check-in), POST weekly (guarda check-in → `decision` + `reply`), GET checkins (bitácora), DELETE checkins/:id — ver `docs/RUNNING_COACH.md`; avatar de Inicio: GET/POST/DELETE today, GET days (diario) — ver `docs/COACH_COMPANION.md` |
+| `/api/coach` | GET/PUT profile (perfil de corredor), GET weekly `?week&tz` (foto de la semana + check-in), POST weekly (guarda check-in → `decision` + `reply`), GET checkins (bitácora), DELETE checkins/:id — ver `docs/RUNNING_COACH.md`; avatar de Inicio: GET/POST/DELETE today, GET days (diario), GET upcoming (recordatorios) — ver `docs/COACH_COMPANION.md` |
 | `/api/plan` | GET plan activo + hoy, POST generar (`preview` opcional; respeta la semana tipo del perfil), POST import `{text, raceDate?, raceName?, goalKm?, preview?}` (hoja propia, `source: 'imported'`), PATCH sessions/:sid, DELETE; bitácora: GET journal (meta, semanas que faltan, avance), POST log (.gpx/manual), DELETE log/:id, POST strava-sync |
 | `/api/clubs` | GET mis clubes, POST crear, POST join, GET/PUT /:id (ranking, meta, causa solidaria, en vivo), POST /:id/leave, POST /:id/outings, POST /:id/outings/:oid/rsvp |
 | `/api/safety` | GET/PUT contacts, POST sos (emite `sosAlert`), POST sos/resolve (emite `sosResolved`) |

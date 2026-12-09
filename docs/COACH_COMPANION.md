@@ -54,14 +54,31 @@ El coach no se queda esperando en el chat: aparece en **Inicio** como un avatar 
 | `POST /api/coach/today` | `{status: done\|skipped\|rest, feeling?, rpe?, pain?{injuryId,label,level}, reason?, notes?, tzOffsetMin}` → `{check, reply, mood, …estado}` |
 | `DELETE /api/coach/today?tz` | Borra la respuesta de hoy (para cambiarla). |
 | `GET /api/coach/days?limit` | Diario (más reciente primero). |
+| `GET /api/coach/upcoming?days&tz` | Próximos días `[{date, kind, type, title, km, hint, done, answered, weeklyCheckin}]` para los recordatorios. |
 
 Lógica pura en `backend/services/coachCompanion.js` (`companionState`, `replyToDaily`, `plannedFor`, `sanitizeAnswer`, `answerSummary`, `dailyContextText`).
 
-## Pendiente
+## Recordatorios (notificaciones)
 
-- **Notificaciones push** ("¿Ya entrenaste? Tocaba fondo 18 km") a la hora que elija el usuario. Hoy el coach pregunta cuando abres la app. Para avisar con la app cerrada hace falta `flutter_local_notifications` (y configurar Android). No se agregó porque aquí no se puede compilar el APK para verificarlo.
+`lib/services/coach_reminders.dart` con `flutter_local_notifications` 22.3.x (la 23 exige AGP 9 y compileSdk 37; el proyecto usa AGP 8.11.1 y compileSdk 36).
+
+- **Activar**: en Inicio, con el chip "🔔 Avísame para entrenar" (se ofrece una vez) o con la campana de la tarjeta del coach o del hub del Coach de maratón. Al activarlos pide el permiso de notificaciones (Android 13+ / iOS). Vienen apagados por defecto.
+- **Qué llega**, solo los días de correr, gym o cruzado según el plan o la semana tipo (`GET /api/coach/upcoming?days=7&tz`):
+  - 🏃 "Hoy toca: Rodaje suave 8 km" en la mañana, con el ritmo y la FC suave (opcional, 07:00);
+  - 👟 "¿Ya entrenaste?" en la tarde (19:30) si aún no respondiste ni está hecha la sesión;
+  - 📝 "Check-in del domingo" (18:00) si falta.
+  - Los días de descanso, nada. Las horas se cambian en la hoja de ajustes.
+- **Programación**: la lógica pura está en `buildReminders()` (testeada). Cada vez que la tarjeta del coach se actualiza (al abrir la app o volver a ella) y después de responder "¿cómo te fue?", se cancela todo y se programan los próximos 7 días. Si respondes, ese día ya no llega "¿Ya entrenaste?". Si pasas más de 7 días sin abrir la app, dejan de llegar hasta que la abras.
+- **Programación inexacta** (`inexactAllowWhileIdle`): puede llegar unos minutos tarde, pero no pide el permiso de alarmas exactas.
+- **Al tocar la notificación** te lleva a Inicio, donde está la pregunta. La del domingo abre el check-in (`CoachReminders.tapped` → `MainShell`).
+- **Configuración nativa**:
+  - Android: `RECEIVE_BOOT_COMPLETED` y los receptores `ScheduledNotificationReceiver` / `ScheduledNotificationBootReceiver` en `AndroidManifest.xml` (reprograma tras reiniciar). `POST_NOTIFICATIONS` y el desugaring ya estaban.
+  - iOS: delegado `UNUserNotificationCenter` en `AppDelegate.swift`.
+- **Web**: no programa nada (la campana no aparece).
 
 ## Pruebas
 
 - **Backend**: `backend/tests/coachCompanion.test.js` (21 casos: qué toca hoy, cada etapa, memoria, devoluciones, validación, contexto del chat e intención `myDiary`).
-- **App**: `app_pasos/test/coach_companion_test.dart` (avatar con cada ánimo y accesorio, estilo guardado, globo con escritura, diario).
+- **App**:
+  - `app_pasos/test/coach_companion_test.dart` (avatar con cada ánimo y accesorio, estilo guardado, globo con escritura, diario);
+  - `app_pasos/test/coach_reminders_test.dart` (qué recordatorios se programan, ajustes y autocompletar de contraseñas).
