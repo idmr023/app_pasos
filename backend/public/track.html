@@ -67,6 +67,9 @@
     .sumbtns button { flex: 1 1 30%; }
 
     /* Vista 3D */
+    #sosBanner { position: fixed; top: 0; left: 0; right: 0; z-index: 4000; background: #b91c1c; color: #fff; font-weight: 700; padding: 12px 16px; display: flex; gap: 12px; align-items: center; justify-content: space-between; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+    #sosBanner[hidden] { display: none; }
+    #sosBanner a { color: #fff; background: rgba(255,255,255,.2); padding: 6px 10px; border-radius: 8px; text-decoration: none; white-space: nowrap; }
     #v3d { position: fixed; inset: 0; z-index: 3000; background: #0b1022; display: flex; flex-direction: column; }
     #v3d[hidden] { display: none; }
     #v3dTop { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
@@ -120,6 +123,7 @@
     <div class="stat">Velocidad: <b id="speed">--</b> km/h</div>
     <div class="stat">Ritmo: <b id="pace">--</b></div>
   </div>
+  <div id="sosBanner" hidden><span></span> <a target="_blank" rel="noopener">Ver ubicación</a></div>
   <div id="stoppedBanner" class="banner" style="display:none"></div>
   <div id="summary" hidden>
     <div class="sumtitle" id="sumTitle">🏁 Carrera finalizada</div>
@@ -171,6 +175,7 @@
       <button class="ghost" id="flyBtn">▶ Vuelo</button>
       <button class="ghost" id="rotBtn">⏸ Giro</button>
       <button id="storyBtn">📸 Historia</button>
+      <button id="videoBtn">🎬 Video</button>
     </div>
   </div>
 
@@ -434,6 +439,16 @@
       s.on('error', (d) => {
         if (d && d.code === 'POWERUP_COOLDOWN' && d.retryInMs) startCooldown(d.retryInMs);
       });
+      s.on('sosAlert', (d) => {
+        const el = document.getElementById('sosBanner');
+        const why = d && d.reason === 'fall' ? 'posible caída' : d && d.reason === 'inactivity' ? 'sin moverse varios minutos' : 'pidió ayuda';
+        el.querySelector('span').textContent = `🆘 ${(d && d.runnerName) || 'El corredor'}: ${why}.`;
+        const a = el.querySelector('a');
+        if (d && d.mapsUrl) { a.href = d.mapsUrl; a.hidden = false; } else a.hidden = true;
+        el.hidden = false;
+        if (navigator.vibrate) navigator.vibrate([400, 200, 400]);
+      });
+      s.on('sosResolved', () => { document.getElementById('sosBanner').hidden = true; });
       s.on('trackingStopped', (d) => {
         if (sessionInfo) { sessionInfo.totalDistance = d.totalDistance; sessionInfo.endedAt = new Date().toISOString(); }
         markEnded(d && d.totalDistance);
@@ -600,6 +615,11 @@
         if (data?.session && data.session.status !== 'active') {
           await historyReady;
           markEnded(data.session.totalDistance);
+          if (location.hash === '#video' && route.length >= 2) {
+            // El módulo 3D (type=module) puede cargar un poco después.
+            const wait = () => window.autoVideo ? window.autoVideo() : setTimeout(wait, 300);
+            wait();
+          }
         }
       }).catch(() => {});
 
@@ -688,7 +708,7 @@
     }
     const gradeCss = g => '#' + gradeColor(g).toString(16).padStart(6, '0');
 
-    let renderer, scene, camera, controls, terrainMesh, routeMesh, state = null, raf = null, flying = null;
+    let renderer, scene, camera, controls, terrainMesh, routeMesh, state = null, raf = null, flying = null, recording = false, lastVideo = null;
 
     async function open3D() {
       const td = window.trackData;
@@ -856,7 +876,7 @@
     }
     function animate() {
       raf = requestAnimationFrame(animate);
-      if (document.getElementById('v3d').hidden) return;
+      if (document.getElementById('v3d').hidden || recording) return;
       if (flying && routeMesh) {
         const p = Math.min(1, (performance.now() - flying.t0) / flying.dur);
         const { tube, total } = routeMesh.userData;
@@ -934,6 +954,123 @@
       a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     });
+
+    // ── Video 9:16 del sobrevuelo (Reels / TikTok / Historias) ──
+    // MediaRecorder sobre un lienzo 720×1280: cabecera, maqueta 3D girando
+    // mientras se dibuja la ruta, km que suben y métricas al final.
+    function videoMime() {
+      const opts = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+      return opts.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+    }
+
+    async function shareVideo() {
+      if (!lastVideo) return;
+      if (navigator.canShare && navigator.canShare({ files: [lastVideo] })) {
+        try { await navigator.share({ files: [lastVideo], title: 'Mi recorrido 3D' }); return; } catch (_) { /* cancelado */ }
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(lastVideo); a.download = lastVideo.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+
+    async function recordVideo() {
+      if (!renderer || recording) return;
+      const btn = document.getElementById('videoBtn');
+      if (lastVideo) { await shareVideo(); return; }
+      const mime = videoMime();
+      const W = 720, H = 1280, SCENE_H = 760, DUR = 11000;
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      if (!mime || !cv.captureStream) { alert('Tu navegador no puede grabar video. Usa Chrome o la "Historia" en imagen.'); return; }
+      const ctx = cv.getContext('2d');
+      const td = window.trackData, st = td.runStats(), info = td.sessionInfo || {};
+      const title = info.runner && info.runner.displayName ? `Carrera de ${info.runner.displayName}` : (info.title || 'Mi carrera');
+      const msg = document.getElementById('v3dMsg');
+      recording = true;
+      btn.disabled = true;
+      controls.autoRotate = false;
+
+      const stream = cv.captureStream(30);
+      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+      const chunks = [];
+      rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      const done = new Promise(r => { rec.onstop = r; });
+
+      const prevRatio = renderer.getPixelRatio();
+      renderer.setPixelRatio(1);
+      renderer.setSize(W, SCENE_H, false);
+      camera.aspect = W / SCENE_H; camera.updateProjectionMatrix();
+      const target = controls.target.clone();
+      const off = camera.position.clone().sub(target);
+      const radius = Math.hypot(off.x, off.y), z0 = off.z, a0 = Math.atan2(off.y, off.x);
+      const { tube, total, segs } = routeMesh.userData;
+      const perSeg = total / segs;
+
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#0b1022'); bg.addColorStop(0.6, '#151a3a'); bg.addColorStop(1, '#2a1430');
+      const ease = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+
+      rec.start(250);
+      const t0 = performance.now();
+      await new Promise(resolve => {
+        function frame() {
+          const p = Math.min(1, (performance.now() - t0) / DUR);
+          const draw = Math.min(1, p / 0.75);           // la ruta se dibuja en el 75 % del video
+          tube.setDrawRange(0, Math.max(perSeg, Math.round(ease(draw) * segs) * perSeg));
+          const ang = a0 + p * Math.PI * 1.2;           // media vuelta y algo más
+          const zoom = 1.08 - 0.18 * Math.sin(p * Math.PI);
+          camera.position.set(target.x + Math.cos(ang) * radius * zoom, target.y + Math.sin(ang) * radius * zoom, target.z + z0 * zoom);
+          camera.lookAt(target);
+          renderer.render(scene, camera);
+
+          ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#ff8a5b'; ctx.font = '800 22px system-ui'; ctx.fillText('APP PASOS · RECORRIDO 3D', W / 2, 92);
+          ctx.fillStyle = '#fff'; ctx.font = '900 42px system-ui'; ctx.fillText(title, W / 2, 148, W - 60);
+          if (info.startedAt) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '24px system-ui'; ctx.fillText(new Date(info.startedAt).toLocaleDateString('es-PE', { dateStyle: 'medium' }), W / 2, 188); }
+          ctx.drawImage(renderer.domElement, 0, 220, W, SCENE_H);
+          const km = (st.km || 0) * ease(draw);
+          ctx.fillStyle = '#fff'; ctx.font = '900 96px system-ui'; ctx.fillText(km.toFixed(2), W / 2, 1090);
+          ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '26px system-ui'; ctx.fillText('KILÓMETROS', W / 2, 1128);
+          if (p > 0.72) {
+            ctx.globalAlpha = Math.min(1, (p - 0.72) / 0.1);
+            const items = [[st.sec ? td.fmtDuration(st.sec) : '--', 'TIEMPO'], [td.fmtPace(st.pace), 'MIN/KM'], [`+${Math.round(state.gain)} m`, 'DESNIVEL']];
+            items.forEach(([v, l], i) => {
+              const cx = W / 6 * (2 * i + 1);
+              ctx.fillStyle = '#fff'; ctx.font = '800 40px system-ui'; ctx.fillText(v, cx, 1200);
+              ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.font = '20px system-ui'; ctx.fillText(l, cx, 1232);
+            });
+            ctx.globalAlpha = 1;
+          }
+          msg.style.display = 'flex';
+          msg.textContent = `Grabando video… ${Math.round(p * 100)} %`;
+          if (p < 1) requestAnimationFrame(frame); else setTimeout(resolve, 400);
+        }
+        requestAnimationFrame(frame);
+      });
+      rec.stop();
+      await done;
+
+      renderer.setPixelRatio(prevRatio);
+      tube.setDrawRange(0, total);
+      recording = false;
+      btn.disabled = false;
+      resize();
+      controls.autoRotate = true;
+      const type = mime.split(';')[0];
+      const ext = type === 'video/mp4' ? 'mp4' : 'webm';
+      lastVideo = new File([new Blob(chunks, { type })], `recorrido3d_${code}.${ext}`, { type });
+      msg.textContent = `🎬 Video listo (${(lastVideo.size / 1e6).toFixed(1)} MB). Toca "📤 Compartir video".`;
+      setTimeout(() => { msg.style.display = 'none'; }, 5000);
+      btn.textContent = '📤 Compartir video';
+    }
+    document.getElementById('videoBtn').addEventListener('click', recordVideo);
+
+    // Enlace desde la app ("Video para Reels"): /track/CODE#video abre la vista
+    // 3D y graba solo cuando la carrera ya terminó y el recorrido cargó.
+    window.autoVideo = async () => {
+      await open3D();
+      if (state && routeMesh) setTimeout(recordVideo, 800);
+    };
 
     window.open3D = open3D;
   </script>

@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 const auth = require('../middleware/auth');
 const TrackingSession = require('../models/TrackingSession');
 const LiveMessage = require('../models/LiveMessage');
@@ -23,7 +24,7 @@ function generateRoomCode() {
 // Crear nueva sesión de tracking en vivo
 router.post('/create', auth, async (req, res) => {
   try {
-    const { title, isPublic } = req.body;
+    const { title, isPublic, shoeId } = req.body;
     let code = generateRoomCode();
 
     // Validar que el código no exista
@@ -40,6 +41,8 @@ router.post('/create', auth, async (req, res) => {
       isPublic: isPublic !== false,
       status: 'active',
       startedAt: new Date(),
+      // Zapatilla elegida (si no, se usa la activa al cerrar).
+      shoe: mongoose.isValidObjectId(shoeId) ? shoeId : null,
     });
     setSessionIdForRoom(session.code, session._id);
 
@@ -419,6 +422,8 @@ router.post('/:roomCode/close', auth, async (req, res) => {
         status: session.status,
       },
       cheers,
+      // Récords personales, segmentos, zapatilla y plan (runPostProcess).
+      ...(session.$locals.postProcess || { newRecords: [], segments: [], shoe: null, plan: null }),
     });
   } catch (error) {
     res.status(500).json({ error: error.message });

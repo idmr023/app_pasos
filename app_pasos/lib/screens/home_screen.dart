@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/auto_steps_card.dart';
 import 'package:provider/provider.dart';
 import '../config/theme.dart';
 import '../providers/auth_provider.dart';
@@ -86,6 +87,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               slivers: [
                 SliverToBoxAdapter(child: _buildHeader(user)),
                 SliverToBoxAdapter(child: _buildTodaySteps(stepProv.todaySteps)),
+                const SliverToBoxAdapter(child: AutoStepsCard()),
                 SliverToBoxAdapter(child: _buildTabs()),
                 SliverToBoxAdapter(child: _buildChallengesSection(challengeProvider, hasChallenges)),
               ],

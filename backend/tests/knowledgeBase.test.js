@@ -92,3 +92,11 @@ test('contexto RAG para el LLM incluye dato calculado y fuentes', () => {
   assert.match(ctx, /DATO CALCULADO/);
   assert.match(ctx, /Qué comer antes/);
 });
+
+test('intenciones nuevas: plan de hoy, riesgo de lesión y récords', () => {
+  const kb = require('../services/knowledgeBase');
+  assert.equal(kb.detectIntent('¿Qué me toca hoy?').name, 'planToday');
+  assert.equal(kb.detectIntent('¿tengo riesgo de lesión?').name, 'injuryRisk');
+  assert.equal(kb.detectIntent('cuáles son mis récords').name, 'myRecords');
+  assert.equal(kb.search('cuando cambio mis zapatillas', { k: 1 })[0].doc.id, 'app-zapatillas');
+});

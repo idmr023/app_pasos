@@ -14,6 +14,7 @@ import 'package:app_pasos/screens/tracking/run_detail_screen.dart';
 import 'package:app_pasos/services/route_3d_export.dart';
 import 'package:app_pasos/utils/spectator_name.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class TrackingSpectatorScreen extends StatefulWidget {
   final String roomCode;
@@ -133,6 +134,7 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => Route3DScreen(
+          roomCode: widget.roomCode,
           points: List.of(pts),
           stats: Route3DStats(
             title: info['runnerName'] != null ? 'Carrera de ${info['runnerName']}' : (info['title']?.toString() ?? 'Carrera'),
@@ -541,8 +543,17 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
             ),
           ),
 
+        // Banner: alerta SOS del corredor (encima de todo)
+        if (provider.sosAlert != null)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: _SosBanner(alert: provider.sosAlert!),
+          ),
+
         // Banner: tracking detenido
-        if (provider.trackingStopped)
+        if (provider.trackingStopped && provider.sosAlert == null)
           Positioned(
             top: 0,
             left: 0,
@@ -717,6 +728,51 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+
+/// Alerta SOS del corredor para el espectador: motivo y botón a Google Maps.
+class _SosBanner extends StatelessWidget {
+  final Map<String, dynamic> alert;
+  const _SosBanner({required this.alert});
+
+  @override
+  Widget build(BuildContext context) {
+    final reason = switch (alert['reason']) {
+      'fall' => 'posible caída',
+      'inactivity' => 'sin moverse varios minutos',
+      _ => 'pidió ayuda',
+    };
+    final maps = alert['mapsUrl'] as String?;
+    return Material(
+      color: const Color(0xFFB91C1C),
+      elevation: 6,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+          child: Row(
+            children: [
+              const Text('🆘', style: TextStyle(fontSize: 26)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '${alert['runnerName'] ?? 'El corredor'}: $reason. Llámale o ve a su ubicación.',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (maps != null)
+                TextButton(
+                  onPressed: () => launchUrl(Uri.parse(maps), mode: LaunchMode.externalApplication),
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  child: const Text('MAPA'),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

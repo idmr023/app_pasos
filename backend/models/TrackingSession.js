@@ -74,6 +74,40 @@ const trackingSessionSchema = new mongoose.Schema({
     },
     default: undefined,
   },
+  // Reacciones del feed de amigos (un emoji por usuario).
+  reactions: {
+    type: [{
+      user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      name: { type: String, maxlength: 40 },
+      type: { type: String, maxlength: 20 }, // clave de POWER_UP_TYPES (turbo, aplausos…)
+      at: { type: Date, default: Date.now },
+      _id: false,
+    }],
+    default: [],
+  },
+  // Zapatilla usada (suma km al cerrar).
+  shoe: { type: mongoose.Schema.Types.ObjectId, ref: 'Shoe', default: null },
+  shoeKmApplied: { type: Number, default: 0 }, // idempotencia si se cierra 2 veces
+  // Récords y segmentos logrados en esta carrera (los calcula runPostProcess).
+  achievements: {
+    type: {
+      records: [{ distance: Number, label: String, seconds: Number, previousSeconds: Number, first: Boolean, _id: false }],
+      segments: [{ segment: mongoose.Schema.Types.ObjectId, name: String, elapsedSec: Number, rank: Number, isPR: Boolean, _id: false }],
+    },
+    default: undefined,
+  },
+  // Alertas SOS enviadas durante la carrera.
+  sosAlerts: {
+    type: [{
+      at: { type: Date, default: Date.now },
+      reason: { type: String, enum: ['manual', 'inactivity', 'fall'], default: 'manual' },
+      latitude: Number,
+      longitude: Number,
+      resolvedAt: Date,
+      _id: false,
+    }],
+    default: [],
+  },
   // Papelera: fecha en que el corredor la eliminó. null = visible. Pasados
   // TRASH_DAYS (utils/trackingTrash.js) se borra de verdad con sus puntos GPS.
   deletedAt: {

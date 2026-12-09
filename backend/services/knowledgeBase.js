@@ -299,10 +299,23 @@ function detectIntent(raw) {
     };
   }
 
+  // Plan de entrenamiento y riesgo de lesión (datos propios aunque no se
+  // diga "mi": "¿qué toca hoy?").
+  if (/(que (me )?toca|toca hoy|mi plan\b|plan de (hoy|entrenamiento)|que corro hoy|entreno de hoy|hoy que corro)/.test(n)) {
+    return { name: 'planToday', params: {} };
+  }
+  if (/(riesgo de (lesion|lesionarme)|me (voy a |puedo |podria )?lesionar|estoy sobreentrenad|sobrecarga|mucha carga)/.test(n)) {
+    return { name: 'injuryRisk', params: {} };
+  }
+
   // Datos del usuario: requieren primera persona para no robar preguntas
   // generales ("¿cuántos pasos debo dar al día?" va a la base).
   const mine = FIRST_PERSON.test(n);
   if (!mine) return null;
+
+  if (/(records|recordes|marcas personales|\bprs?\b|mejores (tiempos|marcas)|mejor tiempo en)/.test(n)) {
+    return { name: 'myRecords', params: {} };
+  }
 
   if (/pasos/.test(n)) {
     return { name: 'mySteps', params: { period: /semana/.test(n) ? 'week' : /mes/.test(n) ? 'month' : 'today' } };
@@ -506,6 +519,40 @@ async function resolveIntent(intent, user, models) {
         : `📈 No hay carreras grabadas ${PERIOD_LABEL[intent.params.period]}. ¿Sales hoy? 😉`;
     }
 
+    case 'planToday': {
+      if (!models.TrainingPlan) return null;
+      const plan = await models.TrainingPlan.findOne({ user: user._id, active: true }).lean();
+      if (!plan) return '📅 Aún no tienes un plan. Créalo en **Explorar → Plan de carrera**: eliges tu carrera (5K, 10K, 21K o 42K), la fecha y los días por semana, y te armo el calendario.';
+      const { localDateStr, sessionForDate, planProgress } = require('./planGenerator');
+      const today = localDateStr(new Date(), plan.tzOffsetMin);
+      const s = sessionForDate(plan, today);
+      const prog = planProgress(plan, today);
+      const days = Math.round((Date.parse(plan.raceDate) - Date.parse(today)) / 86400000);
+      const head = s
+        ? `📅 **Hoy toca: ${s.title}** — ${s.distanceKm} km. ${s.description}${s.done ? ' ✅ ¡Ya la hiciste!' : ''}`
+        : `📅 Hoy es **descanso** en tu plan.${prog.next ? ` Próxima sesión: **${prog.next.title}** (${prog.next.distanceKm} km) el ${prog.next.date}.` : ''}`;
+      return `${head}\nFaltan **${days} días** para tu ${plan.goalLabel}${plan.raceName ? ` (${plan.raceName})` : ''}. Cumplimiento: ${prog.adherence ?? 0} %.`;
+    }
+
+    case 'injuryRisk': {
+      const { assessInjuryRisk } = require('../utils/runStats');
+      const since = new Date(Date.now() - 35 * 86400000);
+      const runs = await models.TrackingSession.find({ ...runFilter, startedAt: { $gte: since } })
+        .select('startedAt endedAt totalDistance avgPace').lean();
+      const r = assessInjuryRisk(runs);
+      const icon = { high: '🔴', moderate: '🟠', low: '🟢', unknown: '⚪' }[r.level];
+      const detail = r.level === 'unknown' ? '' : `\nÚltimos 7 días: **${fmtKm(r.acuteKm)} km** vs media **${fmtKm(r.baseWeeklyKm)} km/sem**${r.acwr != null ? ` (ACWR ${r.acwr})` : ''}.`;
+      return `${icon} ${r.message}${detail}${r.tips.length ? `\n${r.tips.map((t) => `- ${t}`).join('\n')}` : ''}\nMás detalle en **Explorar → Mi progreso**.`;
+    }
+
+    case 'myRecords': {
+      if (!models.RunRecord) return null;
+      const recs = await models.RunRecord.find({ user: user._id }).sort({ distance: 1 }).lean();
+      if (!recs.length) return '🏅 Aún no tienes récords. Se calculan solos al terminar cada carrera: tu mejor 1K, 5K, 10K, 21K y 42K dentro de cualquier salida.';
+      const { labelFor } = require('../utils/bestEfforts');
+      return `🏅 Tus récords personales:\n${recs.map((r) => `- **${labelFor(r.distance)}**: ${fmtDuration(r.seconds)} (${fmtPace(r.seconds / 60 / (r.distance / 1000))}/km)`).join('\n')}`;
+    }
+
     case 'myGym': {
       const last = await models.Workout.findOne({ user: user._id }).sort({ date: -1 }).select('routineName date duration').lean();
       const monthCount = await models.Workout.countDocuments({ user: user._id, date: { $gte: periodStart('month') } });
@@ -555,6 +602,8 @@ const DEFAULT_SUGGESTIONS = [
   '¿A qué ritmo hago 5 km en 30 min?',
   '¿Qué como antes de correr?',
   '¿Cómo veo mi carrera en 3D?',
+  '¿Qué me toca hoy?',
+  '¿Tengo riesgo de lesión?',
 ];
 
 function sourcesOf(hits) {

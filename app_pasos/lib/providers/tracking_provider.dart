@@ -399,6 +399,10 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
   String? get error => _error;
+
+  /// Última alerta SOS del corredor (solo espectador). null = sin alerta.
+  Map<String, dynamic>? _sosAlert;
+  Map<String, dynamic>? get sosAlert => _sosAlert;
   bool get trackingStopped => _trackingStopped;
 
   /// Fila tipo `GET /tracking/sessions` de la sala actual, para abrir
@@ -1165,6 +1169,30 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
         }
         break;
 
+      case 'sosAlert':
+        // SOS del corredor (manual, caída o inactividad): banner rojo al espectador.
+        if (_role == TrackingRole.spectator && data is Map) {
+          _sosAlert = Map<String, dynamic>.from(data);
+          _setNotice('🆘 ${data['runnerName'] ?? 'El corredor'} envió una alerta SOS');
+          notifyListeners();
+        }
+        break;
+
+      case 'sosResolved':
+        if (_role == TrackingRole.spectator && _sosAlert != null) {
+          _sosAlert = null;
+          _setNotice('✅ ${data is Map ? data['runnerName'] ?? 'El corredor' : 'El corredor'} dice que está bien');
+          notifyListeners();
+        }
+        break;
+
+      case 'feedReaction':
+        // Reacción desde el feed de amigos mientras corre: se escucha.
+        if (_role == TrackingRole.runner && data is Map) {
+          _ttsService.enqueue('${data['senderName'] ?? 'Un amigo'} te manda ${data['emoji'] ?? 'energía'}');
+        }
+        break;
+
       case 'trackingStopped':
         _isTracking = false;
         _trackingStopped = true;
@@ -1328,6 +1356,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
     _roomCode = null;
     _isRunner = false;
     _trackingStopped = false;
+    _sosAlert = null;
     _finalStats = null;
     _resetCheers();
     _currentRunnerLocation = null;

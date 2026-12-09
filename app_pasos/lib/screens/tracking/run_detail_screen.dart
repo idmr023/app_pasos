@@ -10,6 +10,7 @@ import 'package:app_pasos/config/api.dart';
 import 'package:app_pasos/config/http_client.dart';
 import 'package:app_pasos/config/theme.dart';
 import 'package:app_pasos/screens/share_aura/cover_editor_screen.dart';
+import 'package:app_pasos/screens/run_features/segments_screen.dart';
 import 'package:app_pasos/screens/tracking/route_3d_screen.dart';
 import 'package:app_pasos/services/map_tile_cache.dart';
 import 'package:app_pasos/services/tracking_trash_api.dart';
@@ -109,7 +110,7 @@ class _RunDetailScreenState extends State<RunDetailScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => Route3DScreen.fromRun(run, title: _title, date: _date(_s['startedAt'])),
+        builder: (_) => Route3DScreen.fromRun(run, title: _title, date: _date(_s['startedAt']), roomCode: _code),
       ),
     );
   }
@@ -147,6 +148,17 @@ class _RunDetailScreenState extends State<RunDetailScreen> {
             icon: const Icon(Icons.auto_awesome),
             onPressed: run == null ? null : () => _openCover(run),
           ),
+          if (!widget.readOnly)
+            IconButton(
+              tooltip: 'Crear segmento',
+              icon: const Icon(Icons.flag_outlined),
+              onPressed: run == null || run.points.length < 5
+                  ? null
+                  : () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => CreateSegmentScreen(run: run)),
+                      ),
+            ),
           if (!widget.readOnly)
             IconButton(
               tooltip: 'Eliminar',

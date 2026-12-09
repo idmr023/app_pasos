@@ -1,0 +1,33 @@
+const mongoose = require('mongoose');
+
+// Plan de entrenamiento generado por services/planGenerator.js. Un plan
+// activo por usuario; las fechas son 'YYYY-MM-DD' en hora local.
+const planSessionSchema = new mongoose.Schema({
+  date: { type: String, required: true },
+  week: Number,
+  type: { type: String, enum: ['easy', 'long', 'tempo', 'intervals', 'race', 'rest'], default: 'easy' },
+  distanceKm: Number,
+  title: String,
+  description: String,
+  done: { type: Boolean, default: false },
+  doneKm: Number,
+  sessionCode: String,
+}, { _id: true });
+
+const trainingPlanSchema = new mongoose.Schema({
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  goalKm: { type: Number, required: true },
+  goalLabel: String,
+  raceName: { type: String, default: '', maxlength: 80 },
+  raceDate: { type: String, required: true },
+  startDate: { type: String, required: true },
+  daysPerWeek: Number,
+  tzOffsetMin: { type: Number, default: -300 }, // Lima por defecto
+  weeks: [{ index: Number, phase: String, weekStart: String, targetKm: Number, _id: false }],
+  sessions: [planSessionSchema],
+  active: { type: Boolean, default: true },
+}, { timestamps: true });
+
+trainingPlanSchema.index({ user: 1, active: 1 });
+
+module.exports = mongoose.model('TrainingPlan', trainingPlanSchema);

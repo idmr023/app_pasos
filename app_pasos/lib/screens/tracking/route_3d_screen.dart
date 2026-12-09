@@ -8,7 +8,9 @@ import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import 'package:app_pasos/config/api.dart';
 import 'package:app_pasos/config/theme.dart';
 import 'package:app_pasos/services/route_3d_export.dart';
 import 'package:app_pasos/utils/run_analysis.dart';
@@ -29,13 +31,18 @@ class Route3DScreen extends StatefulWidget {
   final List<double?>? altitudes;
   final Route3DStats stats;
 
-  const Route3DScreen({super.key, required this.points, this.altitudes, required this.stats});
+  /// Código de la carrera: habilita "Video para Reels/TikTok" (lo graba el
+  /// visor web /track/CODE#video con MediaRecorder).
+  final String? roomCode;
+
+  const Route3DScreen({super.key, required this.points, this.altitudes, required this.stats, this.roomCode});
 
   /// Atajo desde un [RunAnalysis] de "Mis carreras".
-  factory Route3DScreen.fromRun(RunAnalysis run, {required String title, DateTime? date}) => Route3DScreen(
+  factory Route3DScreen.fromRun(RunAnalysis run, {required String title, DateTime? date, String? roomCode}) => Route3DScreen(
         points: run.points.map((p) => p.latLng).toList(),
         altitudes: run.points.map((p) => p.altitude).toList(),
         stats: Route3DStats(title: title, date: date, distanceKm: run.distanceKm, duration: run.duration),
+        roomCode: roomCode,
       );
 
   @override
@@ -249,11 +256,30 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
                         _export(Route3DExport.sticker, save: true);
                       },
               ),
+              if (widget.roomCode != null) ...[
+                const SizedBox(height: 8),
+                _ShareOption(
+                  icon: Icons.movie_creation_outlined,
+                  title: 'Video para Reels / TikTok',
+                  subtitle: 'Sobrevuelo 3D vertical de 11 s. Se graba en el navegador y luego lo compartes o descargas.',
+                  onShare: () {
+                    Navigator.pop(ctx);
+                    _openVideo();
+                  },
+                ),
+              ],
             ],
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _openVideo() async {
+    final base = ApiConfig.baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
+    final uri = Uri.parse('$base/track/${widget.roomCode}#video');
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok) _snack('No se pudo abrir el navegador', error: true);
   }
 
   void _snack(String msg, {bool error = false}) {

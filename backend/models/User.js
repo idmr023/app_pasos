@@ -71,6 +71,15 @@ const userSchema = new mongoose.Schema({
     enum: ['lose_weight', 'gain_muscle', 'maintain', 'endurance', 'general'],
     default: 'general'
   },
+  // Contactos de emergencia (SOS por WhatsApp). Máx. 3.
+  emergencyContacts: {
+    type: [{
+      name: { type: String, trim: true, maxlength: 40 },
+      phone: { type: String, trim: true, maxlength: 20 }, // con código de país: 51999888777
+      _id: false,
+    }],
+    default: [],
+  },
   strava: {
     accessToken: { type: String, default: '' },
     refreshToken: { type: String, default: '' },

@@ -123,4 +123,25 @@ void main() {
     expect(up.pending, lessThan(LocationUploader.maxPending));
     await up.stop();
   });
+
+  test('lista colas pendientes en disco y "subir ahora" las vacía', () async {
+    online = false;
+    final up = build();
+    await up.start('ROOM01');
+    for (var i = 1; i <= 30; i++) {
+      up.add(pt(1700000000000 + i * 1000));
+    }
+    await up.flush(timeout: const Duration(milliseconds: 200));
+    await up.stop(); // queda en disco como huérfana
+
+    final queues = await up.listPendingQueues();
+    expect(queues.length, 1);
+    expect(queues.first.roomCode, 'ROOM01');
+    expect(queues.first.count, 30);
+    expect(queues.first.oldest!.isBefore(queues.first.newest!), isTrue);
+
+    online = true;
+    await up.uploadAllNow();
+    expect(await up.listPendingQueues(), isEmpty);
+  });
 }

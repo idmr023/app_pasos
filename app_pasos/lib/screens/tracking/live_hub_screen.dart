@@ -2,6 +2,8 @@ import 'package:app_pasos/utils/gpx.dart';
 import 'package:app_pasos/utils/gpx_picker.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:app_pasos/widgets/pending_uploads_banner.dart';
+import 'package:app_pasos/widgets/weather_card.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:app_pasos/config/api.dart';
 import 'package:app_pasos/config/theme.dart';
@@ -506,7 +508,11 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
                     style: AppTheme.bodyMedium.copyWith(color: AppTheme.grey),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 48),
+                  const SizedBox(height: 24),
+                  // Clima, UV y aire antes de salir + puntos sin subir.
+                  const WeatherCard(),
+                  const PendingUploadsBanner(),
+                  const SizedBox(height: 24),
                   ElevatedButton.icon(
                     onPressed: _isLoading ? null : () => _startAsRunner(),
                     style: ElevatedButton.styleFrom(

@@ -12,6 +12,14 @@ import 'main_shell.dart';
 import 'routes/routes_screen.dart';
 import 'training/training_hub_screen.dart';
 import 'profile_screen.dart';
+import 'run_features/clubs_screen.dart';
+import 'run_features/feed_screen.dart';
+import 'run_features/plan_screen.dart';
+import 'run_features/progress_dashboard_screen.dart';
+import 'run_features/safety_screen.dart';
+import 'run_features/segments_screen.dart';
+import 'run_features/shoes_screen.dart';
+import '../widgets/today_plan_card.dart';
 
 /// Tab "Explorar": hub con acceso a todo lo que no tiene tab propia
 /// (juego, rutas/portadas, perfil, estadísticas, ajustes).
@@ -48,6 +56,55 @@ class MenuScreen extends StatelessWidget {
         subtitle: 'Análisis y plan de carrera',
         colors: const [Color(0xFFFC4C02), Color(0xFFE53935)],
         onTap: () => _push(context, const TrainingHubScreen()),
+      ),
+      _HubTile(
+        icon: Icons.event_note,
+        label: 'Plan de carrera',
+        subtitle: '5K a maratón, día a día',
+        colors: const [Color(0xFF3B82F6), Color(0xFF7F00FF)],
+        onTap: () => _push(context, const PlanScreen()),
+      ),
+      _HubTile(
+        icon: Icons.show_chart,
+        label: 'Mi progreso',
+        subtitle: 'Récords y riesgo de lesión',
+        colors: const [Color(0xFF10B981), Color(0xFF059669)],
+        onTap: () => _push(context, const ProgressDashboardScreen()),
+      ),
+      _HubTile(
+        icon: Icons.dynamic_feed,
+        label: 'Amigos',
+        subtitle: 'Sus carreras y reacciones',
+        colors: const [Color(0xFFFF6B35), Color(0xFFF7971E)],
+        onTap: () => _push(context, const FeedScreen()),
+      ),
+      _HubTile(
+        icon: Icons.groups,
+        label: 'Clubes',
+        subtitle: 'Ranking y retos solidarios',
+        colors: const [Color(0xFF8E2DE2), Color(0xFF4A00E0)],
+        onTap: () => _push(context, const ClubsScreen()),
+      ),
+      _HubTile(
+        icon: Icons.terrain,
+        label: 'Segmentos',
+        subtitle: 'Rey de la montaña',
+        colors: const [Color(0xFF654EA3), Color(0xFFEAAFC8)],
+        onTap: () => _push(context, const SegmentsScreen()),
+      ),
+      _HubTile(
+        icon: Icons.ice_skating_outlined,
+        label: 'Zapatillas',
+        subtitle: 'Km y cuándo cambiarlas',
+        colors: const [Color(0xFF1D976C), Color(0xFF93F9B9)],
+        onTap: () => _push(context, const ShoesScreen()),
+      ),
+      _HubTile(
+        icon: Icons.sos,
+        label: 'Seguridad SOS',
+        subtitle: 'Contactos y caídas',
+        colors: const [Color(0xFFCB2D3E), Color(0xFFEF473A)],
+        onTap: () => _push(context, const SafetyScreen()),
       ),
       _HubTile(
         icon: Icons.map_outlined,
@@ -115,6 +172,7 @@ class MenuScreen extends StatelessWidget {
               child: LeagueSummaryCard(),
             ),
           ),
+          const SliverToBoxAdapter(child: TodayPlanCard()),
           const SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(20, 16, 20, 8),

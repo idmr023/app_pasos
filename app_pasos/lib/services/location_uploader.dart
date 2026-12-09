@@ -273,6 +273,48 @@ class LocationUploader {
     }
   }
 
+  /// Colas pendientes de subir (vista "Pendientes de subir"): la de la
+  /// carrera en curso (en memoria) + las que quedaron en disco.
+  Future<List<PendingQueue>> listPendingQueues() async {
+    final out = <PendingQueue>[];
+    final active = _roomCode;
+    if (active != null && _pending.isNotEmpty) {
+      out.add(PendingQueue.fromPoints(active, _pending, isActive: true));
+    }
+    try {
+      final dir = await _queueDirProvider();
+      if (dir == null || !await dir.exists()) return out;
+      final files = await dir
+          .list()
+          .where((e) => e is File && e.path.endsWith('.json'))
+          .cast<File>()
+          .toList();
+      for (final file in files) {
+        final room = _roomFromPath(file.path);
+        if (room == null || room == active) continue;
+        final points = await _readQueueFile(room);
+        if (points.isEmpty) continue;
+        out.add(PendingQueue.fromPoints(room, points));
+      }
+    } catch (e) {
+      debugPrint('[Uploader] No se pudieron listar las colas: $e');
+    }
+    return out;
+  }
+
+  /// "Subir ahora": fuerza la cola activa y las huérfanas.
+  Future<void> uploadAllNow() async {
+    if (_roomCode != null) await flush(timeout: const Duration(seconds: 20));
+    await drainOrphans();
+  }
+
+  /// Descarta la cola de una carrera (si el usuario ya no la quiere subir).
+  Future<void> discardQueue(String room) async {
+    if (room == _roomCode) return;
+    final file = await _queueFile(room);
+    if (file != null) await _deleteQuietly(file);
+  }
+
   // ---------------------------------------------------------------- disco
 
   static Future<Directory?> _defaultQueueDir() async {
@@ -340,3 +382,43 @@ class LocationUploader {
 }
 
 enum _UploadResult { ok, retry, drop }
+
+/// Resumen de una cola de puntos GPS sin subir.
+class PendingQueue {
+  final String roomCode;
+  final int count;
+  final DateTime? oldest;
+  final DateTime? newest;
+  final bool isActive;
+
+  const PendingQueue({
+    required this.roomCode,
+    required this.count,
+    this.oldest,
+    this.newest,
+    this.isActive = false,
+  });
+
+  factory PendingQueue.fromPoints(
+    String room,
+    List<Map<String, dynamic>> points, {
+    bool isActive = false,
+  }) {
+    DateTime? parse(dynamic v) {
+      if (v is int) return DateTime.fromMillisecondsSinceEpoch(v);
+      if (v is num) return DateTime.fromMillisecondsSinceEpoch(v.toInt());
+      if (v is String) return DateTime.tryParse(v)?.toLocal();
+      return null;
+    }
+
+    final times = points.map((p) => parse(p['timestamp'])).whereType<DateTime>().toList()
+      ..sort();
+    return PendingQueue(
+      roomCode: room,
+      count: points.length,
+      oldest: times.isEmpty ? null : times.first,
+      newest: times.isEmpty ? null : times.last,
+      isActive: isActive,
+    );
+  }
+}

@@ -23,6 +23,12 @@ const gameRoutes = require('./routes/game');
 const walletRoutes = require('./routes/wallet');
 const leagueRoutes = require('./routes/leagues');
 const trainingRoutes = require('./routes/training');
+const runRoutes = require('./routes/runs');
+const shoeRoutes = require('./routes/shoes');
+const segmentRoutes = require('./routes/segments');
+const planRoutes = require('./routes/plan');
+const clubRoutes = require('./routes/clubs');
+const safetyRoutes = require('./routes/safety');
 
 // Modelos para el manejo de sockets
 const jwt = require('jsonwebtoken');
@@ -159,6 +165,12 @@ app.use('/api/game', gameRoutes);
 app.use('/api/wallet', walletRoutes);
 app.use('/api/leagues', leagueRoutes);
 app.use('/api/training', trainingRoutes);
+app.use('/api/runs', runRoutes);
+app.use('/api/shoes', shoeRoutes);
+app.use('/api/segments', segmentRoutes);
+app.use('/api/plan', planRoutes);
+app.use('/api/clubs', clubRoutes);
+app.use('/api/safety', safetyRoutes);
 
 // Visor público de seguimiento en vivo (enlace compartible)
 const path = require('path');

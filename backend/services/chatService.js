@@ -11,7 +11,9 @@ const TrackingSession = require('../models/TrackingSession');
 const GameScore = require('../models/GameScore');
 const kb = require('./knowledgeBase');
 
-const KB_MODELS = { StepEntry, TrackingSession, Workout, Challenge };
+const TrainingPlan = require('../models/TrainingPlan');
+const RunRecord = require('../models/RunRecord');
+const KB_MODELS = { StepEntry, TrackingSession, Workout, Challenge, TrainingPlan, RunRecord };
 
 function startOfDay(d = new Date()) {
   const s = new Date(d);

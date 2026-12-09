@@ -1,0 +1,86 @@
+import 'dart:convert';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+
+import '../config/api.dart';
+import '../config/http_client.dart';
+
+/// Cliente de las funciones de corredor: récords, dashboard, feed, zapatillas,
+/// segmentos, plan, clubes y SOS (ver docs/RUN_FEATURES.md). Devuelve el JSON
+/// tal cual: las pantallas leen los campos que necesitan.
+class RunFeaturesApi {
+  RunFeaturesApi._();
+  static final RunFeaturesApi instance = RunFeaturesApi._();
+
+  static const _storage = FlutterSecureStorage();
+
+  /// Desfase local en minutos (Lima = -300) para agrupar por día/semana local.
+  static int get tzOffsetMin => DateTime.now().timeZoneOffset.inMinutes;
+
+  Future<Map<String, String>> _headers() async {
+    final token = await _storage.read(key: 'auth_token');
+    return {
+      'Content-Type': 'application/json',
+      if (token != null) 'Authorization': 'Bearer $token',
+    };
+  }
+
+  Uri _uri(String path, [Map<String, String>? q]) =>
+      Uri.parse('${ApiConfig.baseUrl}$path').replace(queryParameters: q);
+
+  Map<String, dynamic> _parse(http.Response res) {
+    Map<String, dynamic>? data;
+    try {
+      final d = jsonDecode(res.body);
+      if (d is Map<String, dynamic>) data = d;
+    } catch (_) {}
+    if (data == null) throw Exception('El servidor no respondió correctamente.');
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception(data['error'] ?? 'Error ${res.statusCode}');
+    }
+    return data;
+  }
+
+  Future<Map<String, dynamic>> get(String path, [Map<String, String>? q]) async {
+    final res = await apiHttp.get(_uri(path, q), headers: await _headers()).timeout(ApiConfig.timeout);
+    return _parse(res);
+  }
+
+  Future<Map<String, dynamic>> post(String path, [Object? body]) async {
+    final res = await apiHttp
+        .post(_uri(path), headers: await _headers(), body: jsonEncode(body ?? {}))
+        .timeout(ApiConfig.timeout);
+    return _parse(res);
+  }
+
+  Future<Map<String, dynamic>> put(String path, Object body) async {
+    final res = await apiHttp
+        .put(_uri(path), headers: await _headers(), body: jsonEncode(body))
+        .timeout(ApiConfig.timeout);
+    return _parse(res);
+  }
+
+  Future<Map<String, dynamic>> patch(String path, Object body) async {
+    final res = await apiHttp
+        .patch(_uri(path), headers: await _headers(), body: jsonEncode(body))
+        .timeout(ApiConfig.timeout);
+    return _parse(res);
+  }
+
+  Future<Map<String, dynamic>> delete(String path) async {
+    final res = await apiHttp.delete(_uri(path), headers: await _headers()).timeout(ApiConfig.timeout);
+    return _parse(res);
+  }
+
+  // ---- atajos
+  Future<Map<String, dynamic>> stats() => get('/runs/stats', {'tz': '$tzOffsetMin', 'weeks': '12'});
+  Future<Map<String, dynamic>> records() => get('/runs/records');
+  Future<Map<String, dynamic>> feed() => get('/runs/feed');
+  Future<Map<String, dynamic>> react(String code, String type) => post('/runs/$code/react', {'type': type});
+  Future<Map<String, dynamic>> plan() => get('/plan', {'tz': '$tzOffsetMin'});
+  Future<Map<String, dynamic>> shoes() => get('/shoes');
+  Future<Map<String, dynamic>> clubs() => get('/clubs', {'tz': '$tzOffsetMin'});
+  Future<Map<String, dynamic>> club(String id) => get('/clubs/$id', {'tz': '$tzOffsetMin'});
+  Future<Map<String, dynamic>> contacts() => get('/safety/contacts');
+}

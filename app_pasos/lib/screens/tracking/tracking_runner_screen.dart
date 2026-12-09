@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:provider/provider.dart';
 import 'package:app_pasos/screens/tracking/route_3d_screen.dart';
+import 'package:app_pasos/screens/tracking/runner_safety_controls.dart';
+import 'package:app_pasos/screens/run_features/record_celebration.dart';
 import 'package:app_pasos/services/route_3d_export.dart';
 import 'package:app_pasos/config/api.dart';
 import 'package:app_pasos/config/theme.dart';
@@ -177,8 +179,18 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
       avgPace = (elapsedSec / 60) / distanceKm;
     }
 
+    // Récords personales: confeti + voz + medalla antes del resumen.
+    final newRecords = ((serverStats?['newRecords'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => NewRecord.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+    if (mounted && newRecords.isNotEmpty) {
+      await showRecordCelebration(context, newRecords);
+    }
+
     if (mounted) {
       await _showSummaryDialog(
+        achievements: serverStats,
         distanceKm: distanceKm,
         elapsed: localElapsed,
         avgPace: avgPace,
@@ -243,7 +255,15 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
         final session = data['session'];
         if (session is Map<String, dynamic>) {
           // El recap de ánimos viene junto a la sesión en la respuesta de /close.
-          return {...session, 'cheers': data['cheers']};
+          return {
+            ...session,
+            'cheers': data['cheers'],
+            // Récords, segmentos, zapatilla y plan (runPostProcess en el backend).
+            'newRecords': data['newRecords'],
+            'segments': data['segments'],
+            'shoe': data['shoe'],
+            'plan': data['plan'],
+          };
         }
         return null;
       } catch (e) {
@@ -281,6 +301,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
   }
 
   Future<void> _showSummaryDialog({
+    Map<String, dynamic>? achievements,
     required double distanceKm,
     required Duration elapsed,
     required double avgPace,
@@ -339,6 +360,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
                   const SizedBox(height: 16),
                   _CheersRecap(cheers: cheers!, title: cheersTitle!),
                 ],
+                ..._achievementLines(achievements),
               ],
             ),
           ),
@@ -366,6 +388,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
                   Navigator.of(dialogContext).push(
                     MaterialPageRoute(
                       builder: (_) => Route3DScreen(
+                        roomCode: widget.roomCode,
                         points: routePoints,
                         stats: Route3DStats(
                           title: 'Mi carrera',
@@ -410,6 +433,44 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
         );
       },
     );
+  }
+
+  /// Segmentos, zapatilla y plan logrados en la carrera (respuesta de /close).
+  List<Widget> _achievementLines(Map<String, dynamic>? a) {
+    if (a == null) return const [];
+    final lines = <Widget>[];
+    Widget line(String text, Color color) => Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(text, textAlign: TextAlign.center, style: AppTheme.bodySmall.copyWith(color: color)),
+        );
+    for (final sg in ((a['segments'] as List?) ?? const []).whereType<Map>()) {
+      final rank = (sg['rank'] as num?)?.toInt() ?? 0;
+      final t = _formatDuration(Duration(seconds: (sg['elapsedSec'] as num?)?.toInt() ?? 0));
+      lines.add(line(
+        rank == 1
+            ? '👑 ¡Eres el rey de "${sg['name']}"! ($t)'
+            : '⛰️ "${sg['name']}": $t · puesto #$rank${sg['isPR'] == true ? ' · tu mejor 💪' : ''}',
+        rank == 1 ? AppTheme.gold : AppTheme.tertiary,
+      ));
+    }
+    final plan = a['plan'];
+    if (plan is Map) {
+      lines.add(line('📅 Sesión del plan completada: ${plan['title']} ✅', AppTheme.primary));
+    }
+    final shoe = a['shoe'];
+    if (shoe is Map) {
+      final status = shoe['status'];
+      lines.add(line(
+        status == 'replace'
+            ? '👟 ${shoe['name']}: ${shoe['totalKm']} km. ¡Hora de cambiarlas!'
+            : status == 'warn'
+                ? '👟 ${shoe['name']}: ${shoe['totalKm']} km. Se están gastando.'
+                : '👟 ${shoe['name']}: ${shoe['totalKm']} km',
+        status == 'ok' ? AppTheme.grey : AppTheme.gold,
+      ));
+    }
+    if (lines.isNotEmpty) lines.insert(0, const SizedBox(height: 10));
+    return lines;
   }
 
   @override
@@ -507,6 +568,18 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
             ),
             body: _buildBody(),
           ),
+          // 🎙️ Coach de voz y 🆘 SOS (también vigila caídas/inactividad).
+          if (!_starting && _startError == null)
+            Positioned(
+              right: 12,
+              bottom: 110,
+              child: SafeArea(
+                child: RunnerSafetyControls(
+                  roomCode: widget.roomCode,
+                  goalDistance: widget.goalDistance,
+                ),
+              ),
+            ),
           // El modo bolsillo cubre toda la pantalla, AppBar incluida (⏹).
           if (_pocketLocked)
             Positioned.fill(

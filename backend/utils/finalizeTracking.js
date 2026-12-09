@@ -1,16 +1,5 @@
 const TrackingLocation = require('../models/TrackingLocation');
-
-function haversine(lat1, lng1, lat2, lng2) {
-  const R = 6371000;
-  const toRad = (d) => (d * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-    Math.sin(dLng / 2) * Math.sin(dLng / 2);
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
+const { haversine } = require('./geo');
 
 /**
  * Calcula y persiste las estadísticas finales de una sesión de tracking
@@ -81,6 +70,15 @@ async function finalizeSession(session, { clientDistanceKm, autoClosed = false }
   session.status = 'completed';
   session.autoClosed = autoClosed;
   await session.save();
+
+  // Récords, segmentos, zapatilla y plan (best-effort). El resultado queda en
+  // session.$locals.postProcess para la respuesta de POST /close.
+  try {
+    const { runPostProcess } = require('../services/runPostProcess');
+    session.$locals.postProcess = await runPostProcess(session, points);
+  } catch (e) {
+    console.error('[Tracking] Post-proceso falló:', e.message);
+  }
 
   return session;
 }

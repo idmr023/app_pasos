@@ -24,6 +24,7 @@ import 'screens/analytics_screen.dart';
 import 'screens/main_shell.dart';
 import 'screens/forgot_password_screen.dart';
 import 'screens/tracking/live_hub_screen.dart';
+import 'services/pedometer_service.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([
@@ -33,6 +34,9 @@ void main() async {
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.light,
   ));
+
+  // Podómetro (si el usuario lo activó): best-effort, no bloquea el arranque.
+  PedometerService.instance.init().catchError((Object e) => debugPrint('[Pedometer] $e'));
 
   runApp(const AppPasosApp());
 }

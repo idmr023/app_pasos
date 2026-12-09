@@ -529,6 +529,121 @@ Consejo: activa "sin restricción de batería" cuando la app lo pida para que el
 - **Ligas:** cada semana compites en un grupo por puntos; los mejores **ascienden** de división y los últimos descienden. Se cierran el domingo (hora de Lima).`,
   },
   {
+    id: 'app-sos',
+    category: 'app',
+    title: 'Botón SOS y contactos de emergencia',
+    tags: ['sos', 'emergencia', 'seguridad', 'whatsapp', 'caida', 'accidente', 'contactos', 'ayuda', 'inactividad'],
+    questions: ['como funciona el sos', 'como aviso si me pasa algo', 'como agrego contactos de emergencia', 'detecta caidas'],
+    answer: `🆘 **SOS mientras corres:**
+- Agrega hasta **3 contactos** en **Explorar → Seguridad SOS**.
+- En la carrera, el botón **SOS** abre WhatsApp con tu **ubicación (Google Maps)** y el **enlace en vivo** para que te sigan.
+- Si activas la **detección automática**, la app te pregunta *"¿Estás bien?"* cuando detecta una **caída** (acelerómetro) o que llevas **X minutos sin moverte**. Si no respondes en 30 s, avisa sola a tus contactos y a tus espectadores.`,
+  },
+  {
+    id: 'app-records-segmentos',
+    category: 'app',
+    title: 'Récords personales y segmentos',
+    tags: ['record', 'records', 'pr', 'marca personal', 'medalla', 'segmento', 'segmentos', 'rey de la montaña', 'kom', 'ranking'],
+    questions: ['como se calculan mis records', 'que es un segmento', 'como creo un segmento', 'como gano una medalla'],
+    answer: `🏅 **Récords:** al terminar cada carrera busco tu **mejor 1K, 5K, 10K, 21K y 42K** dentro de ella (aunque hayas corrido más). Si mejoras, hay confeti, te lo digo por voz y puedes **compartir la medalla**.
+
+👑 **Segmentos:** tramos fijos (una subida, una vuelta al parque). Créalos desde una carrera en **Mis carreras → Crear segmento**. Se detectan solos cada vez que pasas por ahí y tienen **ranking**: el más rápido es el *rey de la montaña*.`,
+  },
+  {
+    id: 'app-plan',
+    category: 'app',
+    title: 'Plan de entrenamiento con calendario',
+    tags: ['plan', 'calendario', 'carrera objetivo', 'maraton', 'media maraton', '10k', '5k', 'hoy toca', 'semanas'],
+    questions: ['como hago un plan', 'como preparo mi carrera', 'que me toca hoy', 'como se marcan las sesiones'],
+    answer: `📅 En **Explorar → Plan de carrera** eliges **5K, 10K, 21K o 42K**, la **fecha** y cuántos **días por semana** puedes correr. Armo el plan semana a semana (base → construcción → afinamiento) con rodajes, series, tempo y fondo.
+
+- Al abrir la app verás **"Hoy toca"**.
+- Si corres ese día con el tracking, la sesión se **marca sola** ✅.
+- Pregúntame *"¿qué me toca hoy?"* cuando quieras.`,
+  },
+  {
+    id: 'app-clubes',
+    category: 'app',
+    title: 'Clubes, feed y retos solidarios',
+    tags: ['club', 'clubes', 'grupo', 'equipo', 'amigos', 'feed', 'reacciones', 'solidario', 'causa', 'donacion', 'salida grupal'],
+    questions: ['como creo un club', 'como me uno a un club', 'que es el reto solidario', 'donde veo las carreras de mis amigos'],
+    answer: `👥 **Clubes** (Explorar → Clubes): crea uno y comparte el **código**. Tienen **ranking del mes**, **meta colectiva** de km, **salidas grupales** y ves quién está **corriendo en vivo**.
+
+💚 **Reto solidario:** el club elige una **causa** y una meta de km; los km de todos suman (ej. *"1 km = 1 sol para el albergue"*).
+
+📰 **Feed:** las carreras de tus compañeros de club y rivales de retos. Reacciona con 🔥👏💪 (si está en vivo, ¡lo escucha!).`,
+  },
+  {
+    id: 'app-zapatillas',
+    category: 'app',
+    title: 'Kilometraje de zapatillas',
+    tags: ['zapatillas', 'tenis', 'calzado', 'zapatos', 'kilometraje', 'cambiar zapatillas', 'desgaste'],
+    questions: ['cuando cambio mis zapatillas', 'cuantos km duran las zapatillas', 'como registro mis zapatillas'],
+    answer: `👟 Las zapatillas de running duran **600–800 km** (menos si pesas más o corres en asfalto). Después la espuma pierde amortiguación y sube el riesgo de lesión.
+
+En **Explorar → Zapatillas** registra las tuyas: cada carrera suma km a la **activa**. Te aviso a los **600 km** y te recomiendo cambiarlas a los **800 km**.`,
+  },
+  {
+    id: 'app-clima',
+    category: 'app',
+    title: 'Clima, UV y calidad del aire antes de salir',
+    tags: ['clima', 'tiempo', 'lluvia', 'calor', 'uv', 'sol', 'aire', 'contaminacion', 'mejor hora', 'cuando salir'],
+    questions: ['a que hora salgo a correr', 'hace mucho calor para correr', 'como esta el aire hoy', 'indice uv'],
+    answer: `🌤️ En la pestaña **Tracking** verás el **clima de las próximas horas** (temperatura, lluvia, **índice UV** y **calidad del aire**) y la **mejor hora para salir**.
+
+- UV ≥ 8: evita 11:00–15:00, usa gorra y bloqueador.
+- Calidad del aire mala: mejor temprano o en interior.
+- Más de 28 °C: baja el ritmo y lleva agua.`,
+  },
+  {
+    id: 'app-pasos-auto',
+    category: 'app',
+    title: 'Conteo automático de pasos',
+    tags: ['pasos automaticos', 'podometro', 'sensor', 'contar pasos', 'registrar pasos', 'automatico'],
+    questions: ['la app cuenta mis pasos sola', 'como activo el podometro', 'por que no cuenta mis pasos'],
+    answer: `👟 En **Pasos** activa **"Contar pasos automáticamente"**: la app usa el **podómetro del celular** (permiso de *actividad física*) y suma los pasos del día. Con un toque los **registras en tus retos**.
+
+Si no cuenta: revisa el permiso de actividad física y que el ahorro de batería no cierre la app.`,
+  },
+  {
+    id: 'app-coach-voz',
+    category: 'app',
+    title: 'Coach de voz durante la carrera',
+    tags: ['voz', 'como voy', 'coach de voz', 'microfono', 'hablar', 'manos libres', 'audio'],
+    questions: ['como pregunto como voy', 'puedo hablarle a la app mientras corro', 'coach de voz'],
+    answer: `🎙️ Mientras corres toca el botón de **micrófono** y pregunta: *"¿cómo voy?"*, *"¿qué ritmo llevo?"*, *"¿cuánto llevo?"*, *"¿cuánto tiempo?"* o *"¿cuánto falta?"* (si cargaste una ruta). Te respondo en voz alta.
+
+Si el micrófono no está disponible, al tocarlo te leo el resumen completo.`,
+  },
+  {
+    id: 'app-progreso',
+    category: 'app',
+    title: 'Dashboard de progreso y riesgo de lesión',
+    tags: ['progreso', 'dashboard', 'estadisticas', 'km por semana', 'tendencia', 'acwr', 'lesion', 'carga', 'hora favorita'],
+    questions: ['donde veo mi progreso', 'que es el acwr', 'como se calcula el riesgo de lesion', 'estoy mejorando'],
+    answer: `📈 En **Explorar → Mi progreso** ves **km por semana**, la **tendencia de tu ritmo**, tu **ACWR** (carga de 7 días ÷ media de 28 días), en qué **meses** y a qué **hora** corres más.
+
+⚠️ **Riesgo de lesión:** si tu carga de la semana sube **más de 30 %** frente a tu media y además tu ritmo **empeora**, te aviso (señal de fatiga). Ideal: subir ≤ 10 % por semana y ACWR entre 0.8 y 1.3.`,
+  },
+  {
+    id: 'app-offline',
+    category: 'app',
+    title: 'Modo sin conexión y pendientes de subir',
+    tags: ['sin conexion', 'offline', 'sin internet', 'sin datos', 'pendientes', 'subir', 'cola', 'sin señal'],
+    questions: ['funciona sin internet', 'que pasa si me quedo sin datos', 'donde veo lo pendiente de subir'],
+    answer: `📴 Si pierdes la señal, la carrera **sigue grabándose**: los puntos GPS se guardan en el celular y se suben solos al volver la conexión.
+
+En **Tracking → Pendientes de subir** ves cuántos puntos faltan por carrera y puedes tocar **Subir ahora**.`,
+  },
+  {
+    id: 'app-video-3d',
+    category: 'app',
+    title: 'Video del recorrido 3D para Reels/TikTok',
+    tags: ['video', 'reels', 'tiktok', '3d', 'sobrevuelo', 'animacion', 'grabar', 'compartir video'],
+    questions: ['como hago un video de mi carrera', 'puedo compartir un video en tiktok', 'video 3d'],
+    answer: `🎬 En la **vista 3D** de una carrera toca **Video**: se abre el visor web y graba un **sobrevuelo vertical (9:16)** del recorrido con su relieve. Al terminar puedes **compartirlo** o **descargarlo** para subirlo a Reels, TikTok o Historias.`,
+  },
+  {
     id: 'app-coach',
     category: 'app',
     title: '¿Qué puede hacer el Coach?',
