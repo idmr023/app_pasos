@@ -10,6 +10,7 @@ import 'package:app_pasos/config/api.dart';
 import 'package:app_pasos/config/http_client.dart';
 import 'package:app_pasos/config/theme.dart';
 import 'package:app_pasos/screens/share_aura/cover_editor_screen.dart';
+import 'package:app_pasos/screens/tracking/route_3d_screen.dart';
 import 'package:app_pasos/services/map_tile_cache.dart';
 import 'package:app_pasos/services/tracking_trash_api.dart';
 import 'package:app_pasos/utils/run_analysis.dart';
@@ -22,7 +23,10 @@ class RunDetailScreen extends StatefulWidget {
   /// totalDistance, avgPace, cheersCount…).
   final Map<String, dynamic> session;
 
-  const RunDetailScreen({super.key, required this.session});
+  /// Espectador viendo una carrera ajena ya finalizada: sin eliminar.
+  final bool readOnly;
+
+  const RunDetailScreen({super.key, required this.session, this.readOnly = false});
 
   @override
   State<RunDetailScreen> createState() => _RunDetailScreenState();
@@ -101,6 +105,15 @@ class _RunDetailScreenState extends State<RunDetailScreen> {
     }
   }
 
+  void _open3d(RunAnalysis run) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Route3DScreen.fromRun(run, title: _title, date: _date(_s['startedAt'])),
+      ),
+    );
+  }
+
   void _openCover(RunAnalysis run) {
     Navigator.push(
       context,
@@ -125,15 +138,21 @@ class _RunDetailScreenState extends State<RunDetailScreen> {
         title: Text(_title, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
+            tooltip: 'Ver en 3D',
+            icon: const Icon(Icons.view_in_ar),
+            onPressed: run == null || run.points.length < 2 ? null : () => _open3d(run),
+          ),
+          IconButton(
             tooltip: 'Crear portada',
             icon: const Icon(Icons.auto_awesome),
             onPressed: run == null ? null : () => _openCover(run),
           ),
-          IconButton(
-            tooltip: 'Eliminar',
-            icon: const Icon(Icons.delete_outline),
-            onPressed: _delete,
-          ),
+          if (!widget.readOnly)
+            IconButton(
+              tooltip: 'Eliminar',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _delete,
+            ),
         ],
       ),
       body: _error != null
@@ -149,6 +168,20 @@ class _RunDetailScreenState extends State<RunDetailScreen> {
                       _message('Esta carrera no tiene recorrido GPS guardado.'),
                     _header(),
                     _stats(run),
+                    if (run.points.length >= 2)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                        child: FilledButton.icon(
+                          key: const ValueKey('runDetail3d'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.secondary,
+                            minimumSize: const Size.fromHeight(48),
+                          ),
+                          onPressed: () => _open3d(run),
+                          icon: const Icon(Icons.view_in_ar),
+                          label: const Text('Ver en 3D y compartir en historias'),
+                        ),
+                      ),
                     if (run.splits.isNotEmpty) _splits(run),
                     if (run.paceSeries.length >= 2)
                       _chart(

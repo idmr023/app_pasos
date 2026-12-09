@@ -17,14 +17,15 @@ class ChatService {
 
   ChatService(this.token);
 
-  Future<Map<String, dynamic>> sendMessage(String message) async {
+  /// [offline]: responder solo con la base de conocimiento (sin IA).
+  Future<Map<String, dynamic>> sendMessage(String message, {bool offline = false}) async {
     final response = await apiHttp.post(
       Uri.parse('${ApiConfig.baseUrl}/chat'),
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $token',
       },
-      body: jsonEncode({'message': message}),
+      body: jsonEncode({'message': message, if (offline) 'offline': true}),
     ).timeout(ApiConfig.timeout);
 
     final data = _parseJson(response);

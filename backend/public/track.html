@@ -16,9 +16,14 @@
     .msgs { flex: 1; overflow-y: auto; padding: 10px; }
     .msg { margin-bottom: 6px; font-size: 13px; }
     .msg .name { font-weight: bold; color: #ff6b35; }
-    .inputrow { display: flex; padding: 8px; gap: 8px; background: #12172b; }
+    .inputrow { display: flex; padding: 8px; gap: 8px; background: #12172b; align-items: center; }
+    .whoami { font-size: 12px; color: #aab; white-space: nowrap; }
+    .whoami b { color: #fff; }
+    .link { background: none; padding: 0; color: #ff8a5b; text-decoration: underline; font-size: 12px; }
     input { flex: 1; padding: 8px; border-radius: 6px; border: 1px solid #333; background: #0b0f1a; color: #fff; }
-    button { padding: 8px 12px; border: none; border-radius: 6px; background: #ff6b35; color: #fff; cursor: pointer; }
+    button { padding: 8px 12px; border: none; border-radius: 6px; background: #ff6b35; color: #fff; cursor: pointer; font-weight: 600; }
+    button.ghost { background: #232a45; }
+    button:disabled { opacity: .5; }
     .banner { background: #d32f2f; padding: 8px 14px; font-weight: bold; }
     .inputrow[hidden] { display: none; }
     /* Ánimo en vivo (power-ups) */
@@ -37,19 +42,77 @@
     #burst { position: fixed; left: 50%; top: 35%; transform: translate(-50%, -50%) scale(.3); font-size: 72px;
              pointer-events: none; opacity: 0; transition: transform .35s cubic-bezier(.2,1.6,.4,1), opacity .6s; }
     #burst.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+    /* Nombre obligatorio para entrar a la sala */
+    #gate { position: fixed; inset: 0; z-index: 2000; background: rgba(6, 9, 20, .92); backdrop-filter: blur(6px);
+            display: flex; align-items: center; justify-content: center; padding: 20px; }
+    #gate[hidden] { display: none; }
+    .gatecard { width: 100%; max-width: 380px; background: #141a2e; border: 1px solid #262e4d; border-radius: 18px; padding: 24px; text-align: center; }
+    .gatecard h2 { margin: 6px 0; }
+    .gatecard p { color: #aab; font-size: 14px; margin: 6px 0 16px; }
+    .gatecard input { width: 100%; font-size: 16px; padding: 12px; }
+    .gatecard button { width: 100%; margin-top: 12px; padding: 12px; font-size: 16px; }
+    .err { color: #ff6b6b; font-size: 13px; min-height: 18px; margin-top: 6px; }
+
+    /* Resumen de la carrera finalizada */
+    #summary { background: linear-gradient(135deg, #1a1f3d, #2a1430); padding: 14px; border-bottom: 1px solid #262e4d; }
+    #summary[hidden] { display: none; }
+    .sumtitle { font-weight: 800; font-size: 16px; margin-bottom: 8px; }
+    .sumgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .sumgrid div { background: rgba(0,0,0,.25); border-radius: 10px; padding: 8px 4px; text-align: center; }
+    .sumgrid b { display: block; font-size: 18px; }
+    .sumgrid span { font-size: 10px; color: #aab; text-transform: uppercase; letter-spacing: 1px; }
+    #profile { width: 100%; height: 70px; margin-top: 10px; display: block; }
+    .sumbtns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .sumbtns button { flex: 1 1 30%; }
+
+    /* Vista 3D */
+    #v3d { position: fixed; inset: 0; z-index: 3000; background: #0b1022; display: flex; flex-direction: column; }
+    #v3d[hidden] { display: none; }
+    #v3dTop { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
+    #v3dTop .t { flex: 1; font-weight: 800; }
+    #v3dCanvasWrap { flex: 1; position: relative; min-height: 0; }
+    #v3dCanvasWrap canvas { width: 100% !important; height: 100% !important; display: block; touch-action: none; }
+    #v3dMsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #aab; text-align: center; padding: 20px; }
+    #v3dBottom { padding: 10px 12px 14px; background: #141a2e; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    #v3dBottom label { font-size: 12px; color: #aab; display: flex; align-items: center; gap: 6px; flex: 1 1 100%; }
+    #v3dBottom input[type=range] { flex: 1; }
+    .legend { position: absolute; left: 10px; bottom: 10px; font-size: 10px; background: rgba(0,0,0,.45); padding: 6px 8px; border-radius: 8px; line-height: 1.6; }
+    .legend i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+    .attr { position: absolute; right: 8px; bottom: 6px; font-size: 9px; color: #889; text-align: right; }
+
     @media (max-width: 600px) {
       #map { height: 55dvh; min-height: 280px; }
       .bar { gap: 6px 12px; padding: 9px 12px; }
       .stat { flex: 1 1 42%; font-size: 12px; }
       .chat { min-height: 45dvh; }
       .inputrow { flex-wrap: wrap; }
-      #nameInput { flex: 1 1 40%; }
-      #msgInput { flex: 1 1 100%; order: 3; }
-      #sendBtn { flex: 1 1 auto; }
+      .whoami { flex: 1 1 100%; }
+      #msgInput { flex: 1 1 70%; }
+      .sumgrid b { font-size: 15px; }
     }
   </style>
+  <script type="importmap">
+    { "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    } }
+  </script>
 </head>
 <body>
+  <!-- Para ver al corredor y entrar al chat hace falta un nombre (el
+       servidor rechaza la conexión sin él: utils/spectatorName.js). -->
+  <div id="gate">
+    <form class="gatecard" id="gateForm" autocomplete="on">
+      <div style="font-size:42px">🏃</div>
+      <h2>¿Cómo te llamas?</h2>
+      <p>Para ver al corredor y entrar al chat necesitas un nombre: así sabe quién lo anima (¡lo escucha en voz alta!).</p>
+      <input id="gateName" name="nickname" maxlength="30" placeholder="Tu nombre" autocomplete="nickname" />
+      <div class="err" id="gateErr"></div>
+      <button type="submit" id="gateBtn">Entrar a la sala</button>
+    </form>
+  </div>
+
   <div class="bar">
     <div class="stat">Sala: <b id="code"></b></div>
     <div class="stat">Distancia: <b id="dist">--</b> km</div>
@@ -58,6 +121,20 @@
     <div class="stat">Ritmo: <b id="pace">--</b></div>
   </div>
   <div id="stoppedBanner" class="banner" style="display:none"></div>
+  <div id="summary" hidden>
+    <div class="sumtitle" id="sumTitle">🏁 Carrera finalizada</div>
+    <div class="sumgrid">
+      <div><b id="sDist">--</b><span>km</span></div>
+      <div><b id="sTime">--</b><span>tiempo</span></div>
+      <div><b id="sPace">--</b><span>min/km</span></div>
+      <div><b id="sGain">--</b><span>desnivel GPS</span></div>
+    </div>
+    <canvas id="profile" width="800" height="140"></canvas>
+    <div class="sumbtns">
+      <button id="replayBtn" class="ghost">▶ Repetir recorrido</button>
+      <button id="open3dBtn">🏔️ Ver en 3D</button>
+    </div>
+  </div>
   <div id="map"></div>
   <div class="cheers" id="cheers">
     <div class="energy" id="energy">Energía del público: aún sin ánimos</div>
@@ -67,9 +144,33 @@
   <div class="chat">
     <div class="msgs" id="msgs"></div>
     <div class="inputrow" id="inputrow">
-      <input id="nameInput" placeholder="Tu nombre" />
+      <span class="whoami">Escribes como <b id="whoName">—</b> · <button class="link" id="changeName" type="button">cambiar</button></span>
       <input id="msgInput" placeholder="Escribe un mensaje..." />
       <button id="sendBtn">Enviar</button>
+    </div>
+  </div>
+
+  <div id="v3d" hidden>
+    <div id="v3dTop">
+      <div class="t" id="v3dTitle">Recorrido en 3D</div>
+      <button class="ghost" id="v3dClose">✕</button>
+    </div>
+    <div id="v3dCanvasWrap">
+      <div id="v3dMsg">Construyendo el terreno en 3D…</div>
+      <div class="legend">
+        <div><i style="background:#4ade80"></i>Llano</div>
+        <div><i style="background:#ffd60a"></i>Subida suave</div>
+        <div><i style="background:#ff9500"></i>Subida</div>
+        <div><i style="background:#ff3b30"></i>Subida fuerte</div>
+        <div><i style="background:#38bdf8"></i>Bajada</div>
+      </div>
+      <div class="attr">Relieve: AWS Terrain Tiles<br />Imágenes © Esri</div>
+    </div>
+    <div id="v3dBottom">
+      <label>Relieve <input type="range" id="exag" min="1" max="5" step="0.1" value="2" /> <b id="exagVal">×2.0</b></label>
+      <button class="ghost" id="flyBtn">▶ Vuelo</button>
+      <button class="ghost" id="rotBtn">⏸ Giro</button>
+      <button id="storyBtn">📸 Historia</button>
     </div>
   </div>
 
@@ -84,19 +185,57 @@
       attribution: 'Tiles &copy; Esri &mdash; Source: Esri, OpenStreetMap contributors'
     }).addTo(map);
 
-    const route = [];
+    const route = [];       // [[lat, lng]]
+    const routeAlt = [];    // altitud GPS por punto (o null)
+    const routeTimes = [];  // ms por punto
     let marker = null;
     let activityEnded = false;
     const polyline = L.polyline(route, { color: '#ff6b35', weight: 5 }).addTo(map);
+    let sessionInfo = null;
 
     function setMetric(id, val) { document.getElementById(id).textContent = val; }
 
-    let guestName = localStorage.getItem('guestName') || 'Invitado';
-    document.getElementById('nameInput').value = guestName;
+    // ───────── Nombre obligatorio ─────────
+    // Espejo de utils/spectatorName.js (el servidor valida igual).
+    const PLACEHOLDERS = ['invitado', 'espectador', 'anonimo', 'anónimo', 'guest', 'null', 'undefined'];
+    function normalizeName(raw) {
+      if (typeof raw !== 'string') return null;
+      const clean = raw.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30).trim();
+      if (clean.length < 2 || !/[\p{L}\p{N}]/u.test(clean) || PLACEHOLDERS.includes(clean.toLowerCase())) return null;
+      return clean;
+    }
+    let guestName = normalizeName(localStorage.getItem('guestName') || '');
+    let socket = null;
 
-    let socket = io(window.location.origin, {
-      query: { roomCode: code, isRunner: 'false', guest: 'true', guestName: guestName }
+    function showGate(message) {
+      document.getElementById('gate').hidden = false;
+      document.getElementById('gateErr').textContent = message || '';
+      const input = document.getElementById('gateName');
+      input.value = guestName || '';
+      setTimeout(() => input.focus(), 50);
+    }
+    document.getElementById('gateForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = normalizeName(document.getElementById('gateName').value);
+      if (!name) {
+        document.getElementById('gateErr').textContent = 'Escribe tu nombre (mínimo 2 letras).';
+        return;
+      }
+      guestName = name;
+      localStorage.setItem('guestName', name);
+      document.getElementById('gate').hidden = true;
+      document.getElementById('whoName').textContent = name;
+      connect();
     });
+    document.getElementById('changeName').addEventListener('click', () => showGate());
+
+    function connect() {
+      if (socket) { socket.removeAllListeners(); socket.disconnect(); }
+      socket = io(window.location.origin, {
+        query: { roomCode: code, isRunner: 'false', guest: 'true', guestName }
+      });
+      wireSocket(socket);
+    }
 
     // --- Ruta planificada (.gpx del corredor) y cuánto falta ---
     let planned = null; // { points: [[lat,lng]], cum: [m], total: m }
@@ -167,6 +306,8 @@
       const lat = d.latitude, lng = d.longitude;
       if (typeof lat !== 'number' || typeof lng !== 'number') return false;
       route.push([lat, lng]);
+      routeAlt.push(typeof d.altitude === 'number' && d.altitude !== 0 ? d.altitude : null);
+      routeTimes.push(d.timestamp ? new Date(d.timestamp).getTime() : null);
       if (typeof d.distance === 'number') lastDistKm = d.distance;
       if (d.timestamp) lastTs = new Date(d.timestamp).getTime();
       if (live) {
@@ -184,25 +325,6 @@
       else marker.setLatLng(last);
       updateRemaining(last[0], last[1]);
     }
-
-    socket.on('connect', () => console.log('connected'));
-    socket.on('locationUpdate', (d) => {
-      if (applyPoint(d, true)) moveMarker();
-    });
-    // Puntos que el corredor guardó sin señal y envió al reconectar.
-    socket.on('locationBatch', (d) => {
-      const pts = (d && Array.isArray(d.points)) ? d.points : [];
-      pts.forEach((p, i) => applyPoint(p, i === pts.length - 1));
-      moveMarker();
-    });
-    socket.on('routeUpdated', (d) => setPlanned(d && d.route));
-    socket.on('trackingResumed', () => {
-      activityEnded = false;
-      const b = document.getElementById('stoppedBanner');
-      b.style.display = 'none';
-      document.getElementById('inputrow').hidden = false;
-      document.getElementById('pubar').hidden = false;
-    });
 
     function appendMessage(d) {
       const msgs = document.getElementById('msgs');
@@ -223,10 +345,6 @@
       msgs.appendChild(div);
       msgs.scrollTop = msgs.scrollHeight;
     }
-
-    socket.on('chatMessage', (d) => {
-      appendMessage(d);
-    });
 
     // --- Ánimo en vivo (power-ups). Tipos = POWER_UP_TYPES de utils/powerUps.js
     const POWER_UPS = [
@@ -259,15 +377,13 @@
     }
     function startCooldown(ms) { cooldownUntil = Date.now() + ms; tickCooldown(); }
     function sendPowerUp(type) {
-      if (activityEnded || Date.now() < cooldownUntil) return;
+      if (!socket || activityEnded || Date.now() < cooldownUntil) return;
       let text;
       if (type === 'voz') {
         text = (prompt('Tu ánimo (máx. 80 caracteres). El corredor lo escuchará en voz alta:') || '').trim().slice(0, 80);
         if (!text) return;
       }
-      const name = document.getElementById('nameInput').value.trim() || 'Invitado';
-      localStorage.setItem('guestName', name);
-      socket.emit('powerUp', { type, text, senderName: name });
+      socket.emit('powerUp', { type, text, senderName: guestName });
       if (navigator.vibrate) navigator.vibrate(40);
       startCooldown(COOLDOWN_MS);
     }
@@ -279,48 +395,183 @@
         : 'Energía del público: aún sin ánimos';
     }
     let burstTimer = null;
-    socket.on('powerUp', (d) => {
-      appendMessage({ kind: 'powerUp', message: d.message });
-      renderEnergy(d.stats);
-      const burst = document.getElementById('burst');
-      burst.textContent = d.emoji || '🔥';
-      burst.classList.add('show');
-      clearTimeout(burstTimer);
-      burstTimer = setTimeout(() => burst.classList.remove('show'), 900);
-    });
-    socket.on('error', (d) => {
-      if (d && d.code === 'POWERUP_COOLDOWN' && d.retryInMs) startCooldown(d.retryInMs);
-    });
+
+    function wireSocket(s) {
+      s.on('connect', () => console.log('connected'));
+      s.on('connect_error', (err) => {
+        if (err && err.message === 'NAME_REQUIRED') {
+          s.disconnect();
+          showGate('Escribe tu nombre para entrar a la sala.');
+        }
+      });
+      s.on('locationUpdate', (d) => {
+        if (applyPoint(d, true)) moveMarker();
+      });
+      // Puntos que el corredor guardó sin señal y envió al reconectar.
+      s.on('locationBatch', (d) => {
+        const pts = (d && Array.isArray(d.points)) ? d.points : [];
+        pts.forEach((p, i) => applyPoint(p, i === pts.length - 1));
+        moveMarker();
+      });
+      s.on('routeUpdated', (d) => setPlanned(d && d.route));
+      s.on('trackingResumed', () => {
+        activityEnded = false;
+        document.getElementById('stoppedBanner').style.display = 'none';
+        document.getElementById('summary').hidden = true;
+        document.getElementById('inputrow').hidden = false;
+        document.getElementById('pubar').hidden = false;
+      });
+      s.on('chatMessage', (d) => appendMessage(d));
+      s.on('powerUp', (d) => {
+        appendMessage({ kind: 'powerUp', message: d.message });
+        renderEnergy(d.stats);
+        const burst = document.getElementById('burst');
+        burst.textContent = d.emoji || '🔥';
+        burst.classList.add('show');
+        clearTimeout(burstTimer);
+        burstTimer = setTimeout(() => burst.classList.remove('show'), 900);
+      });
+      s.on('error', (d) => {
+        if (d && d.code === 'POWERUP_COOLDOWN' && d.retryInMs) startCooldown(d.retryInMs);
+      });
+      s.on('trackingStopped', (d) => {
+        if (sessionInfo) { sessionInfo.totalDistance = d.totalDistance; sessionInfo.endedAt = new Date().toISOString(); }
+        markEnded(d && d.totalDistance);
+      });
+    }
+
     fetch('/api/tracking/' + code + '/cheers')
       .then(r => r.json())
       .then(data => renderEnergy(data && data.cheers))
       .catch(() => {});
 
-    socket.on('trackingStopped', (d) => {
+    document.getElementById('sendBtn').addEventListener('click', sendChat);
+    document.getElementById('msgInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
+    function sendChat() {
+      const text = document.getElementById('msgInput').value.trim();
+      if (!text || activityEnded || !socket) return;
+      socket.emit('chatMessage', { message: text, senderName: guestName });
+      document.getElementById('msgInput').value = '';
+    }
+
+    // ───────── Carrera finalizada: resumen, repetición y 3D ─────────
+    function fmtDuration(sec) {
+      sec = Math.max(0, Math.round(sec));
+      const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+      return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+    }
+    function fmtPace(minKm) {
+      if (!minKm || !isFinite(minKm)) return '--';
+      let m = Math.floor(minKm), s = Math.round((minKm - m) * 60);
+      if (s === 60) { m++; s = 0; }
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+    function smooth(arr, w) {
+      return arr.map((_, i) => {
+        let s = 0, c = 0;
+        for (let k = Math.max(0, i - w); k <= Math.min(arr.length - 1, i + w); k++) { if (arr[k] != null) { s += arr[k]; c++; } }
+        return c ? s / c : null;
+      });
+    }
+    function gainOf(hs, thr = 3) {
+      let gain = 0, ref = null;
+      for (const h of hs) {
+        if (h == null) continue;
+        if (ref == null) { ref = h; continue; }
+        if (h - ref >= thr) { gain += h - ref; ref = h; } else if (ref - h >= thr) ref = h;
+      }
+      return gain;
+    }
+    function runStats() {
+      const km = sessionInfo && sessionInfo.totalDistance > 0 ? sessionInfo.totalDistance : lastDistKm;
+      let sec = 0;
+      if (sessionInfo && sessionInfo.startedAt && sessionInfo.endedAt) sec = (new Date(sessionInfo.endedAt) - new Date(sessionInfo.startedAt)) / 1000;
+      else {
+        const ts = routeTimes.filter(Boolean);
+        if (ts.length > 1) sec = (ts[ts.length - 1] - ts[0]) / 1000;
+      }
+      const alts = smooth(routeAlt, 5);
+      return { km, sec, pace: km > 0.01 ? sec / 60 / km : 0, gain: gainOf(alts), alts };
+    }
+    function drawProfile(canvas, hs, colorFn) {
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      const vals = hs.filter(v => v != null);
+      if (vals.length < 2) {
+        ctx.fillStyle = '#889'; ctx.font = '24px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText('Sin datos de altitud del GPS', W / 2, H / 2);
+        return;
+      }
+      const lo = Math.min(...vals), hi = Math.max(...vals), range = Math.max(10, hi - lo);
+      const xs = i => (i / (hs.length - 1)) * W, ys = v => H - ((v - lo) / range) * H * 0.85 - H * 0.05;
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, 'rgba(255,107,53,.7)'); grad.addColorStop(1, 'rgba(255,107,53,.05)');
+      ctx.beginPath(); ctx.moveTo(0, H);
+      hs.forEach((v, i) => { if (v != null) ctx.lineTo(xs(i), ys(v)); });
+      ctx.lineTo(W, H); ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+      ctx.lineWidth = 4; ctx.lineCap = 'round';
+      for (let i = 1; i < hs.length; i++) {
+        if (hs[i] == null || hs[i - 1] == null) continue;
+        ctx.strokeStyle = colorFn ? colorFn(i) : '#ff6b35';
+        ctx.beginPath(); ctx.moveTo(xs(i - 1), ys(hs[i - 1])); ctx.lineTo(xs(i), ys(hs[i])); ctx.stroke();
+      }
+    }
+    function renderSummary() {
+      const st = runStats();
+      const runner = sessionInfo && sessionInfo.runner && sessionInfo.runner.displayName;
+      document.getElementById('sumTitle').textContent = '🏁 Carrera finalizada' + (runner ? ` · ${runner}` : '');
+      setMetric('sDist', (st.km || 0).toFixed(2));
+      setMetric('sTime', st.sec ? fmtDuration(st.sec) : '--');
+      setMetric('sPace', fmtPace(st.pace));
+      setMetric('sGain', st.alts.some(v => v != null) ? `+${Math.round(st.gain)} m` : '--');
+      drawProfile(document.getElementById('profile'), st.alts);
+      document.getElementById('summary').hidden = false;
+      document.getElementById('open3dBtn').disabled = route.length < 2;
+      document.getElementById('replayBtn').disabled = route.length < 2;
+    }
+    function markEnded(totalDistance) {
       activityEnded = true;
       document.getElementById('pubar').hidden = true;
       const b = document.getElementById('stoppedBanner');
       b.style.display = 'block';
-      b.textContent = 'Carrera finalizada — ' + ((d.totalDistance || 0).toFixed ? d.totalDistance.toFixed(2) : d.totalDistance) + ' km';
+      const km = Number(totalDistance);
+      b.textContent = 'Carrera finalizada' + (km > 0 ? ` — ${km.toFixed(2)} km` : '') + ' · puedes ver el recorrido completo';
       document.getElementById('inputrow').hidden = true;
+      renderSummary();
+      if (route.length > 1) map.fitBounds(polyline.getBounds(), { padding: [20, 20] });
+    }
+
+    // Repetición: la línea se dibuja de la salida a la meta en ~8 s.
+    let replayTimer = null;
+    document.getElementById('replayBtn').addEventListener('click', () => {
+      if (route.length < 2) return;
+      cancelAnimationFrame(replayTimer);
+      map.fitBounds(L.polyline(route).getBounds(), { padding: [20, 20] });
+      const t0 = performance.now(), dur = 8000;
+      const step = (now) => {
+        const p = Math.min(1, (now - t0) / dur);
+        const n = Math.max(2, Math.round(p * route.length));
+        polyline.setLatLngs(route.slice(0, n));
+        if (marker) marker.setLatLng(route[n - 1]);
+        if (p < 1) replayTimer = requestAnimationFrame(step);
+      };
+      replayTimer = requestAnimationFrame(step);
+    });
+    document.getElementById('open3dBtn').addEventListener('click', () => {
+      if (window.open3D) window.open3D();
     });
 
-    document.getElementById('sendBtn').addEventListener('click', () => {
-      const name = document.getElementById('nameInput').value.trim() || 'Invitado';
-      const text = document.getElementById('msgInput').value.trim();
-      if (!text || activityEnded) return;
-      localStorage.setItem('guestName', name);
-      socket.emit('chatMessage', { message: text, senderName: name });
-      document.getElementById('msgInput').value = '';
-    });
+    // Para el módulo 3D.
+    window.trackData = { route, routeAlt, runStats, get sessionInfo() { return sessionInfo; }, drawProfile, fmtDuration, fmtPace };
 
     // Cargar historial via REST
     // Todo el recorrido (muestreado) para carreras largas.
-    fetch('/api/tracking/' + code + '/history?full=true&limit=4000')
+    const historyReady = fetch('/api/tracking/' + code + '/history?full=true&limit=4000')
       .then(r => r.json())
       .then(data => {
         if (data && Array.isArray(data.locations)) {
-          route.length = 0;
+          route.length = 0; routeAlt.length = 0; routeTimes.length = 0;
           data.locations.forEach(l => applyPoint(l, false));
           const last = data.locations[data.locations.length - 1];
           if (last && typeof last.distance === 'number') setMetric('dist', last.distance.toFixed(2));
@@ -338,20 +589,353 @@
 
     fetch('/api/tracking/' + code)
       .then(r => r.json())
-      .then(data => {
+      .then(async data => {
+        sessionInfo = data && data.session ? data.session : null;
         if (data?.session?.startedAt) startedAt = new Date(data.session.startedAt).getTime();
         if (data?.session?.plannedRoute) {
           setPlanned(data.session.plannedRoute);
           if (route.length) moveMarker();
         }
-        if (data?.session?.status !== 'active') {
-          activityEnded = true;
-          document.getElementById('stoppedBanner').style.display = 'block';
-          document.getElementById('stoppedBanner').textContent = 'Carrera finalizada';
-          document.getElementById('inputrow').hidden = true;
-          document.getElementById('pubar').hidden = true;
+        if (data?.session?.title) document.title = data.session.title + ' · App Pasos';
+        if (data?.session && data.session.status !== 'active') {
+          await historyReady;
+          markEnded(data.session.totalDistance);
         }
       }).catch(() => {});
+
+    // Arranque: con nombre guardado se entra directo; si no, se pide.
+    if (guestName) {
+      document.getElementById('gate').hidden = true;
+      document.getElementById('whoName').textContent = guestName;
+      connect();
+    } else {
+      showGate();
+    }
+  </script>
+
+  <!-- Vista 3D (three.js): relieve real (AWS Terrain Tiles) + satélite (Esri),
+       ruta coloreada por pendiente, vuelo y "historia" 9:16 descargable.
+       Misma idea que lib/widgets/route_3d_painter.dart en la app. -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const DEM = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+    const SAT = (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+    const N = 128;
+    const mPerLat = 110574;
+    const mPerLng = lat => 111320 * Math.cos(lat * Math.PI / 180);
+    const tileX = (lng, z) => (lng + 180) / 360 * 2 ** z;
+    const tileY = (lat, z) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
+
+    function squareBounds(pts) {
+      let a = 90, b = -90, c = 180, d = -180;
+      for (const [lat, lng] of pts) { a = Math.min(a, lat); b = Math.max(b, lat); c = Math.min(c, lng); d = Math.max(d, lng); }
+      const cLat = (a + b) / 2, cLng = (c + d) / 2;
+      const span = Math.max(700, Math.max((d - c) * mPerLng(cLat), (b - a) * mPerLat) * 1.44);
+      const hl = span / 2 / mPerLat, hg = span / 2 / mPerLng(cLat);
+      return { west: cLng - hg, east: cLng + hg, south: cLat - hl, north: cLat + hl, cLat, cLng, span };
+    }
+    function range(b, z) {
+      return { x0: Math.floor(tileX(b.west, z)), x1: Math.floor(tileX(b.east, z)), y0: Math.floor(tileY(b.north, z)), y1: Math.floor(tileY(b.south, z)) };
+    }
+    function pickZoom(b, maxZ, maxTiles) {
+      for (let z = maxZ; z > 3; z--) { const r = range(b, z); if ((r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1) <= maxTiles) return z; }
+      return 3;
+    }
+    function loadImg(url) {
+      return new Promise((res) => {
+        const im = new Image(); im.crossOrigin = 'anonymous';
+        im.onload = () => res(im); im.onerror = () => res(null); im.src = url;
+      });
+    }
+    // Mosaico de teselas recortado al recuadro → canvas.
+    async function mosaic(b, z, urlFn, maxPx) {
+      const r = range(b, z);
+      const jobs = [];
+      for (let x = r.x0; x <= r.x1; x++) for (let y = r.y0; y <= r.y1; y++) jobs.push(loadImg(urlFn(z, x, y)).then(im => ({ x, y, im })));
+      const tiles = await Promise.all(jobs);
+      if (tiles.some(t => !t.im)) return null;
+      const left = tileX(b.west, z) * 256, right = tileX(b.east, z) * 256, top = tileY(b.north, z) * 256, bottom = tileY(b.south, z) * 256;
+      const w = Math.min(maxPx, Math.round(right - left)), h = Math.min(maxPx, Math.round(bottom - top));
+      const sx = w / (right - left), sy = h / (bottom - top);
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const ctx = cv.getContext('2d', { willReadFrequently: true });
+      ctx.imageSmoothingEnabled = urlFn === SAT;
+      for (const t of tiles) ctx.drawImage(t.im, (t.x * 256 - left) * sx, (t.y * 256 - top) * sy, 256 * sx + 0.5, 256 * sy + 0.5);
+      try { ctx.getImageData(0, 0, 1, 1); } catch (_) { return null; } // CORS
+      return cv;
+    }
+    async function loadHeights(b) {
+      const z = pickZoom(b, 14, 9);
+      const cv = await mosaic(b, z, DEM, 4096);
+      if (!cv) return null;
+      const data = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      const out = new Float32Array(N * N);
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const px = Math.min(cv.width - 1, Math.round(j / (N - 1) * (cv.width - 1)));
+        const lat = b.north - (b.north - b.south) * i / (N - 1);
+        const v = (tileY(lat, 20) - tileY(b.north, 20)) / (tileY(b.south, 20) - tileY(b.north, 20));
+        const py = Math.min(cv.height - 1, Math.round(v * (cv.height - 1)));
+        const o = (py * cv.width + px) * 4;
+        out[i * N + j] = Math.max(0, data[o] * 256 + data[o + 1] + data[o + 2] / 256 - 32768);
+      }
+      return out;
+    }
+    function gradeColor(g) {
+      if (g >= 0.08) return 0xff3b30; if (g >= 0.04) return 0xff9500; if (g >= 0.015) return 0xffd60a;
+      if (g > -0.015) return 0x4ade80; if (g > -0.06) return 0x38bdf8; return 0x818cf8;
+    }
+    const gradeCss = g => '#' + gradeColor(g).toString(16).padStart(6, '0');
+
+    let renderer, scene, camera, controls, terrainMesh, routeMesh, state = null, raf = null, flying = null;
+
+    async function open3D() {
+      const td = window.trackData;
+      if (td.route.length < 2) return;
+      document.getElementById('v3d').hidden = false;
+      const info = td.sessionInfo || {};
+      document.getElementById('v3dTitle').textContent = (info.runner && info.runner.displayName ? `Carrera de ${info.runner.displayName}` : (info.title || 'Recorrido')) + ' · 3D';
+      if (state) { resize(); startFlight(); return; }
+      const msg = document.getElementById('v3dMsg');
+      msg.textContent = 'Construyendo el terreno en 3D…';
+      msg.style.display = 'flex';
+
+      // Ruta (≤ 600 puntos) y recuadro.
+      const step = Math.max(1, Math.floor(td.route.length / 600));
+      const pts = td.route.filter((_, i) => i % step === 0);
+      if (pts[pts.length - 1] !== td.route[td.route.length - 1]) pts.push(td.route[td.route.length - 1]);
+      const b = squareBounds(pts);
+      const [heights, satCanvas] = await Promise.all([loadHeights(b), mosaic(b, pickZoom(b, 17, 25), SAT, 2048)]);
+      const real = !!heights;
+      const m2u = 2 / b.span;
+      const toX = lng => (lng - b.cLng) * mPerLng(b.cLat) * m2u, toY = lat => (lat - b.cLat) * mPerLat * m2u;
+      const sampleH = (lat, lng) => {
+        if (!heights) return 0;
+        const fx = Math.min(N - 1.001, Math.max(0, (lng - b.west) / (b.east - b.west) * (N - 1)));
+        const fy = Math.min(N - 1.001, Math.max(0, (b.north - lat) / (b.north - b.south) * (N - 1)));
+        const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, H = (x, y) => heights[y * N + x];
+        return (H(x0, y0) * (1 - tx) + H(x0 + 1, y0) * tx) * (1 - ty) + (H(x0, y0 + 1) * (1 - tx) + H(x0 + 1, y0 + 1) * tx) * ty;
+      };
+      // Alturas de la ruta: relieve real o, sin él, altitud del GPS.
+      const gps = td.routeAlt.filter((_, i) => i % step === 0);
+      let rh = real ? pts.map(([la, lo]) => sampleH(la, lo)) : gps.map(v => v ?? 0);
+      const cum = [0];
+      for (let i = 1; i < pts.length; i++) {
+        const dx = (pts[i][1] - pts[i - 1][1]) * mPerLng(b.cLat), dy = (pts[i][0] - pts[i - 1][0]) * mPerLat;
+        cum.push(cum[i - 1] + Math.hypot(dx, dy));
+      }
+      const grades = rh.map((h, i) => { let j = i; while (j < rh.length - 1 && cum[j] - cum[i] < 60) j++; const d = cum[j] - cum[i]; return d > 5 ? (rh[j] - h) / d : 0; });
+      const hMin = real ? Math.min(...heights) : Math.min(...rh), hMax = real ? Math.max(...heights) : Math.max(...rh);
+      const base = hMin - Math.max(5, (hMax - hMin) * 0.05);
+      const relief = Math.max(1, hMax - hMin);
+      const autoExag = Math.min(4, Math.max(1.3, 0.28 / (relief * m2u)));
+      state = { b, pts, rh, grades, heights, real, base, m2u, toX, toY, relief, exag: +autoExag.toFixed(1), satCanvas, gain: 0 };
+      state.gain = (() => { let g = 0, ref = rh[0]; for (const h of rh) { if (h - ref >= 3) { g += h - ref; ref = h; } else if (ref - h >= 3) ref = h; } return g; })();
+      state.alts = [Math.min(...rh), Math.max(...rh)];
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
+      renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+      document.getElementById('v3dCanvasWrap').prepend(renderer.domElement);
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(40, 1, 0.01, 100);
+      camera.up.set(0, 0, 1);
+      camera.position.set(-2.1, -3.1, 2.5);
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.autoRotate = true;
+      controls.autoRotateSpeed = 1.2;
+      controls.maxPolarAngle = Math.PI * 0.47;
+      controls.minDistance = 1;
+      controls.maxDistance = 7;
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 0.9));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+      sun.position.set(-2, 2, 2.5);
+      scene.add(sun);
+      buildMeshes();
+      document.getElementById('exag').value = state.exag;
+      document.getElementById('exagVal').textContent = '×' + state.exag.toFixed(1);
+      msg.style.display = real ? 'none' : 'flex';
+      if (!real) msg.textContent = 'Sin mapa de relieve: el desnivel usa la altitud del GPS.';
+      resize();
+      animate();
+      startFlight();
+    }
+
+    function buildMeshes() {
+      const s = state;
+      if (terrainMesh) { scene.remove(terrainMesh); terrainMesh.traverse(o => o.geometry && o.geometry.dispose()); }
+      if (routeMesh) { scene.remove(routeMesh); routeMesh.traverse(o => o.geometry && o.geometry.dispose()); }
+      const zk = s.m2u * s.exag;
+      const group = new THREE.Group();
+      // Terreno
+      const geo = new THREE.PlaneGeometry(2, 2, N - 1, N - 1);
+      const pos = geo.attributes.position, uv = geo.attributes.uv;
+      const colors = new Float32Array(N * N * 3);
+      const stops = [[0, [0.11, 0.31, 0.37]], [0.3, [0.18, 0.49, 0.36]], [0.55, [0.56, 0.64, 0.35]], [0.78, [0.61, 0.48, 0.33]], [1, [0.95, 0.94, 0.91]]];
+      for (let k = 0; k < N * N; k++) {
+        const i = Math.floor(k / N), j = k % N;
+        const hAbs = s.heights ? s.heights[k] : (s.base + (s.relief * 0.05));
+        pos.setZ(k, (hAbs - s.base) * zk);
+        const lat = s.b.north - (s.b.north - s.b.south) * i / (N - 1);
+        uv.setY(k, 1 - (tileY(lat, 20) - tileY(s.b.north, 20)) / (tileY(s.b.south, 20) - tileY(s.b.north, 20)));
+        const t = Math.min(1, Math.max(0, (hAbs - (s.base)) / s.relief));
+        let c = stops[stops.length - 1][1];
+        for (let q = 1; q < stops.length; q++) if (t <= stops[q][0]) { const [t0, c0] = stops[q - 1], [t1, c1] = stops[q], f = (t - t0) / (t1 - t0); c = c0.map((v, n) => v + (c1[n] - v) * f); break; }
+        if (s.real && s.heights[k] <= 0.5) c = [0.12, 0.35, 0.54];
+        colors.set(c, k * 3);
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geo.computeVertexNormals();
+      const useSat = !!s.satCanvas;
+      const mat = useSat
+        ? new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(s.satCanvas), roughness: 1 })
+        : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+      if (useSat) mat.map.colorSpace = THREE.SRGBColorSpace;
+      group.add(new THREE.Mesh(geo, mat));
+      // Paredes de la maqueta
+      const skirtPos = [], bottom = -0.07;
+      const edges = [[...Array(N).keys()], [...Array(N).keys()].map(i => i * N + N - 1), [...Array(N).keys()].map(j => (N - 1) * N + (N - 1 - j)), [...Array(N).keys()].map(i => (N - 1 - i) * N)];
+      for (const e of edges) for (let q = 0; q < e.length - 1; q++) {
+        const a = e[q], c = e[q + 1];
+        const ax = pos.getX(a), ay = pos.getY(a), az = pos.getZ(a), cx = pos.getX(c), cy = pos.getY(c), cz = pos.getZ(c);
+        skirtPos.push(ax, ay, az, ax, ay, bottom, cx, cy, cz, cx, cy, cz, ax, ay, bottom, cx, cy, bottom);
+      }
+      const sg = new THREE.BufferGeometry();
+      sg.setAttribute('position', new THREE.Float32BufferAttribute(skirtPos, 3));
+      sg.computeVertexNormals();
+      group.add(new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: 0x5a4636, side: THREE.DoubleSide, roughness: 1 })));
+      terrainMesh = group;
+      scene.add(group);
+
+      // Ruta: tubo coloreado por pendiente, apenas sobre el suelo.
+      const curvePts = s.pts.map(([la, lo], i) => new THREE.Vector3(s.toX(lo), s.toY(la), (s.rh[i] - s.base) * zk + 0.008));
+      const curve = new THREE.CatmullRomCurve3(curvePts);
+      const segs = Math.min(1200, curvePts.length * 2), radial = 6;
+      const tube = new THREE.TubeGeometry(curve, segs, 0.008, radial, false);
+      const tc = new Float32Array(tube.attributes.position.count * 3);
+      const col = new THREE.Color();
+      for (let v = 0; v < tube.attributes.position.count; v++) {
+        const along = Math.floor(v / (radial + 1)) / segs;
+        col.set(gradeColor(s.grades[Math.min(s.grades.length - 1, Math.round(along * (s.grades.length - 1)))]));
+        tc.set([col.r, col.g, col.b], v * 3);
+      }
+      tube.setAttribute('color', new THREE.BufferAttribute(tc, 3));
+      const rg = new THREE.Group();
+      const tubeMesh = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ vertexColors: true }));
+      rg.add(tubeMesh);
+      const pin = (p, color) => {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.025, 16, 12), new THREE.MeshBasicMaterial({ color }));
+        m.position.copy(p).add(new THREE.Vector3(0, 0, 0.09));
+        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.09, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        stick.rotation.x = Math.PI / 2; stick.position.copy(p).add(new THREE.Vector3(0, 0, 0.045));
+        rg.add(m, stick);
+      };
+      pin(curvePts[0], 0x22c55e);
+      if (curvePts[0].distanceTo(curvePts[curvePts.length - 1]) > 80 * s.m2u) pin(curvePts[curvePts.length - 1], 0xef4444);
+      routeMesh = rg;
+      routeMesh.userData = { tube, total: tube.index.count, segs };
+      scene.add(rg);
+    }
+
+    function resize() {
+      const wrap = document.getElementById('v3dCanvasWrap');
+      const w = wrap.clientWidth, h = wrap.clientHeight;
+      if (!renderer || !w || !h) return;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', resize);
+
+    function startFlight() {
+      if (!routeMesh) return;
+      flying = { t0: performance.now(), dur: 9000 };
+      controls.autoRotate = true;
+      document.getElementById('rotBtn').textContent = '⏸ Giro';
+    }
+    function animate() {
+      raf = requestAnimationFrame(animate);
+      if (document.getElementById('v3d').hidden) return;
+      if (flying && routeMesh) {
+        const p = Math.min(1, (performance.now() - flying.t0) / flying.dur);
+        const { tube, total } = routeMesh.userData;
+        const perSeg = total / routeMesh.userData.segs;
+        tube.setDrawRange(0, Math.max(perSeg, Math.round(p * routeMesh.userData.segs) * perSeg));
+        if (p >= 1) flying = null;
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    document.getElementById('v3dClose').addEventListener('click', () => { document.getElementById('v3d').hidden = true; });
+    document.getElementById('flyBtn').addEventListener('click', startFlight);
+    document.getElementById('rotBtn').addEventListener('click', (e) => {
+      controls.autoRotate = !controls.autoRotate;
+      e.target.textContent = controls.autoRotate ? '⏸ Giro' : '🔄 Giro';
+    });
+    document.getElementById('exag').addEventListener('input', (e) => {
+      state.exag = +e.target.value;
+      document.getElementById('exagVal').textContent = '×' + state.exag.toFixed(1);
+      buildMeshes();
+    });
+
+    // Historia 9:16 con fondo, maqueta, métricas y perfil.
+    document.getElementById('storyBtn').addEventListener('click', async () => {
+      if (!renderer) return;
+      if (flying) { const { tube, total } = routeMesh.userData; tube.setDrawRange(0, total); flying = null; }
+      renderer.render(scene, camera);
+      const td = window.trackData, st = td.runStats(), info = td.sessionInfo || {};
+      const W = 1080, H = 1920, cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      const ctx = cv.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#0b1022'); g.addColorStop(0.55, '#151a3a'); g.addColorStop(1, '#2a1430');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      const halo = ctx.createRadialGradient(W / 2, H * 0.47, 0, W / 2, H * 0.47, W * 0.55);
+      halo.addColorStop(0, 'rgba(255,107,53,.28)'); halo.addColorStop(1, 'rgba(255,107,53,0)');
+      ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ff8a5b'; ctx.font = '800 30px system-ui'; ctx.fillText('APP PASOS · RECORRIDO 3D', W / 2, 180);
+      ctx.fillStyle = '#fff'; ctx.font = '900 60px system-ui';
+      ctx.fillText(info.runner && info.runner.displayName ? `Carrera de ${info.runner.displayName}` : (info.title || 'Mi carrera'), W / 2, 260, W - 120);
+      if (info.startedAt) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '32px system-ui'; ctx.fillText(new Date(info.startedAt).toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' }), W / 2, 320); }
+      // La maqueta se renderiza a 1080×1050 (no se copia el lienzo vertical
+      // de la pantalla, que la recortaba) y luego se restaura el tamaño.
+      const prevRatio = renderer.getPixelRatio();
+      renderer.setPixelRatio(1);
+      renderer.setSize(W, 1050, false);
+      camera.aspect = W / 1050;
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+      ctx.drawImage(renderer.domElement, 0, 340, W, 1050);
+      renderer.setPixelRatio(prevRatio);
+      resize();
+      const items = [[(st.km || 0).toFixed(2), 'KM'], [st.sec ? td.fmtDuration(st.sec) : '--', 'TIEMPO'], [td.fmtPace(st.pace), 'MIN/KM'], [`+${Math.round(state.gain)}`, 'M DESNIVEL']];
+      items.forEach(([v, l], i) => {
+        const cx = 40 + (W - 80) / 4 * (i + 0.5);
+        ctx.fillStyle = '#fff'; ctx.font = '900 62px system-ui'; ctx.fillText(v, cx, 1480);
+        ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '26px system-ui'; ctx.fillText(l, cx, 1530);
+      });
+      const prof = document.createElement('canvas'); prof.width = W - 160; prof.height = 170;
+      td.drawProfile(prof, state.rh, i => gradeCss(state.grades[i - 1]));
+      ctx.drawImage(prof, 80, 1590);
+      ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.font = '26px system-ui';
+      ctx.fillText(`Altitud ${Math.round(state.alts[0])}–${Math.round(state.alts[1])} m`, W / 2, 1800);
+      ctx.fillStyle = 'rgba(255,255,255,.38)'; ctx.font = '20px system-ui';
+      ctx.fillText(state.real ? 'Relieve: AWS Terrain Tiles · Imágenes © Esri' : 'Relieve según el GPS', W / 2, H - 60);
+      const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+      const file = new File([blob], `recorrido3d_${code}.png`, { type: 'image/png' });
+      // En el celular: menú de compartir (Instagram, WhatsApp…); si no, descarga.
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'Recorrido 3D' }); return; } catch (_) { /* cancelado */ }
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    });
+
+    window.open3D = open3D;
   </script>
 </body>
 </html>

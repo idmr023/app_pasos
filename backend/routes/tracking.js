@@ -68,9 +68,10 @@ router.post('/join', async (req, res) => {
       return res.status(404).json({ error: 'Sala no encontrada' });
     }
 
-    if (session.status !== 'active') {
-      return res.status(400).json({ error: 'La sesión no está activa' });
-    }
+    // Una carrera finalizada también se puede abrir: el espectador la ve en
+    // modo repetición (recorrido completo, chat, resumen y 3D). `ended` le
+    // dice al cliente que no espere puntos en vivo.
+    const ended = session.status !== 'active';
 
     const authHeader = req.headers.authorization;
     if (authHeader) {
@@ -93,6 +94,8 @@ router.post('/join', async (req, res) => {
       isPublic: session.isPublic,
       runnerId: session.runner,
       startTime: session.startedAt,
+      status: session.status,
+      ended,
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -251,6 +254,7 @@ router.get('/:roomCode', async (req, res) => {
         title: session.title,
         status: session.status,
         startedAt: session.startedAt,
+        endedAt: session.endedAt || null,
         runner: runnersInfo,
         isPublic: session.isPublic,
         totalDistance: session.totalDistance,

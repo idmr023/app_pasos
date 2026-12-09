@@ -17,6 +17,9 @@ import 'tracking_trash_screen.dart';
 import 'run_detail_screen.dart';
 import 'package:app_pasos/services/tracking_trash_api.dart';
 import 'package:app_pasos/config/http_client.dart';
+import 'package:app_pasos/providers/auth_provider.dart';
+import 'package:app_pasos/utils/spectator_name.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LiveHubScreen extends StatefulWidget {
   const LiveHubScreen({super.key});
@@ -189,9 +192,9 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
     );
   }
 
-  Future<bool> _validateRoomCode(String code) async {
+  Future<_JoinCheck> _validateRoomCode(String code) async {
     final token = await _storage.read(key: 'auth_token');
-    if (token == null) return false;
+    if (token == null) return _JoinCheck.notFound;
 
     final response = await apiHttp
         .post(
@@ -205,7 +208,15 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
         .timeout(ApiConfig.timeout);
 
     debugPrint('[Tracking] POST /tracking/join → ${response.statusCode}');
-    return response.statusCode == 200;
+    if (response.statusCode == 200) {
+      try {
+        if (json.decode(response.body)['ended'] == true) return _JoinCheck.ended;
+      } catch (_) {}
+      return _JoinCheck.live;
+    }
+    // Servidor anterior a este cambio: 400 = sala existente pero finalizada.
+    if (response.statusCode == 400) return _JoinCheck.ended;
+    return _JoinCheck.notFound;
   }
 
   void _showError(String message) {
@@ -343,66 +354,124 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
 
   Future<void> _joinAsSpectator() async {
     final codeController = TextEditingController();
-    final code = await showDialog<String>(
+    final nameController = TextEditingController();
+    // Precargar el último nombre usado o el del perfil.
+    String? lastName;
+    try {
+      lastName = (await SharedPreferences.getInstance()).getString(spectatorNamePrefKey);
+    } catch (_) {}
+    if (!mounted) return;
+    nameController.text = normalizeSpectatorName(lastName) ??
+        normalizeSpectatorName(context.read<AuthProvider>().user?.displayName) ??
+        '';
+
+    final result = await showDialog<(String, String)>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: AppTheme.surface,
-          title: const Text('Unirse a Sala en Vivo'),
-          content: TextField(
-            controller: codeController,
-            decoration: const InputDecoration(
-              hintText: 'Código de 6 caracteres',
-            ),
-            keyboardType: TextInputType.text,
-            maxLength: 6,
-            textCapitalization: TextCapitalization.characters,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancelar'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final code = codeController.text.trim().toUpperCase();
-                if (code.length == 6) {
-                  Navigator.of(dialogContext).pop(code);
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primary,
-                foregroundColor: Colors.white,
+        String? codeError, nameError;
+        return StatefulBuilder(
+          builder: (ctx, setDialog) {
+            void submit() {
+              final code = codeController.text.trim().toUpperCase();
+              final name = normalizeSpectatorName(nameController.text);
+              setDialog(() {
+                codeError = code.length == 6 ? null : 'El código tiene 6 caracteres';
+                nameError = name == null ? 'Escribe tu nombre (mínimo 2 letras)' : null;
+              });
+              if (codeError == null && name != null) {
+                Navigator.of(dialogContext).pop((code, name));
+              }
+            }
+
+            return AlertDialog(
+              backgroundColor: AppTheme.surface,
+              title: const Text('Unirse a Sala en Vivo'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    key: const ValueKey('joinCodeField'),
+                    controller: codeController,
+                    decoration: InputDecoration(
+                      labelText: 'Código de la sala',
+                      hintText: 'Código de 6 caracteres',
+                      errorText: codeError,
+                    ),
+                    keyboardType: TextInputType.text,
+                    maxLength: 6,
+                    textCapitalization: TextCapitalization.characters,
+                  ),
+                  TextField(
+                    key: const ValueKey('joinNameField'),
+                    controller: nameController,
+                    decoration: InputDecoration(
+                      labelText: 'Tu nombre',
+                      helperText: 'El corredor verá y escuchará quién lo anima',
+                      errorText: nameError,
+                      prefixIcon: const Icon(Icons.person_outline),
+                    ),
+                    maxLength: spectatorNameMax,
+                    textCapitalization: TextCapitalization.words,
+                    onSubmitted: (_) => submit(),
+                  ),
+                ],
               ),
-              child: const Text('Unirse'),
-            ),
-          ],
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Cancelar'),
+                ),
+                ElevatedButton(
+                  onPressed: submit,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primary,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('Unirse'),
+                ),
+              ],
+            );
+          },
         );
       },
     );
+    codeController.dispose();
+    nameController.dispose();
 
-    if (code == null || code.length != 6) return;
-
-    // Validar que la sala existe y está activa antes de navegar
-    setState(() => _isLoading = true);
-    bool valid = false;
+    if (result == null) return;
+    final (code, name) = result;
     try {
-      valid = await _validateRoomCode(code);
+      await (await SharedPreferences.getInstance()).setString(spectatorNamePrefKey, name);
+    } catch (_) {}
+
+    // Validar que la sala existe antes de navegar (las finalizadas también
+    // se pueden abrir: se ven en modo repetición con resumen y 3D).
+    setState(() => _isLoading = true);
+    _JoinCheck check = _JoinCheck.notFound;
+    try {
+      check = await _validateRoomCode(code);
     } catch (e) {
       _showError('No se pudo conectar con el servidor');
+      if (mounted) setState(() => _isLoading = false);
+      return;
     }
     if (!mounted) return;
     setState(() => _isLoading = false);
 
-    if (!valid) {
-      _showError('Sala no encontrada o ya finalizó');
+    if (check == _JoinCheck.notFound) {
+      _showError('Sala no encontrada');
       return;
+    }
+    if (check == _JoinCheck.ended) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Esa carrera ya terminó: verás el recorrido completo, el resumen y el 3D')),
+      );
     }
 
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => TrackingSpectatorScreen(roomCode: code),
+        builder: (_) => TrackingSpectatorScreen(roomCode: code, spectatorName: name),
       ),
     );
   }
@@ -667,3 +736,5 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
     );
   }
 }
+
+enum _JoinCheck { live, ended, notFound }

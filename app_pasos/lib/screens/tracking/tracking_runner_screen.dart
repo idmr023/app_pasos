@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:provider/provider.dart';
+import 'package:app_pasos/screens/tracking/route_3d_screen.dart';
+import 'package:app_pasos/services/route_3d_export.dart';
 import 'package:app_pasos/config/api.dart';
 import 'package:app_pasos/config/theme.dart';
 import 'package:app_pasos/providers/tracking_provider.dart';
@@ -355,6 +357,27 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
               },
               child: const Text('Compartir'),
             ),
+            if (routePoints.length >= 2)
+              TextButton.icon(
+                key: const ValueKey('runnerSummary3d'),
+                icon: const Icon(Icons.view_in_ar, size: 18),
+                label: const Text('Ver en 3D'),
+                onPressed: () {
+                  Navigator.of(dialogContext).push(
+                    MaterialPageRoute(
+                      builder: (_) => Route3DScreen(
+                        points: routePoints,
+                        stats: Route3DStats(
+                          title: 'Mi carrera',
+                          date: DateTime.now().subtract(elapsed),
+                          distanceKm: distanceKm,
+                          duration: elapsed,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
             TextButton.icon(
               icon: const Icon(Icons.auto_awesome, size: 18),
               label: const Text('Crear portada'),

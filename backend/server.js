@@ -33,6 +33,7 @@ const LiveMessage = require('./models/LiveMessage');
 const { finalizeSession } = require('./utils/finalizeTracking');
 const { normalizeLocationPoint } = require('./utils/plannedRoute');
 const { normalizeBatch, ingestLocationBatch } = require('./utils/locationIngest');
+const { normalizeSpectatorName, NAME_REQUIRED } = require('./utils/spectatorName');
 const {
   getSessionIdForRoom,
   clearRoomSession,
@@ -63,6 +64,9 @@ app.use(helmet({
         'https://basemaps.cartocdn.com',
         'https://server.arcgisonline.com',
         'https://unpkg.com',
+        // Vista 3D de track.html: relieve (AWS Terrain Tiles) + texturas en canvas.
+        'https://s3.amazonaws.com',
+        'blob:',
       ],
       connectSrc: ["'self'", 'https:', 'wss:', 'ws:'],
       fontSrc: ["'self'", 'https://unpkg.com', 'data:'],
@@ -249,10 +253,14 @@ io.use(async (socket, next) => {
   const roomCode = socket.handshake.query?.roomCode;
   const isRunner = socket.handshake.query?.isRunner === 'true';
 
-  // Espectador invitado (sin cuenta): permitido solo como espectador.
+  // Espectador invitado (sin cuenta): permitido solo como espectador y con
+  // nombre obligatorio (ver utils/spectatorName.js). El cliente recibe
+  // connect_error con message 'NAME_REQUIRED' y debe pedirlo.
   if (!token && !isRunner) {
-    const guestName = (socket.handshake.query?.guestName || 'Invitado').toString().trim().slice(0, 30) || 'Invitado';
+    const guestName = normalizeSpectatorName(socket.handshake.query?.guestName);
+    if (!guestName) return next(new Error(NAME_REQUIRED));
     socket.user = { displayName: guestName, avatar: null, isGuest: true };
+    socket.displayName = guestName;
     socket.userId = null;
     socket.roomCode = roomCode?.toUpperCase();
     socket.isRunner = false;
@@ -274,6 +282,10 @@ io.use(async (socket, next) => {
     socket.userId = user._id;
     socket.roomCode = roomCode?.toUpperCase();
     socket.isRunner = isRunner;
+    // El espectador con cuenta elige con qué nombre aparece en el chat (lo
+    // pide la app al unirse); si no manda uno válido, el de su perfil.
+    socket.displayName = (!isRunner && normalizeSpectatorName(socket.handshake.query?.spectatorName))
+      || user.displayName || user.username;
 
     if (socket.isRunner) {
       const timerKey = `${socket.roomCode}:${socket.userId}`;
@@ -290,7 +302,7 @@ io.use(async (socket, next) => {
 });
 
 io.on('connection', (socket) => {
-  const userName = socket.user.displayName || socket.user.username;
+  const userName = socket.displayName || socket.user.displayName || socket.user.username;
   console.log(`User ${userName} connected (ID: ${socket.userId}) to room ${socket.roomCode}`);
 
   // Validar sala
@@ -418,10 +430,9 @@ io.on('connection', (socket) => {
 
       // Determinar tipo de remitente
       const isRunnerQuery = socket.handshake.query?.isRunner === 'true';
-      const requestedName =
-        typeof data?.senderName === 'string'
-          ? data.senderName.trim().slice(0, 30)
-          : '';
+      // Invitados web pueden cambiar su nombre a mitad de la sala (se valida
+      // igual que en el handshake); el resto usa el nombre de la conexión.
+      const requestedName = normalizeSpectatorName(data?.senderName);
       const senderDisplayName =
         socket.user?.isGuest && requestedName
           ? requestedName
@@ -483,8 +494,7 @@ io.on('connection', (socket) => {
         return socket.emit('error', { message: 'La actividad ya finalizó' });
       }
 
-      const requestedName =
-        typeof data?.senderName === 'string' ? data.senderName.trim().slice(0, 30) : '';
+      const requestedName = normalizeSpectatorName(data?.senderName);
       const senderName = socket.user?.isGuest && requestedName ? requestedName : userName;
 
       const saved = await LiveMessage.create({

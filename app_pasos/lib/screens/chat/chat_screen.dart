@@ -37,9 +37,10 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
-  void _sendMessage() {
-    final text = _controller.text.trim();
+  void _sendMessage([String? preset]) {
+    final text = (preset ?? _controller.text).trim();
     if (text.isEmpty) return;
+    if (context.read<ChatProvider>().isLoading) return;
     _controller.clear();
     context.read<ChatProvider>().sendMessage(text).then((_) => _scrollToBottom());
   }
@@ -61,8 +62,32 @@ class _ChatScreenState extends State<ChatScreen> {
                     children: [
                       Text('COACH IA', style: AppTheme.titleLarge.copyWith(letterSpacing: 2)),
                       const SizedBox(height: 4),
-                      Text('Tu asistente de fitness', style: AppTheme.bodyMedium),
+                      Consumer<ChatProvider>(
+                        builder: (_, chat, __) => Text(
+                          chat.offlineMode
+                              ? '📚 Modo sin IA: base de conocimiento y tus datos'
+                              : '🤖 IA + base de conocimiento (RAG)',
+                          style: AppTheme.bodyMedium,
+                        ),
+                      ),
                     ],
+                  ),
+                ),
+                Consumer<ChatProvider>(
+                  builder: (_, chat, __) => Tooltip(
+                    message: 'Modo sin IA: respuestas instantáneas con la base de conocimiento',
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Sin IA', style: AppTheme.bodySmall),
+                        Switch(
+                          key: const ValueKey('coachOfflineSwitch'),
+                          value: chat.offlineMode,
+                          activeThumbColor: AppTheme.secondary,
+                          onChanged: (v) => chat.setOfflineMode(v),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 Consumer<ChatProvider>(
@@ -125,9 +150,16 @@ class _ChatScreenState extends State<ChatScreen> {
                     child: Text(chat.error!, style: AppTheme.bodySmall.copyWith(color: AppTheme.error)),
                   );
                 }
+                if (chat.notice != null) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text('ℹ️ ${chat.notice!}', style: AppTheme.bodySmall.copyWith(color: AppTheme.gold)),
+                  );
+                }
                 return const SizedBox.shrink();
               },
             ),
+            _buildSuggestions(),
             _buildInputBar(),
           ],
         ),
@@ -138,10 +170,52 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget _buildEmptyState() {
     return ListView(
       children: [
-        _buildBotMessage('¡Hola! Soy tu Coach IA. Estoy aquí para ayudarte con tus rutinas, recomendarte ejercicios y darte consejos de entrenamiento personalizados.'),
+        _buildBotMessage('¡Hola! Soy tu Coach. Te ayudo con rutinas, carreras, nutrición y con la app. Respondo con IA y, si no está disponible (o activas "Sin IA"), con mi base de conocimiento.'),
         const SizedBox(height: 12),
-        _buildBotMessage('Puedes preguntarme cosas como:\n• "Recomiéndame ejercicios de pecho"\n• "Crea una rutina de piernas"\n• "Qué ejercicios puedo hacer en casa"\n• "Dame consejos para mejorar mi técnica"'),
+        _buildBotMessage('Pruébame con:\n• 📊 "¿Cuántos pasos llevo hoy?" · "Mi mejor carrera"\n• 🧮 "¿A qué ritmo hago 10 km en 55 min?" · "¿Cuánto haría en 21K?"\n• 💧 "¿Cuánta agua tomo si peso 60 kg?" · "Mi IMC"\n• 📚 "¿Qué como antes de correr?" · "Me duele la rodilla"'),
       ],
+    );
+  }
+
+  /// Preguntas sugeridas (según la última respuesta). Tocar = enviar.
+  Widget _buildSuggestions() {
+    return Consumer<ChatProvider>(
+      builder: (_, chat, __) {
+        if (chat.isLoading || chat.suggestions.isEmpty) return const SizedBox.shrink();
+        return SizedBox(
+          height: 40,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(bottom: 6),
+            itemCount: chat.suggestions.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 6),
+            itemBuilder: (_, i) => ActionChip(
+              label: Text(chat.suggestions[i], style: AppTheme.bodySmall.copyWith(color: AppTheme.white)),
+              backgroundColor: AppTheme.surface,
+              side: BorderSide(color: AppTheme.primary.withValues(alpha: 0.35)),
+              onPressed: () => _sendMessage(chat.suggestions[i]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Etiqueta de origen: 🤖 IA o 📚 base de conocimiento + fuentes usadas.
+  Widget _buildOrigin(ChatMessage msg) {
+    if (msg.mode == null) return const SizedBox.shrink();
+    final kb = msg.fromKnowledgeBase;
+    final label = kb ? '📚 Base de conocimiento' : '🤖 IA';
+    final sources = msg.sources.map((s) => s.title).join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        sources.isEmpty ? label : '$label · Fuente: $sources',
+        style: AppTheme.bodySmall.copyWith(
+          fontSize: 10,
+          color: kb ? AppTheme.gold : AppTheme.primary,
+        ),
+      ),
     );
   }
 
@@ -220,6 +294,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 h3: AppTheme.titleMedium.copyWith(fontSize: 14),
               ),
             ),
+            if (!isUser) _buildOrigin(msg),
             const SizedBox(height: 4),
             Text(
               time,
@@ -287,7 +362,7 @@ class _ChatScreenState extends State<ChatScreen> {
           Consumer<ChatProvider>(
             builder: (_, chat, __) {
               return GestureDetector(
-                onTap: chat.isLoading ? null : _sendMessage,
+                onTap: chat.isLoading ? null : () => _sendMessage(),
                 child: Container(
                   width: 40,
                   height: 40,

@@ -87,6 +87,9 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
   GpxRoute? _plannedRoute;
   RouteProgress? _routeProgress;
   DateTime? _sessionStartedAt;
+  // Datos de la sala (GET /tracking/:code) para el espectador: título,
+  // fechas y totales; con ellos se abre el resumen/3D al finalizar.
+  Map<String, dynamic>? _sessionInfo;
   DateTime? _lastPointAt;
 
   // --- Aviso fuera de ruta (corredor) ---
@@ -397,6 +400,22 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
   String? get error => _error;
   bool get trackingStopped => _trackingStopped;
+
+  /// Fila tipo `GET /tracking/sessions` de la sala actual, para abrir
+  /// `RunDetailScreen` / la vista 3D cuando la carrera terminó.
+  Map<String, dynamic>? get finishedSessionSummary {
+    if (_roomCode == null) return null;
+    final info = _sessionInfo ?? const {};
+    return {
+      'code': _roomCode,
+      'title': info['title'] ?? 'Carrera en Vivo',
+      'startedAt': info['startedAt'] ?? _sessionStartedAt?.toIso8601String(),
+      'endedAt': info['endedAt'],
+      'totalDistance': _finalStats?['totalDistance'] ?? info['totalDistance'],
+      'avgPace': _finalStats?['avgPace'] ?? info['avgPace'],
+      'runnerName': info['runner'] is Map ? info['runner']['displayName'] : null,
+    };
+  }
   double get goalDistance => _goalDistance;
   double get currentDistance => _currentDistance;
   Duration get elapsedTime => _elapsedTime;
@@ -725,7 +744,9 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   // --- Spectator ---
-  Future<void> joinAsSpectator(String roomCode) async {
+  /// [displayName]: nombre con el que el espectador aparece en el chat y en
+  /// los ánimos (obligatorio en la UI; el servidor usa el del perfil si falta).
+  Future<void> joinAsSpectator(String roomCode, {String? displayName}) async {
     _role = TrackingRole.spectator;
     _roomCode = roomCode;
     _isRunner = false;
@@ -745,7 +766,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
 
     try {
       _listenToSocket();
-      await _wsService.connect(roomCode: roomCode, isRunner: false);
+      await _wsService.connect(roomCode: roomCode, isRunner: false, spectatorName: displayName);
       _isConnected = true;
       notifyListeners();
       // Cargar el recorrido ya registrado para que el espectador que se
@@ -768,7 +789,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// en vivo + chat. No requiere token.
   Future<void> joinAsGuest(
     String roomCode, {
-    String guestName = 'Invitado',
+    required String guestName,
   }) async {
     _role = TrackingRole.spectator;
     _roomCode = roomCode;
@@ -909,6 +930,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
       final data = json.decode(response.body);
       final session = data['session'];
       if (session is Map) {
+        _sessionInfo = Map<String, dynamic>.from(session);
         _sessionStartedAt = DateTime.tryParse(session['startedAt']?.toString() ?? '');
         if (session['plannedRoute'] is Map) {
           _applyPlannedRouteJson(session['plannedRoute']);
@@ -1318,6 +1340,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
     _plannedRoute = null;
     _routeProgress = null;
     _sessionStartedAt = null;
+    _sessionInfo = null;
     _lastPointAt = null;
     _startTime = null;
     _elapsedTime = Duration.zero;

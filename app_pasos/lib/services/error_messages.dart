@@ -10,6 +10,10 @@ String friendlyTrackingError(Object error) {
     return 'El servidor tardó demasiado en responder. Revisa tu conexión e inténtalo de nuevo.';
   }
 
+  if (raw.contains('NAME_REQUIRED')) {
+    return 'Escribe tu nombre (mínimo 2 letras) para entrar a la sala.';
+  }
+
   final lower = raw.toLowerCase();
   const connectionHints = [
     'socketexception',

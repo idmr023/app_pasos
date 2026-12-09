@@ -79,9 +79,10 @@ class _SplashScreenState extends State<SplashScreen>
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
+          // Sin nombre: la pantalla lo pide antes de entrar a la sala.
           builder: (_) => TrackingSpectatorScreen(
             roomCode: trackCode!,
-            guestName: 'Invitado',
+            asGuest: !auth.isAuthenticated,
           ),
         ),
       );

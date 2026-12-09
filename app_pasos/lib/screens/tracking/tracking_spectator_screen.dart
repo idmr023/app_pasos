@@ -8,15 +8,28 @@ import 'package:app_pasos/providers/tracking_provider.dart';
 import 'package:app_pasos/services/error_messages.dart';
 import 'package:app_pasos/widgets/tracking_notice_listener.dart';
 import 'package:app_pasos/widgets/power_up_bar.dart';
+import 'package:app_pasos/providers/auth_provider.dart';
+import 'package:app_pasos/screens/tracking/route_3d_screen.dart';
+import 'package:app_pasos/screens/tracking/run_detail_screen.dart';
+import 'package:app_pasos/services/route_3d_export.dart';
+import 'package:app_pasos/utils/spectator_name.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class TrackingSpectatorScreen extends StatefulWidget {
   final String roomCode;
-  final String? guestName;
+
+  /// Nombre con el que entra a la sala. Si falta o no es válido, la pantalla
+  /// lo pide antes de conectar (ver la sala exige nombre).
+  final String? spectatorName;
+
+  /// Sin cuenta (enlace público en Flutter Web): entra como invitado.
+  final bool asGuest;
 
   const TrackingSpectatorScreen({
     super.key,
     required this.roomCode,
-    this.guestName,
+    this.spectatorName,
+    this.asGuest = false,
   });
 
   @override
@@ -26,12 +39,16 @@ class TrackingSpectatorScreen extends StatefulWidget {
 
 class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
   final TextEditingController _messageController = TextEditingController();
+  final TextEditingController _nameController = TextEditingController();
   final MapController _mapController = MapController();
   final CachedTileProvider _tiles = CachedTileProvider();
   String? _startError;
   bool _starting = true;
   bool _followRunner = true;
   LatLng? _lastCentered;
+  // Nombre validado con el que se entró; null = falta pedirlo.
+  String? _name;
+  String? _nameError;
   // Referencia cacheada: en dispose() no se puede usar context.read.
   late final TrackingProvider _tracking;
 
@@ -39,25 +56,55 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
   void initState() {
     super.initState();
     _tracking = context.read<TrackingProvider>();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _joinRoom();
+    _name = normalizeSpectatorName(widget.spectatorName);
+    if (_name != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _joinRoom());
+    } else {
+      _starting = false;
+      _prefillName();
+    }
+  }
+
+  Future<void> _prefillName() async {
+    String? last;
+    try {
+      last = (await SharedPreferences.getInstance()).getString(spectatorNamePrefKey);
+    } catch (_) {}
+    if (!mounted) return;
+    final profile = widget.asGuest ? null : context.read<AuthProvider>().user?.displayName;
+    _nameController.text = normalizeSpectatorName(last) ?? normalizeSpectatorName(profile) ?? '';
+    setState(() {});
+  }
+
+  Future<void> _submitName() async {
+    final name = normalizeSpectatorName(_nameController.text);
+    if (name == null) {
+      setState(() => _nameError = 'Escribe tu nombre (mínimo 2 letras)');
+      return;
+    }
+    try {
+      await (await SharedPreferences.getInstance()).setString(spectatorNamePrefKey, name);
+    } catch (_) {}
+    setState(() {
+      _name = name;
+      _nameError = null;
     });
+    _joinRoom();
   }
 
   Future<void> _joinRoom() async {
+    final name = _name;
+    if (name == null) return;
     setState(() {
       _starting = true;
       _startError = null;
     });
     final provider = context.read<TrackingProvider>();
     try {
-      if (widget.guestName != null) {
-        await provider.joinAsGuest(
-          widget.roomCode,
-          guestName: widget.guestName!,
-        );
+      if (widget.asGuest) {
+        await provider.joinAsGuest(widget.roomCode, guestName: name);
       } else {
-        await provider.joinAsSpectator(widget.roomCode);
+        await provider.joinAsSpectator(widget.roomCode, displayName: name);
       }
     } catch (e) {
       if (!mounted) return;
@@ -65,6 +112,37 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
     } finally {
       if (mounted) setState(() => _starting = false);
     }
+  }
+
+  void _openFinishedSummary(TrackingProvider provider) {
+    final session = provider.finishedSessionSummary;
+    if (session == null) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => RunDetailScreen(session: session, readOnly: true)),
+    );
+  }
+
+  void _openFinished3d(TrackingProvider provider) {
+    final pts = provider.routePoints;
+    if (pts.length < 2) return;
+    final info = provider.finishedSessionSummary ?? const {};
+    final start = DateTime.tryParse(info['startedAt']?.toString() ?? '');
+    final end = DateTime.tryParse(info['endedAt']?.toString() ?? '');
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Route3DScreen(
+          points: List.of(pts),
+          stats: Route3DStats(
+            title: info['runnerName'] != null ? 'Carrera de ${info['runnerName']}' : (info['title']?.toString() ?? 'Carrera'),
+            date: start?.toLocal(),
+            distanceKm: ((info['totalDistance'] as num?) ?? provider.currentDistance).toDouble(),
+            duration: start != null && end != null ? end.difference(start) : Duration.zero,
+          ),
+        ),
+      ),
+    );
   }
 
   void _retry() {
@@ -78,6 +156,7 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
   @override
   void dispose() {
     _messageController.dispose();
+    _nameController.dispose();
     _tracking.leaveRoom(notify: false);
     super.dispose();
   }
@@ -119,12 +198,87 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Sala: ${widget.roomCode}')),
+      appBar: AppBar(
+        title: Text('Sala: ${widget.roomCode}'),
+        actions: [
+          if (_name != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Center(
+                child: Chip(
+                  avatar: const Icon(Icons.person, size: 16),
+                  label: Text(_name!, overflow: TextOverflow.ellipsis),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ),
+        ],
+      ),
       body: _buildBody(),
     );
   }
 
+  Widget _nameGate() {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.badge_outlined, size: 56, color: AppTheme.secondary),
+              const SizedBox(height: 12),
+              const Text('¿Cómo te llamas?',
+                  style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              const Text(
+                'Para ver al corredor y entrar al chat necesitas un nombre: así sabe quién lo está animando (¡lo escucha en voz alta!).',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white70),
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                key: const ValueKey('spectatorNameField'),
+                controller: _nameController,
+                autofocus: _nameController.text.isEmpty,
+                maxLength: spectatorNameMax,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.go,
+                onSubmitted: (_) => _submitName(),
+                onChanged: (_) {
+                  if (_nameError != null) setState(() => _nameError = null);
+                },
+                decoration: InputDecoration(
+                  labelText: 'Tu nombre',
+                  prefixIcon: const Icon(Icons.person_outline),
+                  errorText: _nameError,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  key: const ValueKey('spectatorNameSubmit'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.secondary,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: _submitName,
+                  icon: const Icon(Icons.login),
+                  label: Text('Entrar a la sala ${widget.roomCode}'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBody() {
+    if (_name == null) return _nameGate();
     if (_startError != null) {
       return Center(
         child: Padding(
@@ -417,6 +571,26 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
                           ),
                         ),
                       ),
+                      // La carrera terminada se puede seguir viendo: resumen
+                      // completo (parciales, elevación) y recorrido en 3D.
+                      TextButton(
+                        key: const ValueKey('spectatorFinishedSummary'),
+                        style: TextButton.styleFrom(foregroundColor: Colors.white, visualDensity: VisualDensity.compact),
+                        onPressed: () => _openFinishedSummary(provider),
+                        child: const Text('Resumen'),
+                      ),
+                      if (routePoints.length >= 2)
+                        FilledButton.icon(
+                          key: const ValueKey('spectatorFinished3d'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: AppTheme.error,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: () => _openFinished3d(provider),
+                          icon: const Icon(Icons.view_in_ar, size: 18),
+                          label: const Text('3D'),
+                        ),
                     ],
                   ),
                 ),

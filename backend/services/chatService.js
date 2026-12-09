@@ -9,6 +9,9 @@ const StepEntry = require('../models/StepEntry');
 const Challenge = require('../models/Challenge');
 const TrackingSession = require('../models/TrackingSession');
 const GameScore = require('../models/GameScore');
+const kb = require('./knowledgeBase');
+
+const KB_MODELS = { StepEntry, TrackingSession, Workout, Challenge };
 
 function startOfDay(d = new Date()) {
   const s = new Date(d);
@@ -119,8 +122,6 @@ const geminiBreaker = new CircuitBreaker(async ({ model, history, systemPrompt, 
 });
 // Sin fallback genérico: antes cualquier error (API key inválida, historial mal
 // formado) se convertía en "procesando muchas solicitudes" y ocultaba la causa.
-
-const BUSY_MESSAGE = 'El asistente está procesando muchas solicitudes. Intenta en un minuto.';
 
 class CoachUnavailableError extends Error {
   constructor(message) {
@@ -338,20 +339,58 @@ async function searchExercises(query) {
   }
 }
 
-async function getCoachResponse(user, messages) {
+/**
+ * Recupera lo que la base de conocimiento sabe de la pregunta: intención
+ * (calculadora o datos del usuario, ya resuelta a texto) + fragmentos BM25.
+ * Nunca lanza: si falla la DB, sigue sin el dato.
+ */
+async function retrieve(user, question) {
+  const intent = kb.detectIntent(question);
+  let intentAnswer = null;
+  try {
+    intentAnswer = await kb.resolveIntent(intent, user, KB_MODELS);
+  } catch (err) {
+    console.error('[Coach] intent error:', err.message);
+  }
+  const hits = kb.search(question, { k: 4 });
+  return { intent, intentAnswer, hits };
+}
+
+function offlineResponse(retrieved, notice) {
+  const out = kb.composeOfflineAnswer(retrieved);
+  return { ...out, mode: 'kb', notice: notice || null };
+}
+
+const AI_DOWN_NOTICE = 'La IA no está disponible ahora: te respondo con la base de conocimiento.';
+
+/**
+ * Respuesta del Coach. Devuelve `{ reply, mode, sources, suggestions, notice }`:
+ *  - mode 'ai': Gemini con RAG (base de conocimiento + datos calculados).
+ *  - mode 'kb': sin IA (pedido por el usuario con `offline`, o porque Gemini
+ *    no está configurado / sin cuota / caído). Nunca deja al usuario sin
+ *    respuesta por un problema de la IA.
+ */
+async function getCoachResponse(user, messages, { offline = false } = {}) {
   const lastMessage = messages[messages.length - 1]?.content || '';
+  const retrieved = await retrieve(user, lastMessage);
+
+  // Saludos y gracias: respuesta instantánea, sin gastar IA.
+  if (offline || ['greeting', 'thanks'].includes(retrieved.intent?.name)) {
+    return offlineResponse(retrieved);
+  }
+
+  if (!process.env.GEMINI_API_KEY || geminiBreaker.opened) {
+    return offlineResponse(retrieved, AI_DOWN_NOTICE);
+  }
+
+  const sources = kb.sourcesOf(retrieved.hits.filter((h) => kb.isConfident(h)).slice(0, 2));
+  const suggestions = kb.composeOfflineAnswer(retrieved).suggestions;
+
   const cacheKey = `${user._id}:${lastMessage.trim()}`;
-
-  const cached = _checkCache(cacheKey);
-  if (cached) return cached;
-
-  if (!process.env.GEMINI_API_KEY) {
-    throw new CoachUnavailableError('El Coach IA no está configurado en el servidor (falta GEMINI_API_KEY).');
-  }
-
-  if (geminiBreaker.opened) {
-    return BUSY_MESSAGE;
-  }
+  // Las respuestas con datos del usuario cambian con el tiempo: no se cachean.
+  const cacheable = !retrieved.intentAnswer;
+  const cached = cacheable ? _checkCache(cacheKey) : null;
+  if (cached) return { reply: cached, mode: 'ai', sources, suggestions, notice: null };
 
   const userContext = await buildUserContext(user._id);
 
@@ -364,8 +403,10 @@ async function getCoachResponse(user, messages) {
       ).join('\n');
   }
 
-  const combinedContext = userContext + exerciseContext;
-  const systemPrompt = buildSystemPrompt(user, combinedContext);
+  const ragContext = kb.buildRagContext(retrieved);
+  const combinedContext = userContext + exerciseContext + (ragContext ? `\n\n${ragContext}` : '');
+  const systemPrompt = buildSystemPrompt(user, combinedContext) +
+    (ragContext ? '\n\nSi hay DATO CALCULADO o BASE DE CONOCIMIENTO, básate en ellos; en temas de salud recuerda que orientas y no diagnosticas.' : '');
 
   const model = genAI.getGenerativeModel({ model: CHAT_MODEL });
 
@@ -378,32 +419,19 @@ async function getCoachResponse(user, messages) {
   try {
     reply = await geminiBreaker.fire({ model, history, systemPrompt, lastMessage });
   } catch (err) {
-    console.error('[Coach] Gemini error:', err.status || '', err.message);
-    if (geminiBreaker.opened || err.code === 'ETIMEDOUT' || err.code === 'EOPENBREAKER') {
-      return BUSY_MESSAGE;
-    }
-    if (err.status === 429 || (err.message && err.message.includes('429'))) {
-      return BUSY_MESSAGE;
-    }
-    if (err.status === 400 && /api key/i.test(err.message || '')) {
-      throw new CoachUnavailableError('La API key de Gemini del servidor no es válida.');
-    }
-    if (err.status === 402) {
-      throw new CoachUnavailableError('El Coach IA está sin créditos de Gemini. El administrador debe recargar la cuenta de Google AI.');
-    }
-    if (err.status === 403) {
-      throw new CoachUnavailableError('La API key de Gemini no tiene permiso para este modelo.');
-    }
-    throw new CoachUnavailableError('El Coach IA no pudo responder. Intenta de nuevo.');
+    // Cualquier fallo de la IA (cuota, key, timeout, circuito abierto) cae a
+    // la base de conocimiento en vez de dejar al usuario sin respuesta.
+    console.error('[Coach] Gemini error → base de conocimiento:', err.status || '', err.message);
+    return offlineResponse(retrieved, AI_DOWN_NOTICE);
   }
 
   if (!reply || !reply.trim()) {
-    throw new CoachUnavailableError('El Coach IA devolvió una respuesta vacía. Reformula tu pregunta.');
+    return offlineResponse(retrieved, AI_DOWN_NOTICE);
   }
-  if (reply.length >= 10) {
+  if (cacheable && reply.length >= 10) {
     _setCache(cacheKey, reply);
   }
-  return reply;
+  return { reply, mode: 'ai', sources, suggestions, notice: null };
 }
 
 module.exports = { getCoachResponse, sanitizeHistory, buildDailyContext, CoachUnavailableError };

@@ -2,6 +2,7 @@ const express = require('express');
 const auth = require('../middleware/auth');
 const ChatConversation = require('../models/ChatConversation');
 const { getCoachResponse, CoachUnavailableError } = require('../services/chatService');
+const { DEFAULT_SUGGESTIONS } = require('../services/knowledgeBase');
 
 const router = express.Router();
 
@@ -36,11 +37,17 @@ router.post('/', auth, async (req, res) => {
       content: m.content,
     }));
 
-    const reply = await getCoachResponse(req.user, messagesForApi);
+    // `offline: true` = el usuario eligió "modo sin IA" (solo base de conocimiento).
+    const result = await getCoachResponse(req.user, messagesForApi, {
+      offline: req.body.offline === true,
+    });
+    const { reply } = result;
 
     conversation.messages.push({
       role: 'assistant',
       content: reply,
+      mode: result.mode,
+      sources: result.sources,
       timestamp: new Date(),
     });
 
@@ -52,6 +59,10 @@ router.post('/', auth, async (req, res) => {
 
     res.json({
       reply,
+      mode: result.mode, // 'ai' | 'kb'
+      sources: result.sources || [],
+      suggestions: result.suggestions || [],
+      notice: result.notice || null,
       messageCount: conversation.messages.length,
     });
   } catch (error) {
@@ -61,6 +72,11 @@ router.post('/', auth, async (req, res) => {
     }
     res.status(500).json({ error: 'Error al procesar el mensaje' });
   }
+});
+
+// Preguntas sugeridas para empezar (chips en la app).
+router.get('/suggestions', auth, (req, res) => {
+  res.json({ suggestions: DEFAULT_SUGGESTIONS });
 });
 
 router.get('/history', auth, async (req, res) => {

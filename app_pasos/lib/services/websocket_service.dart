@@ -46,8 +46,9 @@ class WebSocketService {
     required String roomCode,
     bool isRunner = false,
     String? guestName,
+    String? spectatorName,
   }) {
-    final key = '$roomCode|$isRunner|${guestName ?? ''}';
+    final key = '$roomCode|$isRunner|${guestName ?? ''}|${spectatorName ?? ''}';
     final inFlight = _connecting;
     if (inFlight != null && _connectingKey == key) return inFlight;
     final gen = ++_connectGen;
@@ -55,6 +56,7 @@ class WebSocketService {
       roomCode: roomCode,
       isRunner: isRunner,
       guestName: guestName,
+      spectatorName: spectatorName,
       gen: gen,
     );
     _connecting = future;
@@ -73,6 +75,7 @@ class WebSocketService {
     required String roomCode,
     required bool isRunner,
     String? guestName,
+    String? spectatorName,
     required int gen,
   }) async {
     disconnect();
@@ -110,6 +113,8 @@ class WebSocketService {
           'isRunner': isRunner.toString(),
           if (isGuest) 'guest': 'true',
           if (isGuest) 'guestName': guestName,
+          // Espectador con cuenta: nombre elegido para el chat de la sala.
+          if (!isGuest && !isRunner && spectatorName != null) 'spectatorName': spectatorName,
         });
 
     if (!isGuest && token != null) {
@@ -145,7 +150,7 @@ class WebSocketService {
       // abortaba aquí y la app decía "sin conexión" aunque hubiera datos.
       // Ahora se deja que la reconexión automática siga intentando hasta el
       // timeout de abajo.
-      final isAuthError = '$err'.contains('Authentication error');
+      final isAuthError = '$err'.contains('Authentication error') || '$err'.contains('NAME_REQUIRED');
       if (isAuthError && !completer.isCompleted) {
         completer.completeError(Exception('Error de conexión: $err'));
       }
