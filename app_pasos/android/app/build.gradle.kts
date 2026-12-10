@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.apppasos.app_pasos"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
