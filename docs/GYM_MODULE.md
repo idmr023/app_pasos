@@ -193,6 +193,40 @@ WakelockPlus.disable();  // Libera cuando se sale
 
 ---
 
+## Importar / exportar rutinas en CSV
+
+Botón ⇅ junto a «GIMNASIO» → importar, exportar mis rutinas o descargar la plantilla
+(`lib/screens/gym/routine_import_screen.dart`).
+
+**Formato** (`backend/services/routineCsv.js`): una fila por ejercicio. Columnas reconocidas por
+encabezado (en español o inglés): `Rutina`, `Ejercicio`/`Nombre`, `Series`, `Repeticiones`,
+`Peso`, `Descanso`, `Notas`. Separador `;`, `,`, tab o `|` (se detecta); sin encabezado se toma
+`Nombre, Repeticiones, Peso, Series, Descanso`. También vale texto pegado
+«Sentadilla - 4x8 - 60 kg». Las rutinas se separan con la columna `Rutina` o con líneas
+`# Pierna` / `Rutina: Pierna`.
+
+- Repeticiones: `10`, `8-12` (→ `repsMin/repsMax`), `4x10` (series × reps), `45s`, `al fallo`.
+- Peso: `60`, `60 kg`, `135 lb` (→ kg), `corporal` (0 kg), `20 c/lado` (nota «por lado»),
+  `12 c/u` («por mancuerna»).
+- Máx. 200 KB, 20 rutinas, 50 ejercicios por rutina, 300 filas.
+
+**Búsqueda del ejercicio**: el nombre se traduce con un diccionario español→inglés de gym
+(`ES_EN`, más equivalencias como press militar ↔ overhead press) y se compara con el catálogo
+con imagen (coeficiente de Dice por palabras; bonus si coinciden todas). Confianza `high`
+(≥ 0,7), `low` (≥ 0,45, se muestra «¿Es este?») o `none`. Lo que no se encuentra se guarda con
+el nombre del usuario y id `custom_<nombre>` (sin imagen; el entrenamiento lo admite).
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/gym/routines/template` | `{csv, filename}` de ejemplo |
+| GET | `/api/gym/routines/export?ids=a,b` | `{csv, filename, count}`; todas si no hay ids; incluye el peso actual (`ExerciseProgress`) |
+| POST | `/api/gym/routines/import` | `{text, defaultName?, defaultUnit?: kg\|lb, preview?, choices?}`; `choices["ri:fila"]` = `{exerciseId, exerciseName}` \| `{custom: true}` \| `{skip: true}`. Con `preview` devuelve filas con `exercise {id, name, imageUrl}`, `confidence` y `suggestions`; sin él crea las rutinas («Nombre (2)» si ya existe) y deja el peso en la progresión de carga |
+
+La app siempre previsualiza antes de guardar: el usuario puede cambiar el ejercicio
+(sugerencias + búsqueda en el catálogo), dejarlo sin imagen u omitir la fila.
+
+---
+
 ## Pantallas Flutter del Módulo Gym
 
 | Archivo | Widget | Descripción |
@@ -201,6 +235,7 @@ WakelockPlus.disable();  // Libera cuando se sale
 | `lib/screens/gym/exercise_library_screen.dart` | ExerciseLibraryScreen | Grid ejercicios con filtros, modo selección |
 | `lib/screens/gym/routine_builder_screen.dart` | RoutineBuilderScreen | Crear/editar rutina, elegir ejercicios, configurar |
 | `lib/screens/gym/workout_screen.dart` | WorkoutScreen | Ejecutar rutina paso a paso con timer |
+| `lib/screens/gym/routine_import_screen.dart` | RoutineImportScreen | Importar CSV con vista previa e imágenes; exportar y plantilla |
 | `lib/widgets/workout_timer.dart` | WorkoutTimer | Widget reutilizable de cronómetro |
 
 ---

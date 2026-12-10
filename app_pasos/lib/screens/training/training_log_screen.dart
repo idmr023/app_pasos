@@ -7,8 +7,13 @@ import '../../widgets/loading_states.dart';
 import 'training_widgets.dart';
 
 /// Registro manual de una sesión (cinta, reloj sin Strava, otro deporte…).
+///
+/// Con [runWorkoutId] la sesión queda ligada a esa rutina de correr y suma a
+/// su progreso (ver RunWorkoutDetailScreen).
 class TrainingLogScreen extends StatefulWidget {
-  const TrainingLogScreen({super.key});
+  final String? runWorkoutId;
+  final String? runWorkoutName;
+  const TrainingLogScreen({super.key, this.runWorkoutId, this.runWorkoutName});
 
   @override
   State<TrainingLogScreen> createState() => _TrainingLogScreenState();
@@ -30,6 +35,12 @@ class _TrainingLogScreenState extends State<TrainingLogScreen> {
   bool _rpeSet = false;
   DateTime _date = DateTime.now();
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.runWorkoutName != null) _title.text = widget.runWorkoutName!;
+  }
 
   @override
   void dispose() {
@@ -66,6 +77,7 @@ class _TrainingLogScreenState extends State<TrainingLogScreen> {
       if (_elevation.text.isNotEmpty) 'elevationGain': int.tryParse(_elevation.text),
       if (_rpeSet) 'rpe': _rpe,
       'notes': _notes.text.trim(),
+      if (widget.runWorkoutId != null) 'runWorkoutId': widget.runWorkoutId,
     };
     setState(() => _saving = true);
     final error = await context.read<TrainingProvider>().createSession(body);

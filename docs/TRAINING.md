@@ -57,6 +57,44 @@ resto suaves; con ritmos VDOT si hay nivel, si no por RPE.
 | DELETE | `/sessions/:id` | Borra solo del módulo (no de Strava) |
 | GET | `/strava/activities?page` | Actividades de Strava con `imported`/`sessionId` |
 | POST | `/strava/import {activityIds}` | Importa ≤ 15; secuencial; corta al primer 429 y devuelve `failed` |
+| POST | `/sessions/gpx` | Sube un `.gpx` (texto, ≤ 15 MB): `{gpx, sport?, title?, sessionType?, rpe?, feeling?, notes?, runWorkoutId?, tzOffsetMin?}` → 201 `{session, stats, plan:{added, marked}}`; 409 `GPX_DUPLICATE` + `sessionId` si ya se subió |
+
+`POST /sessions` y `PUT /sessions/:id` aceptan también `runWorkoutId` (ligar a una rutina de
+correr; `null` la desliga). Si la sesión no trae tipo/título, toma los de la rutina.
+
+## Subir .gpx (`backend/services/gpxActivity.js`, puro)
+
+`gpxToSession(xml)` lee los `trkpt` (lat/lon/ele/time + FC y cadencia de las extensiones
+Garmin/Coros/Strava) y calcula:
+
+- **Distancia y tiempo en movimiento**: tramos a ≥ 0,5 m/s y con huecos ≤ 120 s; las pausas
+  se descuentan (`stats.pausedSec`) y los saltos de GPS (> 50 m/s) se ignoran.
+- **Parciales por km** (y el último parcial si pasa de 100 m), **mejores marcas** (400 m, 1K,
+  milla, 5K, 10K, 15K, media, maratón) con ventana deslizante interpolada.
+- **Desnivel +** suavizado con histéresis de 2 m; **FC** media/máx; **cadencia** (en carrera se
+  duplica si viene por pierna).
+- Huella `gpxHash` (sha1 de inicio, distancia y puntos): índice único por usuario → no se
+  duplica.
+
+Errores claros: sin `trkpt`, ruta planificada sin tiempos, menos de 50 m. Si hay plan activo
+(`TrainingPlan`) se agrega a su bitácora (`source: 'gpx'`) y se marca la sesión del día.
+
+## Rutinas de correr `/api/run-workouts`
+
+Plantillas como «Series 6×800» o «Rodaje 8K» (`models/RunWorkout.js`): `name` (único por
+usuario), `type` (`easy|long|tempo|intervals|fartlek|hills|recovery|race|technique|other`),
+`steps[{kind: warmup|run|interval|cooldown, repeat, distanceKm|durationMin, target,
+restDistanceKm|restDurationMin, restTarget, note}]`, `notes`.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/` | Lista con `summary` («15 min calentamiento @ suave · 6 × 800 m @ 4:30 (rec 2 min trote)…»), `estimate {km, min}` (ritmo suave del perfil de corredor), `timesDone`, `lastDone` |
+| POST | `/` | Crea (409 si el nombre existe) |
+| GET | `/:id` | Rutina + `history[{date, km, paceMinKm, avgHr, rpe, feeling, source}]` + `trend {text, paceDeltaSec, hrDelta}` (primera mitad vs última; necesita ≥ 2 registros con ritmo) |
+| PUT/DELETE | `/:id` | Editar / borrar (las sesiones quedan, solo se desligan) |
+
+Lógica pura en `services/runWorkouts.js` (`sanitizeWorkout`, `summarize`, `estimate`,
+`workoutProgress`); el mismo resumen/estimación en Dart: `lib/utils/run_workout_format.dart`.
 
 Token de Strava: `services/stravaClient.js` (`getStravaAccessToken` refresca y persiste cifrado;
 compartido con `/api/routes/strava/sync`).
@@ -66,11 +104,17 @@ compartido con `/api/routes/strava/sync`).
 - `lib/models/training.dart`, `lib/services/training_service.dart`, `lib/providers/training_provider.dart`
 - `lib/screens/training/`: `training_hub_screen.dart`, `strava_import_screen.dart`,
   `training_session_screen.dart`, `training_log_screen.dart`, `training_profile_sheet.dart`, `training_widgets.dart`
+- «Registrar» abre: **Subir .gpx** (`gpx_upload_screen.dart`: deporte, rutina, RPE, sensación →
+  resumen y «Ver análisis completo»), **A mano** y **Mis rutinas de correr**
+  (`run_workouts_screen.dart`: lista, editor por pasos con plantillas Rodaje/Series/Tempo/Fondo,
+  detalle con tendencia, gráfico de ritmo e historial; registrar con .gpx o a mano).
 
 ## Tests
 
 `cd backend && npm test` → `tests/trainingAnalysisService.test.js` (VDOT, ritmos, carga, splits,
-clasificación, comparación, semanas, build/reduce/deload, objetivo).
+clasificación, comparación, semanas, build/reduce/deload, objetivo) y
+`tests/gymRunImport.test.js` (GPX sintético con pausa, cuesta y FC; errores; rutinas de correr).
+Flutter: `test/run_workout_format_test.dart`.
 
 ## Pendiente / ideas
 

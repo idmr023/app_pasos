@@ -11,6 +11,7 @@ import 'exercise_library_screen.dart';
 import 'routine_config_screen.dart';
 import 'routine_confirm_screen.dart';
 import 'routine_builder_screen.dart';
+import 'routine_import_screen.dart';
 
 class GymScreen extends StatefulWidget {
   const GymScreen({super.key});
@@ -112,7 +113,14 @@ class _GymScreenState extends State<GymScreen> {
   Widget _buildHeader(GymProvider gym) {
     return Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 16),
-      child: Text('GIMNASIO', style: AppTheme.titleLarge.copyWith(letterSpacing: 2)),
+      child: Row(children: [
+        Expanded(child: Text('GIMNASIO', style: AppTheme.titleLarge.copyWith(letterSpacing: 2))),
+        IconButton(
+          tooltip: 'Importar / exportar rutinas (.csv)',
+          icon: const Icon(Icons.import_export, color: AppTheme.white),
+          onPressed: () => showRoutineCsvMenu(context),
+        ),
+      ]),
     );
   }
 
@@ -257,7 +265,7 @@ class _GymScreenState extends State<GymScreen> {
     return const EmptyStateCard(
       icon: Icons.fitness_center_outlined,
       title: 'No tienes rutinas',
-      subtitle: 'Crea tu primera rutina',
+      subtitle: 'Crea tu primera rutina o importa un .csv (botón ⇅ arriba)',
     );
   }
 

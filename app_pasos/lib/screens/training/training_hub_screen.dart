@@ -11,6 +11,8 @@ import '../../widgets/glass_card.dart';
 import '../../widgets/loading_states.dart';
 import '../../widgets/strava_connect_dialog.dart';
 import 'strava_import_screen.dart';
+import 'gpx_upload_screen.dart';
+import 'run_workouts_screen.dart';
 import 'training_log_screen.dart';
 import 'training_profile_sheet.dart';
 import 'training_session_screen.dart';
@@ -48,7 +50,42 @@ class _TrainingHubScreenState extends State<TrainingHubScreen> {
   }
 
   void _openLog() {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => const TrainingLogScreen()));
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppTheme.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (sheet) {
+        void go(Widget screen) {
+          Navigator.pop(sheet);
+          Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+        }
+
+        return SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const SizedBox(height: 8),
+            ListTile(
+              leading: const Icon(Icons.upload_file, color: AppTheme.primary),
+              title: const Text('Subir archivo .gpx'),
+              subtitle: const Text('De tu reloj, Strava, Garmin o Coros: ritmo, parciales, FC y desnivel'),
+              onTap: () => go(const GpxUploadScreen()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.edit_note, color: AppTheme.secondary),
+              title: const Text('Registrar a mano'),
+              subtitle: const Text('Cinta, otro deporte o sin archivo'),
+              onTap: () => go(const TrainingLogScreen()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.list_alt, color: AppTheme.tertiary),
+              title: const Text('Mis rutinas de correr'),
+              subtitle: const Text('Series, tempo, rodajes… y cómo mejoras en cada una'),
+              onTap: () => go(const RunWorkoutsScreen()),
+            ),
+            const SizedBox(height: 8),
+          ]),
+        );
+      },
+    );
   }
 
   void _openSession(TrainingSession s) {
@@ -67,6 +104,11 @@ class _TrainingHubScreenState extends State<TrainingHubScreen> {
         foregroundColor: AppTheme.white,
         elevation: 0,
         actions: [
+          IconButton(
+            tooltip: 'Rutinas de correr',
+            icon: const Icon(Icons.list_alt),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RunWorkoutsScreen())),
+          ),
           IconButton(
             tooltip: 'Perfil y objetivo',
             icon: const Icon(Icons.tune),

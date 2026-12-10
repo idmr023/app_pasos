@@ -6,6 +6,20 @@ import 'package:http/http.dart' as http;
 import '../config/api.dart';
 import '../config/http_client.dart';
 
+/// Error HTTP con el cuerpo JSON (p. ej. 409 GPX_DUPLICATE trae `sessionId`).
+/// `toString` mantiene el formato de `Exception` para que `rfError` lo limpie.
+class RfApiException implements Exception {
+  final int status;
+  final String message;
+  final Map<String, dynamic> data;
+  RfApiException(this.status, this.message, this.data);
+
+  String? get code => data['code']?.toString();
+
+  @override
+  String toString() => 'Exception: $message';
+}
+
 /// Cliente de las funciones de corredor: récords, dashboard, feed, zapatillas,
 /// segmentos, plan, clubes y SOS (ver docs/RUN_FEATURES.md). Devuelve el JSON
 /// tal cual: las pantallas leen los campos que necesitan.
@@ -37,7 +51,7 @@ class RunFeaturesApi {
     } catch (_) {}
     if (data == null) throw Exception('El servidor no respondió correctamente.');
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw Exception(data['error'] ?? 'Error ${res.statusCode}');
+      throw RfApiException(res.statusCode, data['error']?.toString() ?? 'Error ${res.statusCode}', data);
     }
     return data;
   }

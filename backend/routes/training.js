@@ -5,6 +5,12 @@ const TrainingSession = require('../models/TrainingSession');
 const TrainingProfile = require('../models/TrainingProfile');
 const { getStravaAccessToken, stravaGet, StravaError, hasStrava } = require('../services/stravaClient');
 const analysis = require('../services/trainingAnalysisService');
+const RunWorkout = require('../models/RunWorkout');
+const TrainingPlan = require('../models/TrainingPlan');
+const { gpxToSession } = require('../services/gpxActivity');
+const { SESSION_TYPE: WORKOUT_SESSION_TYPE } = require('../services/runWorkouts');
+const { addLogEntry } = require('../services/planJournal');
+const { localDateStr } = require('../services/planGenerator');
 
 // Módulo Entrenamiento: sesiones de resistencia (importadas de Strava a elección
 // del usuario o manuales), análisis por sesión y resumen de progresión.
@@ -241,11 +247,27 @@ function validateAnnotations(body, out) {
   return null;
 }
 
+/** Liga la sesión a una rutina de correr del usuario (y toma su tipo si no hay). */
+async function applyRunWorkout(userId, runWorkoutId, doc) {
+  if (runWorkoutId === undefined) return null;
+  if (runWorkoutId === null || runWorkoutId === '') {
+    doc.runWorkout = null;
+    return null;
+  }
+  if (!mongoose.isValidObjectId(runWorkoutId)) return 'Rutina de correr inválida';
+  const w = await RunWorkout.findOne({ _id: runWorkoutId, user: userId }).select('type name').lean();
+  if (!w) return 'Rutina de correr no encontrada';
+  doc.runWorkout = w._id;
+  if (!doc.sessionType || doc.sessionType === 'auto') doc.sessionType = WORKOUT_SESSION_TYPE[w.type] || 'auto';
+  if (!doc.title) doc.title = w.name;
+  return null;
+}
+
 router.post('/sessions', auth, async (req, res) => {
   try {
     const b = req.body;
     const doc = { user: req.user._id, source: 'manual' };
-    const error = validateAnnotations(b, doc);
+    const error = validateAnnotations(b, doc) || await applyRunWorkout(req.user._id, b.runWorkoutId, doc);
     if (error) return res.status(400).json({ error });
 
     const sport = b.sport || 'run';
@@ -282,11 +304,68 @@ router.post('/sessions', auth, async (req, res) => {
   }
 });
 
+/**
+ * POST /api/training/sessions/gpx
+ * { gpx (texto del archivo), sport?, title?, sessionType?, rpe?, feeling?,
+ *   notes?, runWorkoutId?, tzOffsetMin? }
+ * Analiza el .gpx (distancia, tiempo en movimiento, desnivel, FC, cadencia,
+ * parciales por km, mejores esfuerzos) y lo guarda como sesión. 409 si ese
+ * archivo ya se subió. Si hay plan activo, también suma en su bitácora.
+ */
+router.post('/sessions/gpx', auth, async (req, res) => {
+  try {
+    const b = req.body || {};
+    if (typeof b.gpx !== 'string' || !b.gpx.trim()) return res.status(400).json({ error: 'Falta el archivo .gpx' });
+    if (b.sport !== undefined && !SPORTS.includes(b.sport)) return res.status(400).json({ error: 'Deporte inválido' });
+    const parsed = gpxToSession(b.gpx, { sport: b.sport });
+    if (parsed.error) return res.status(400).json({ error: parsed.error });
+
+    const dup = await TrainingSession.findOne({ user: req.user._id, gpxHash: parsed.hash }).select('_id title').lean();
+    if (dup) return res.status(409).json({ error: 'Ese archivo ya está subido', code: 'GPX_DUPLICATE', sessionId: dup._id });
+
+    const doc = { user: req.user._id, ...parsed.session };
+    const ann = {};
+    const error = validateAnnotations({ ...b, title: b.title || undefined }, ann) || await applyRunWorkout(req.user._id, b.runWorkoutId, ann);
+    if (error) return res.status(400).json({ error });
+    Object.assign(doc, ann);
+
+    const session = await TrainingSession.create(doc);
+
+    // Bitácora del plan activo (avance hacia la carrera).
+    let plan = null;
+    if (doc.sport === 'run' || doc.sport === 'trail') {
+      try {
+        const p = await TrainingPlan.findOne({ user: req.user._id, active: true });
+        if (p) {
+          const tz = Number.isFinite(parseInt(b.tzOffsetMin, 10)) ? parseInt(b.tzOffsetMin, 10) : (p.tzOffsetMin ?? -300);
+          const r = addLogEntry(p, {
+            date: localDateStr(doc.startDate, tz), km: doc.distance / 1000, durationSec: doc.movingTime,
+            name: doc.title, source: 'gpx', externalId: `gpx:${parsed.hash}`,
+          });
+          if (r.added) {
+            await p.save();
+            plan = { added: true, marked: !!r.marked };
+          }
+        }
+      } catch (err) {
+        console.error('[Training] gpx → plan:', err.message);
+      }
+    }
+
+    const profile = await loadProfile(req.user._id);
+    const s = session.toObject();
+    res.status(201).json({ session: publicSession(s, analysis.analyzeSession(s, analysis.heartRateContext(profile, [s]))), stats: parsed.stats, plan });
+  } catch (error) {
+    if (error?.code === 11000) return res.status(409).json({ error: 'Ese archivo ya está subido', code: 'GPX_DUPLICATE' });
+    res.status(500).json({ error: 'Error al importar el .gpx' });
+  }
+});
+
 router.put('/sessions/:id', auth, async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Sesión no encontrada' });
     const update = {};
-    const error = validateAnnotations(req.body, update);
+    const error = validateAnnotations(req.body, update) || await applyRunWorkout(req.user._id, req.body.runWorkoutId, update);
     if (error) return res.status(400).json({ error });
 
     const session = await TrainingSession.findOneAndUpdate(

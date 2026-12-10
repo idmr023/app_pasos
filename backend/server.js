@@ -87,6 +87,8 @@ app.use(cors(allowedOrigins.length > 0
 // gzip: el catálogo de ejercicios, historiales y rutas pesan 3–10 veces
 // menos. La app (dart:io) descomprime sola. No afecta a Socket.IO.
 app.use(compression({ threshold: 1024 }));
+// .gpx de una actividad larga (maratón a 1 punto/s ≈ 6–10 MB): límite propio.
+app.use('/api/training/sessions/gpx', express.json({ limit: '15mb' }));
 app.use(express.json({ limit: '2mb' }));
 
 const apiLimiter = rateLimit({
@@ -173,6 +175,7 @@ app.use('/api/plan', planRoutes);
 app.use('/api/clubs', clubRoutes);
 app.use('/api/safety', safetyRoutes);
 app.use('/api/coach', coachRoutes);
+app.use('/api/run-workouts', require('./routes/runWorkouts'));
 
 // Visor público de seguimiento en vivo (enlace compartible)
 const path = require('path');

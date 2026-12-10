@@ -11,6 +11,7 @@ const { levelFromXp, bestTitleForLevel, getUserXpData } = require('../services/x
 const mongoose = require('mongoose');
 const ExerciseProgress = require('../models/ExerciseProgress');
 const { computeNext, parsePrescription } = require('../services/progressionService');
+const routineCsv = require('../services/routineCsv');
 
 const EXERCISE_XP = 5;
 const STREAK_XP = 500;
@@ -447,6 +448,153 @@ router.get('/routines', auth, async (req, res) => {
     res.json({ routines });
   } catch (error) {
     res.status(500).json({ error: 'Error al obtener rutinas' });
+  }
+});
+
+// ───── Importar / exportar rutinas (CSV) ─────
+
+// Catálogo con imagen para emparejar nombres. Se cachea 10 min.
+let catalogCache = { at: 0, list: null };
+async function exerciseCatalog() {
+  if (catalogCache.list && Date.now() - catalogCache.at < 10 * 60000) return catalogCache.list;
+  const rows = await Exercise.aggregate([
+    { $match: { $or: [{ gifUrl: { $ne: '' } }, { imageUrl: { $ne: '' } }, { localImage: { $exists: true, $ne: null } }] } },
+    { $match: { localImageMime: { $ne: 'image/svg+xml' } } },
+    { $project: {
+      externalId: 1, name: 1, nameSpanish: 1, category: 1, gifUrl: 1, imageUrl: 1,
+      hasLocal: { $cond: [{ $ifNull: ['$localImage', false] }, true, false] },
+    } },
+    { $sort: { name: 1, nameSpanish: -1 } },
+    { $group: { _id: '$name', doc: { $first: '$$ROOT' } } },
+    { $replaceRoot: { newRoot: '$doc' } },
+  ]);
+  const list = rows.map((e) => {
+    const id = e.externalId || String(e._id);
+    const ext = e.gifUrl || (/wikimedia\.org/.test(e.imageUrl || '') ? '' : e.imageUrl) || '';
+    return { id, name: e.name, nameSpanish: e.nameSpanish || '', category: e.category, imageUrl: ext || (e.hasLocal ? `/api/gym/exercise-image/${id}` : '') };
+  });
+  catalogCache = { at: Date.now(), list: routineCsv.indexCatalog(list) };
+  return catalogCache.list;
+}
+
+// GET /api/gym/routines/template → CSV de ejemplo para llenar en Excel/Sheets.
+router.get('/routines/template', auth, (req, res) => {
+  res.json({ csv: routineCsv.TEMPLATE, filename: 'plantilla_rutinas.csv' });
+});
+
+// GET /api/gym/routines/export?ids=a,b → CSV de mis rutinas (todas si no hay ids)
+// con el peso actual de cada ejercicio.
+router.get('/routines/export', auth, async (req, res) => {
+  try {
+    const filter = { user: req.user._id };
+    const ids = String(req.query.ids || '').split(',').filter((x) => mongoose.isValidObjectId(x));
+    if (ids.length) filter._id = { $in: ids };
+    const routines = await Routine.find(filter).sort({ createdAt: 1 }).lean();
+    if (!routines.length) return res.status(404).json({ error: 'No hay rutinas para exportar' });
+    const exIds = [...new Set(routines.flatMap((r) => r.exercises.map((e) => String(e.exercise))))];
+    const prog = await ExerciseProgress.find({ user: req.user._id, exercise: { $in: exIds } }).select('exercise currentWeightKg unit loadNote').lean();
+    const csv = routineCsv.routinesToCsv(routines, new Map(prog.map((p) => [String(p.exercise), p])));
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.json({ csv, filename: routines.length === 1 ? `rutina_${routineCsv.norm(routines[0].name).replace(/ /g, '_') || 'gym'}_${stamp}.csv` : `rutinas_${stamp}.csv`, count: routines.length });
+  } catch (error) {
+    res.status(500).json({ error: 'Error al exportar rutinas' });
+  }
+});
+
+/**
+ * POST /api/gym/routines/import
+ * { text, defaultName?, defaultUnit?: 'kg'|'lb', preview?: bool,
+ *   choices?: { "ri:row": { exerciseId, exerciseName } | { custom: true } | { skip: true } } }
+ * preview → rutinas con el ejercicio encontrado (imagen), sugerencias y avisos.
+ * guardar → crea las rutinas (si el nombre existe: "Nombre (2)") y deja el
+ * peso actual de cada ejercicio en su progresión de carga.
+ */
+router.post('/routines/import', auth, async (req, res) => {
+  try {
+    const text = String(req.body?.text || '');
+    if (!text.trim()) return res.status(400).json({ error: 'El archivo está vacío' });
+    if (text.length > 200000) return res.status(413).json({ error: 'Archivo demasiado grande (máx. 200 KB)' });
+    const parsed = routineCsv.parseRoutineCsv(text, {
+      defaultName: String(req.body?.defaultName || '').trim().slice(0, 60) || 'Rutina importada',
+      defaultUnit: req.body?.defaultUnit === 'lb' ? 'lb' : 'kg',
+    });
+    if (!parsed.routines.length) return res.status(400).json({ error: 'No encontré ejercicios. Revisa que haya una columna con el nombre del ejercicio.', skipped: parsed.skipped });
+    if (parsed.routines.length > 20) return res.status(400).json({ error: 'Máximo 20 rutinas por archivo' });
+    const catalog = await exerciseCatalog();
+    const existing = new Set((await Routine.find({ user: req.user._id }).select('name').lean()).map((r) => r.name.toLowerCase()));
+    const choices = req.body?.choices && typeof req.body.choices === 'object' ? req.body.choices : {};
+
+    const routines = parsed.routines.map((r, ri) => ({
+      name: r.name,
+      exists: existing.has(r.name.toLowerCase()),
+      rows: r.rows.map((row, i) => {
+        const m = routineCsv.matchExercise(row.input, catalog);
+        const pick = choices[`${ri}:${i}`];
+        // Nombre a mostrar: el español del catálogo o, si no hay, lo que escribió el usuario.
+        let exercise = m.best ? { id: m.best.id, name: m.best.nameSpanish || row.input, catalogName: m.best.name, imageUrl: m.best.imageUrl } : null;
+        // custom: el usuario prefiere dejarlo con su nombre, sin catálogo ni imagen.
+        if (pick?.custom) exercise = null;
+        else if (pick?.exerciseId) {
+          const c = catalog.find((x) => x.id === String(pick.exerciseId));
+          exercise = { id: String(pick.exerciseId).slice(0, 100), name: String(pick.exerciseName || c?.nameSpanish || c?.name || row.input).slice(0, 200), catalogName: c?.name || '', imageUrl: c?.imageUrl || pick.imageUrl || '' };
+        }
+        return {
+          ...row,
+          skip: !!pick?.skip,
+          confidence: pick?.custom ? 'custom' : pick?.exerciseId ? 'chosen' : m.confidence,
+          exercise,
+          suggestions: m.suggestions.map((x) => ({ id: x.id, name: x.nameSpanish || x.name, imageUrl: x.imageUrl, score: x.score })),
+        };
+      }),
+    }));
+
+    if (req.body?.preview) {
+      return res.json({ preview: true, routines, skipped: parsed.skipped, matched: routines.reduce((a, r) => a + r.rows.filter((x) => x.exercise).length, 0), total: routines.reduce((a, r) => a + r.rows.length, 0) });
+    }
+
+    const created = [];
+    let weights = 0;
+    for (const r of routines) {
+      const rows = r.rows.filter((x) => !x.skip);
+      if (!rows.length) continue;
+      let name = r.name;
+      for (let n = 2; existing.has(name.toLowerCase()); n++) name = `${r.name.slice(0, 54)} (${n})`;
+      existing.add(name.toLowerCase());
+      const mapped = mapRoutineExercises(rows.slice(0, 50).map((x) => ({
+        exerciseId: x.exercise?.id || routineCsv.customId(x.input),
+        // El nombre que escribió el usuario manda si no hubo coincidencia.
+        exerciseName: x.exercise ? x.exercise.name : x.input,
+        sets: x.sets,
+        reps: x.reps,
+        restTime: x.restTime,
+        repsMin: x.repsMin,
+        repsMax: x.repsMax,
+      })));
+      if (mapped.error) return res.status(400).json({ error: `${r.name}: ${mapped.error}` });
+      const routine = await Routine.create({ user: req.user._id, name, exercises: mapped.value });
+      created.push({ _id: routine._id, name, count: mapped.value.length });
+      for (const x of rows) {
+        if (x.weightKg == null) continue;
+        const id = x.exercise?.id || routineCsv.customId(x.input);
+        await ExerciseProgress.findOneAndUpdate(
+          { user: req.user._id, exercise: id },
+          { $set: {
+            exerciseName: (x.exercise?.name || x.input).slice(0, 200),
+            currentWeightKg: x.weightKg,
+            previousWeightKg: 0,
+            unit: x.unit,
+            ...(x.loadNote ? { loadNote: x.loadNote } : {}),
+            status: x.weightKg > 0 ? 'progressing' : 'calibrating',
+            stallCount: 0, bridgeTargetKg: 0, bridgeHeavySets: 0, next: null,
+          } },
+          { upsert: true },
+        );
+        weights++;
+      }
+    }
+    res.status(201).json({ created, weights, skipped: parsed.skipped });
+  } catch (error) {
+    res.status(500).json({ error: 'Error al importar rutinas' });
   }
 });
 

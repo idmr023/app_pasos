@@ -26,7 +26,11 @@ const lapSchema = new mongoose.Schema({
 
 const trainingSessionSchema = new mongoose.Schema({
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  source: { type: String, enum: ['strava', 'manual'], default: 'manual' },
+  source: { type: String, enum: ['strava', 'manual', 'gpx'], default: 'manual' },
+  // Archivo .gpx subido: huella para no importarlo dos veces.
+  gpxHash: { type: String, default: null },
+  // Rutina de correr que se hizo en esta sesión (progreso por rutina).
+  runWorkout: { type: mongoose.Schema.Types.ObjectId, ref: 'RunWorkout', default: null },
   stravaActivityId: { type: Number, default: null },
   title: { type: String, default: 'Entrenamiento', maxlength: 120 },
   sport: { type: String, enum: ['run', 'trail', 'ride', 'walk', 'hike', 'swim', 'other'], default: 'run' },
@@ -68,5 +72,11 @@ trainingSessionSchema.index(
   { user: 1, stravaActivityId: 1 },
   { unique: true, partialFilterExpression: { stravaActivityId: { $type: 'number' } } }
 );
+
+trainingSessionSchema.index(
+  { user: 1, gpxHash: 1 },
+  { unique: true, partialFilterExpression: { gpxHash: { $type: 'string' } } }
+);
+trainingSessionSchema.index({ user: 1, runWorkout: 1, startDate: -1 }, { partialFilterExpression: { runWorkout: { $type: 'objectId' } } });
 
 module.exports = mongoose.model('TrainingSession', trainingSessionSchema);
