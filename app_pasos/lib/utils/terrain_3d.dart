@@ -168,8 +168,12 @@ class TerrainLoader {
     int gridSize = 96,
     bool withTexture = true,
     http.Client? client,
+    // Recuadro más holgado para el tracking en vivo (padding 0.6, 1500 m):
+    // el corredor tarda más en salirse y no se recarga a cada rato.
+    double padding = 0.22,
+    double minSpanMeters = 700,
   }) async {
-    final bounds = squareBoundsFor(route);
+    final bounds = squareBoundsFor(route, padding: padding, minSpanMeters: minSpanMeters);
     final results = await Future.wait([
       _loadHeights(bounds, gridSize, client),
       withTexture ? _loadTexture(bounds, client) : Future<ui.Image?>.value(null),

@@ -366,6 +366,9 @@ class Route3DPainter extends CustomPainter {
   final bool satellite;
   final bool showLabels;
 
+  /// false en vivo: el último punto es "Ahora", no la meta (sin pin "Meta").
+  final bool showFinish;
+
   /// Desplazamiento vertical del centro (para dejar sitio a textos).
   final double centerYFactor;
 
@@ -376,6 +379,7 @@ class Route3DPainter extends CustomPainter {
     this.progress = 1,
     this.satellite = true,
     this.showLabels = true,
+    this.showFinish = true,
     this.centerYFactor = 0.54,
   });
 
@@ -631,8 +635,10 @@ class Route3DPainter extends CustomPainter {
     final loop = math.sqrt(math.pow(s.rx[0] - s.rx[count - 1], 2) + math.pow(s.ry[0] - s.ry[count - 1], 2)) / s.metersToUnit < 80;
     final finished = last >= count - 1;
     _pin(canvas, pts.first, s.rx[0], s.ry[0], s.rh[0] * zk, const Color(0xFF22C55E),
-        showLabels ? (loop && finished ? 'Salida · Meta' : 'Salida') : null, cx, cy, scale);
-    if (finished) {
+        showLabels ? (loop && finished && showFinish ? 'Salida · Meta' : 'Salida') : null, cx, cy, scale);
+    if (finished && !showFinish) {
+      // En vivo: la vista dibuja su propio pin "Tú"/"Ahora".
+    } else if (finished) {
       if (!loop) {
         _pin(canvas, pts.last, s.rx[count - 1], s.ry[count - 1], s.rh[count - 1] * zk, const Color(0xFFEF4444), showLabels ? 'Meta' : null, cx, cy, scale);
       }
@@ -675,5 +681,6 @@ class Route3DPainter extends CustomPainter {
       !old.camera.sameAs(camera) ||
       old.exaggeration != exaggeration ||
       old.progress != progress ||
-      old.satellite != satellite;
+      old.satellite != satellite ||
+      old.showFinish != showFinish;
 }

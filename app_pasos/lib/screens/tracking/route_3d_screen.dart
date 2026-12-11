@@ -13,9 +13,14 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:app_pasos/config/api.dart';
 import 'package:app_pasos/config/theme.dart';
 import 'package:app_pasos/services/route_3d_export.dart';
+import 'package:app_pasos/utils/contour_bands.dart';
 import 'package:app_pasos/utils/run_analysis.dart';
 import 'package:app_pasos/utils/terrain_3d.dart';
+import 'package:app_pasos/widgets/exploded_route_view.dart';
 import 'package:app_pasos/widgets/route_3d_painter.dart';
+
+/// Vista inicial de [Route3DScreen]: terreno 3D (vuelo) o capas.
+enum Route3DViewMode { terrain, layers }
 
 /// Recorrido en 3D sobre el terreno real: girar (arrastrar), acercar
 /// (pellizcar), vuelo animado sobre la ruta, exageración del relieve, estilo
@@ -35,14 +40,32 @@ class Route3DScreen extends StatefulWidget {
   /// visor web /track/CODE#video con MediaRecorder).
   final String? roomCode;
 
-  const Route3DScreen({super.key, required this.points, this.altitudes, required this.stats, this.roomCode});
+  /// Con [Route3DViewMode.layers] abre directo en la vista por capas.
+  final Route3DViewMode initialMode;
+
+  const Route3DScreen({
+    super.key,
+    required this.points,
+    this.altitudes,
+    required this.stats,
+    this.roomCode,
+    this.initialMode = Route3DViewMode.terrain,
+  });
 
   /// Atajo desde un [RunAnalysis] de "Mis carreras".
-  factory Route3DScreen.fromRun(RunAnalysis run, {required String title, DateTime? date, String? roomCode}) => Route3DScreen(
+  factory Route3DScreen.fromRun(
+    RunAnalysis run, {
+    required String title,
+    DateTime? date,
+    String? roomCode,
+    Route3DViewMode initialMode = Route3DViewMode.terrain,
+  }) =>
+      Route3DScreen(
         points: run.points.map((p) => p.latLng).toList(),
         altitudes: run.points.map((p) => p.altitude).toList(),
         stats: Route3DStats(title: title, date: date, distanceKm: run.distanceKm, duration: run.duration),
         roomCode: roomCode,
+        initialMode: initialMode,
       );
 
   @override
@@ -61,6 +84,10 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
   bool _autoRotate = false;
   bool _busy = false;
 
+  // Vista por capas: bandas de curvas de nivel calculadas una sola vez.
+  late bool _layers = widget.initialMode == Route3DViewMode.layers;
+  ContourBands? _bands;
+
   // Vuelo animado: la ruta se dibuja de 0 a 1 y la cámara va detrás del
   // corredor (chaseCamera); al llegar a la meta se aleja a la vista general.
   late final Ticker _ticker;
@@ -75,7 +102,8 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
   @override
   void initState() {
     super.initState();
-    _ticker = createTicker(_onTick)..start();
+    _ticker = createTicker(_onTick);
+    if (!_layers) _ticker.start();
     _load();
   }
 
@@ -105,8 +133,8 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
         _exaggeration = double.parse(scene.autoExaggeration.toStringAsFixed(1));
         _satellite = terrain.texture != null;
       });
-      // Primera impresión: vuelo sobre la ruta.
-      _startFlight();
+      // Primera impresión: vuelo sobre la ruta (en capas se desarma sola).
+      if (!_layers) _startFlight();
     } catch (e) {
       if (mounted) setState(() => _error = 'No se pudo preparar la vista 3D.');
     }
@@ -157,6 +185,28 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
       _settle = null;
       // Arranca ya detrás del corredor, en la salida.
       _cam = chaseCamera(_scene!, 0, exaggeration: _exaggeration);
+    });
+  }
+
+  ContourBands _bandsFor(Scene3D scene) => _bands ??= scene.terrain.realElevation
+      ? ContourBands.fromGrid(scene.terrain.heights, scene.terrain.n)
+      : ContourBands.flat(base: scene.minAltitude);
+
+  /// Entrar a Capas detiene el vuelo, el giro y el ticker; al volver, todo
+  /// sigue como antes.
+  void _toggleLayers() {
+    setState(() {
+      _layers = !_layers;
+      if (_layers) {
+        _flying = false;
+        _autoRotate = false;
+        _settle = null;
+        _progress = 1;
+        _ticker.stop();
+      } else {
+        _lastTick = Duration.zero;
+        _ticker.start();
+      }
     });
   }
 
@@ -330,22 +380,31 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
         title: Text(widget.stats.title, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
-            tooltip: _satellite ? 'Ver relieve' : 'Ver satélite',
-            icon: Icon(_satellite ? Icons.terrain : Icons.satellite_alt),
-            onPressed: scene?.terrain.texture == null ? null : () => setState(() => _satellite = !_satellite),
+            tooltip: _layers ? 'Terreno 3D' : 'Capas',
+            icon: Icon(_layers ? Icons.threed_rotation : Icons.layers_outlined),
+            onPressed: scene == null ? null : _toggleLayers,
           ),
-          IconButton(
-            tooltip: 'Compartir o guardar',
-            icon: const Icon(Icons.ios_share),
-            onPressed: scene == null ? null : _openShareSheet,
-          ),
+          if (!_layers)
+            IconButton(
+              tooltip: _satellite ? 'Ver relieve' : 'Ver satélite',
+              icon: Icon(_satellite ? Icons.terrain : Icons.satellite_alt),
+              onPressed: scene?.terrain.texture == null ? null : () => setState(() => _satellite = !_satellite),
+            ),
+          if (!_layers)
+            IconButton(
+              tooltip: 'Compartir o guardar',
+              icon: const Icon(Icons.ios_share),
+              onPressed: scene == null ? null : _openShareSheet,
+            ),
         ],
       ),
       body: _error != null
           ? _message(_error!, retry: widget.points.length >= 2)
           : scene == null
               ? _loading()
-              : Column(
+              : _layers
+                  ? ExplodedRouteView(scene: scene, bands: _bandsFor(scene), stats: widget.stats)
+                  : Column(
                   children: [
                     Expanded(child: _viewport(scene)),
                     _controls(scene),
