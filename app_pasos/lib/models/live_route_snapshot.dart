@@ -9,6 +9,9 @@ import 'package:app_pasos/services/route_3d_export.dart';
 class LiveRouteSnapshot {
   final List<LatLng> points;
   final List<double?> altitudes;
+
+  /// Hora de cada punto (alineada con [points]) para colorear por ritmo.
+  final List<DateTime?> times;
   final double distanceKm;
   final Duration elapsed;
   final bool isLive;
@@ -20,6 +23,7 @@ class LiveRouteSnapshot {
   const LiveRouteSnapshot({
     required this.points,
     required this.altitudes,
+    this.times = const [],
     required this.distanceKm,
     required this.elapsed,
     required this.isLive,
@@ -36,6 +40,7 @@ class LiveRouteSnapshot {
     return LiveRouteSnapshot(
       points: pts,
       altitudes: alts,
+      times: timesOf(p.locations),
       distanceKm: p.currentDistance,
       elapsed: p.elapsedTime,
       isLive: !p.trackingStopped,
@@ -63,6 +68,7 @@ class LiveRouteSnapshot {
     return LiveRouteSnapshot(
       points: pts,
       altitudes: alts,
+      times: timesOf(p.locations),
       distanceKm: !live && total is num ? total.toDouble() : p.currentDistance,
       elapsed: elapsed,
       isLive: live,
@@ -83,6 +89,19 @@ class LiveRouteSnapshot {
       alts.add(a is num ? a.toDouble() : null);
     }
     return (pts, alts);
+  }
+
+  /// Mismo filtro que [pointsOf], pero con la hora (`timestamp`) de cada punto.
+  static List<DateTime?> timesOf(List<Map<String, dynamic>> locations) => [
+        for (final l in locations)
+          if (l['latitude'] is num && l['longitude'] is num) _time(l['timestamp']),
+      ];
+
+  static DateTime? _time(dynamic v) {
+    if (v is num) return DateTime.fromMillisecondsSinceEpoch(v.toInt());
+    if (v is String) return DateTime.tryParse(v);
+    if (v is DateTime) return v;
+    return null;
   }
 
   String get nowLabel => isRunnerSelf ? 'Tú' : 'Ahora';

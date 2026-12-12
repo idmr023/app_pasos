@@ -15,6 +15,11 @@ import 'package:app_pasos/services/route_3d_export.dart';
 import 'package:app_pasos/utils/spectator_name.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:app_pasos/models/live_route_snapshot.dart';
+import 'package:app_pasos/models/tracking_view_mode.dart';
+import 'package:app_pasos/services/live_terrain_controller.dart';
+import 'package:app_pasos/widgets/tracking_view_switcher.dart';
+import 'package:app_pasos/widgets/tracking_viewport.dart';
 
 class TrackingSpectatorScreen extends StatefulWidget {
   final String roomCode;
@@ -46,6 +51,12 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
   String? _startError;
   bool _starting = true;
   bool _followRunner = true;
+
+  // Vista: Mapa · Satélite · 3D · Seguir (se recuerda por rol).
+  TrackingViewMode _viewMode = TrackingViewMode.map2d;
+  final LiveTerrainController _terrain = LiveTerrainController();
+  // Mientras se ve el 3D el FlutterMap no existe: su controller no se toca.
+  bool _mapMounted = false;
   LatLng? _lastCentered;
   // Nombre validado con el que se entró; null = falta pedirlo.
   String? _name;
@@ -57,6 +68,9 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
   void initState() {
     super.initState();
     _tracking = context.read<TrackingProvider>();
+    TrackingViewMode.load(runner: false).then((m) {
+      if (mounted) setState(() => _viewMode = m);
+    });
     _name = normalizeSpectatorName(widget.spectatorName);
     if (_name != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _joinRoom());
@@ -136,6 +150,7 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
         builder: (_) => Route3DScreen(
           roomCode: widget.roomCode,
           points: List.of(pts),
+          times: LiveRouteSnapshot.timesOf(provider.locations),
           stats: Route3DStats(
             title: info['runnerName'] != null ? 'Carrera de ${info['runnerName']}' : (info['title']?.toString() ?? 'Carrera'),
             date: start?.toLocal(),
@@ -160,6 +175,7 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
     _messageController.dispose();
     _nameController.dispose();
     _tracking.leaveRoom(notify: false);
+    _terrain.dispose();
     super.dispose();
   }
 
@@ -176,8 +192,17 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
     return h > 0 ? '$h h ${m.toString().padLeft(2, '0')} min' : '$m min';
   }
 
+  void _setViewMode(TrackingViewMode m) {
+    setState(() {
+      _viewMode = m;
+      if (m.is3D) _mapMounted = false;
+      _lastCentered = null;
+    });
+    TrackingViewMode.save(m, runner: false);
+  }
+
   void _centerOnRunner(TrackingProvider provider) {
-    if (!_followRunner) return;
+    if (!_followRunner || _viewMode.is3D || !_mapMounted) return;
     final loc = provider.currentRunnerLocation;
     if (loc == null) return;
     final lat = (loc['latitude'] as num?)?.toDouble();
@@ -355,13 +380,31 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
 
     return Stack(
       children: [
-        // --- Mapa en vivo (OpenStreetMap, gratis y sin API key) ---
-        Positioned.fill(
-          child: FlutterMap(
+        // --- Vista: mapa (calles o satélite) o terreno 3D ---
+        // En 3D la escena empieza bajo la tarjeta de métricas y termina sobre
+        // el panel del chat (310 px) para que nada la tape.
+        Positioned(
+          top: _viewMode.is3D ? (provider.trackingStopped ? 60 : 12) + 70 : 0,
+          left: 0,
+          right: 0,
+          bottom: _viewMode.is3D ? 310 : 0,
+          child: LiveRouteSnapshotBuilder(
+            asRunner: false,
+            clock: _viewMode.is3D,
+            builder: (context, snap) => TrackingViewport(
+              mode: _viewMode,
+              snapshot: snap,
+              controller: _terrain,
+              onBackTo2D: () => _setViewMode(TrackingViewMode.map2d),
+              map2d: FlutterMap(
             mapController: _mapController,
             options: MapOptions(
               initialCenter: runnerLatLng ?? const LatLng(-12.0464, -77.0428),
               initialZoom: 15,
+              onMapReady: () {
+                _mapMounted = true;
+                _centerOnRunner(provider);
+              },
               interactionOptions: const InteractionOptions(
                 flags:
                     InteractiveFlag.pinchZoom |
@@ -376,16 +419,23 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
               },
             ),
             children: [
-              TileLayer(
-                // OSM en el celular, Esri en Flutter Web (ver MapTileCache).
-                urlTemplate: MapTileCache.urlTemplate,
-                userAgentPackageName: MapTileCache.userAgentPackageName,
-                tileProvider: _tiles,
-                maxZoom: 19,
-              ),
+              if (_viewMode.isSatellite)
+                TileLayer(
+                  urlTemplate: MapTileCache.satelliteTemplate,
+                  userAgentPackageName: MapTileCache.userAgentPackageName,
+                  maxZoom: 19,
+                )
+              else
+                TileLayer(
+                  // OSM en el celular, Esri en Flutter Web (ver MapTileCache).
+                  urlTemplate: MapTileCache.urlTemplate,
+                  userAgentPackageName: MapTileCache.userAgentPackageName,
+                  tileProvider: _tiles,
+                  maxZoom: 19,
+                ),
               RichAttributionWidget(
                 attributions: [
-                  TextSourceAttribution(MapTileCache.attribution),
+                  TextSourceAttribution(_viewMode.isSatellite ? MapTileCache.satelliteAttribution : MapTileCache.attribution),
                 ],
               ),
               // Ruta planificada (.gpx del corredor) debajo del recorrido real.
@@ -438,6 +488,21 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
                 ],
               ),
             ],
+          ),
+            ),
+          ),
+        ),
+
+        // Selector de vista, justo sobre el panel del chat.
+        Positioned(
+          left: 12,
+          right: 12,
+          bottom: 318,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: TrackingViewSwitcher(mode: _viewMode, onChanged: _setViewMode),
+            ),
           ),
         ),
 
@@ -525,7 +590,7 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
           ),
 
         // Botón para reanudar el seguimiento del corredor
-        if (!_followRunner && runnerLatLng != null)
+        if (!_followRunner && runnerLatLng != null && !_viewMode.is3D)
           Positioned(
             top: provider.trackingStopped ? 130 : 84,
             right: 12,

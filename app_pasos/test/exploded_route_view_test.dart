@@ -124,7 +124,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('Route3DScreen: acción "Capas" y vuelta al terreno', (tester) async {
+  testWidgets('Route3DScreen: "Vista por capas" y vuelta al terreno', (tester) async {
     final pts = [for (var i = 0; i <= 60; i++) LatLng(-12.10 + i * 0.0003, -77.03 + (i % 7) * 0.0001)];
     final alts = [for (var i = 0; i <= 60; i++) 50.0 + i];
     await tester.pumpWidget(MaterialApp(
@@ -135,10 +135,10 @@ void main() {
     // Sin red: terreno plano → capas sin curvas, con aviso.
     expect(find.text('Desarmar'), findsOneWidget);
     expect(find.textContaining('la maqueta queda plana'), findsOneWidget);
-    await tester.tap(find.byTooltip('Terreno 3D'));
+    await tester.tap(find.byTooltip('Volver al 3D'));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Vuelo'), findsOneWidget);
-    await tester.tap(find.byTooltip('Capas'));
+    expect(find.text('Seguir'), findsOneWidget);
+    await tester.tap(find.byTooltip('Vista por capas'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Separación'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());

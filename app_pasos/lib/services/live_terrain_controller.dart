@@ -10,7 +10,7 @@ import 'package:app_pasos/widgets/route_3d_painter.dart';
 typedef TerrainLoaderFn = Future<Terrain3D> Function(List<LatLng> route, {required bool withTexture});
 
 /// Terreno + escena 3D del tracking en vivo, compartidos por las vistas
-/// "3D" y "Capas".
+/// "3D" y "Seguir".
 ///
 /// - Carga el terreno con un recuadro holgado (padding 0,6, ≥ 1500 m) y lo
 ///   recarga solo si el último punto sale del 80 % interior.
@@ -47,6 +47,7 @@ class LiveTerrainController extends ChangeNotifier {
 
   List<LatLng> _pts = const [];
   List<double?> _alts = const [];
+  List<DateTime?> _times = const [];
   (int, double, double)? _builtSig;
   DateTime? _lastBuild;
   Timer? _pending;
@@ -56,7 +57,16 @@ class LiveTerrainController extends ChangeNotifier {
 
   Terrain3D? get terrain => _terrain;
   Scene3D? get scene => _scene;
-  ContourBands? get bands => _bands;
+  /// Curvas de nivel (vista por capas): se calculan al pedirlas, una vez
+  /// por terreno.
+  ContourBands? get bands {
+    final t = _terrain;
+    if (t == null) return null;
+    final scene = _scene;
+    return _bands ??= t.realElevation
+        ? ContourBands.fromGrid(t.heights, t.n)
+        : (scene == null ? null : ContourBands.flat(base: scene.minAltitude));
+  }
   bool get loading => _loading;
   String? get error => _error;
 
@@ -81,13 +91,14 @@ class LiveTerrainController extends ChangeNotifier {
   void retry() {
     _error = null;
     _needsReload = true;
-    update(_pts, _alts);
+    update(_pts, _alts, times: _times);
   }
 
-  void update(List<LatLng> pts, List<double?> alts) {
+  void update(List<LatLng> pts, List<double?> alts, {List<DateTime?> times = const []}) {
     if (_disposed) return;
     _pts = pts;
     _alts = alts;
+    _times = times;
     if (pts.length < 2) return;
     if (_loading) return; // al terminar la carga se arma con lo último
     final t = _terrain;
@@ -121,7 +132,7 @@ class LiveTerrainController extends ChangeNotifier {
       }
       final old = _terrain;
       _terrain = terrain;
-      _bands = terrain.realElevation ? ContourBands.fromGrid(terrain.heights, terrain.n) : null;
+      _bands = null;
       _loading = false;
       _build();
       old?.dispose();
@@ -154,10 +165,8 @@ class LiveTerrainController extends ChangeNotifier {
   void _build() {
     final t = _terrain;
     if (t == null || _pts.length < 2) return;
-    final scene = Scene3D.build(t, _pts, gpsAltitudes: _alts);
+    final scene = Scene3D.build(t, _pts, gpsAltitudes: _alts, times: _times.length == _pts.length ? _times : null);
     _scene = scene;
-    // Sin relieve real: maqueta plana a la altura mínima de la ruta.
-    _bands ??= ContourBands.flat(base: scene.minAltitude);
     _builtSig = _sig;
     _lastBuild = _now();
     notifyListeners();

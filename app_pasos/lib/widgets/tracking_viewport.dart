@@ -8,16 +8,18 @@ import 'package:app_pasos/models/live_route_snapshot.dart';
 import 'package:app_pasos/models/tracking_view_mode.dart';
 import 'package:app_pasos/providers/tracking_provider.dart';
 import 'package:app_pasos/services/live_terrain_controller.dart';
-import 'package:app_pasos/widgets/exploded_route_view.dart';
 import 'package:app_pasos/widgets/live_follow_3d_view.dart';
 
 /// Arma un [LiveRouteSnapshot] desde el [TrackingProvider]. Para el
 /// espectador refresca el tiempo cada 1 s, solo mientras la carrera sigue.
 class LiveRouteSnapshotBuilder extends StatefulWidget {
   final bool asRunner;
+
+  /// false = sin reloj de 1 s (p. ej. mientras se ve el mapa 2D).
+  final bool clock;
   final Widget Function(BuildContext context, LiveRouteSnapshot snapshot) builder;
 
-  const LiveRouteSnapshotBuilder({super.key, required this.asRunner, required this.builder});
+  const LiveRouteSnapshotBuilder({super.key, required this.asRunner, this.clock = true, required this.builder});
 
   @override
   State<LiveRouteSnapshotBuilder> createState() => _LiveRouteSnapshotBuilderState();
@@ -36,7 +38,7 @@ class _LiveRouteSnapshotBuilderState extends State<LiveRouteSnapshotBuilder> {
   Widget build(BuildContext context) {
     final p = context.watch<TrackingProvider>();
     final snap = widget.asRunner ? LiveRouteSnapshot.runner(p) : LiveRouteSnapshot.spectator(p);
-    final needsClock = !widget.asRunner && snap.isLive;
+    final needsClock = widget.clock && !widget.asRunner && snap.isLive;
     if (needsClock && _clock == null) {
       _clock = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() {});
@@ -49,8 +51,9 @@ class _LiveRouteSnapshotBuilderState extends State<LiveRouteSnapshotBuilder> {
   }
 }
 
-/// Dibuja la vista elegida: el mapa 2D que pase la pantalla (sin tocarlo),
-/// el 3D de seguimiento o las capas. Mientras carga el terreno muestra
+/// Dibuja la vista elegida: el mapa 2D que pase la pantalla (calles o
+/// satélite, lo decide la pantalla), la maqueta 3D o el 3D siguiendo al
+/// corredor (misma escena, distinta cámara). Mientras carga el terreno muestra
 /// "Construyendo el terreno…"; si falla, un aviso y "Volver a 2D".
 class TrackingViewport extends StatefulWidget {
   final TrackingViewMode mode;
@@ -96,10 +99,10 @@ class _TrackingViewportState extends State<TrackingViewport> {
   /// Pasa los puntos al controller después del frame (update puede notificar).
   void _feed() {
     if (!widget.mode.is3D) return;
-    widget.controller.withTexture = widget.mode == TrackingViewMode.follow3d;
+    widget.controller.withTexture = true;
     final snap = widget.snapshot;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.mode.is3D) widget.controller.update(snap.points, snap.altitudes);
+      if (mounted && widget.mode.is3D) widget.controller.update(snap.points, snap.altitudes, times: snap.times);
     });
   }
 
@@ -112,29 +115,19 @@ class _TrackingViewportState extends State<TrackingViewport> {
         listenable: widget.controller,
         builder: (context, _) {
           final c = widget.controller;
-          final scene = c.scene, bands = c.bands;
+          final scene = c.scene;
           if (c.error != null && scene == null) return _error(c.error!);
-          if (scene == null || bands == null) {
+          if (scene == null) {
             return _status(c.waiting ? 'Esperando el recorrido…' : 'Construyendo el terreno…', spinner: !c.waiting);
           }
           final snap = widget.snapshot;
-          return switch (widget.mode) {
-            TrackingViewMode.follow3d => LiveFollow3DView(
-                scene: scene,
-                snapshot: snap,
-                compact: widget.compact,
-                onExpand: widget.onExpand,
-              ),
-            _ => ExplodedRouteView(
-                scene: scene,
-                bands: bands,
-                stats: snap.stats,
-                live: snap.isLive,
-                nowLabel: snap.nowLabel,
-                compact: widget.compact,
-                onExpand: widget.onExpand,
-              ),
-          };
+          return LiveFollow3DView(
+            scene: scene,
+            snapshot: snap,
+            follow: widget.mode == TrackingViewMode.follow3d,
+            compact: widget.compact,
+            onExpand: widget.onExpand,
+          );
         },
       ),
     );

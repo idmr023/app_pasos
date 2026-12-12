@@ -20,7 +20,8 @@ import 'package:app_pasos/utils/gpx.dart';
 import 'package:app_pasos/utils/gpx_picker.dart';
 import 'package:app_pasos/utils/gps_simulator.dart';
 import 'package:app_pasos/widgets/pocket_lock_overlay.dart';
-import 'package:app_pasos/widgets/runner_route_map.dart';
+import 'package:app_pasos/models/live_route_snapshot.dart';
+import 'package:app_pasos/widgets/runner_map_views.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:app_pasos/config/http_client.dart';
@@ -138,6 +139,8 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
     final localDistance = provider.currentDistance;
     final localElapsed = provider.elapsedTime;
     final routePoints = List<LatLng>.of(provider.routePoints);
+    // Mismo filtro que routePoints: alineados para colorear por ritmo en 3D.
+    final routeTimes = LiveRouteSnapshot.timesOf(provider.locations);
     // Fallback del recap de ánimos si el cierre en backend falla.
     final localCheers = <String, dynamic>{
       'total': provider.cheersTotal,
@@ -196,6 +199,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
         avgPace: avgPace,
         avgSpeed: avgSpeed,
         routePoints: routePoints,
+        routeTimes: routeTimes,
         cheers:
             serverStats?['cheers'] is Map
                 ? Map<String, dynamic>.from(serverStats!['cheers'] as Map)
@@ -307,6 +311,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
     required double avgPace,
     required double avgSpeed,
     List<LatLng> routePoints = const [],
+    List<DateTime?> routeTimes = const [],
     Map<String, dynamic>? cheers,
   }) async {
     if (!mounted) return;
@@ -390,6 +395,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
                       builder: (_) => Route3DScreen(
                         roomCode: widget.roomCode,
                         points: routePoints,
+                        times: routeTimes.length == routePoints.length ? routeTimes : null,
                         stats: Route3DStats(
                           title: 'Mi carrera',
                           date: DateTime.now().subtract(elapsed),
@@ -854,8 +860,9 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: SizedBox(
             height: mapHeight,
-            child: RunnerRouteMap(
+            child: RunnerMapViews(
               provider: provider,
+              compact: true,
               onExpand: _openFullMap,
             ),
           ),
@@ -1199,12 +1206,12 @@ class _FullRunnerMapScreen extends StatelessWidget {
           return Stack(
             children: [
               Positioned.fill(
-                child: RunnerRouteMap(provider: p),
+                child: RunnerMapViews(provider: p),
               ),
               Positioned(
                 left: 12,
                 right: 60,
-                bottom: 40,
+                top: 12,
                 child: Card(
                   color: AppTheme.surface.withValues(alpha: 0.92),
                   child: Padding(

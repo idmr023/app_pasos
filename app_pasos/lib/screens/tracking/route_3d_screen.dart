@@ -18,9 +18,11 @@ import 'package:app_pasos/utils/run_analysis.dart';
 import 'package:app_pasos/utils/terrain_3d.dart';
 import 'package:app_pasos/widgets/exploded_route_view.dart';
 import 'package:app_pasos/widgets/route_3d_painter.dart';
+import 'package:app_pasos/widgets/route_color_controls.dart';
 
 /// Vista inicial de [Route3DScreen]: terreno 3D (vuelo) o capas.
 enum Route3DViewMode { terrain, layers }
+
 
 /// Recorrido en 3D sobre el terreno real: girar (arrastrar), acercar
 /// (pellizcar), vuelo animado sobre la ruta, exageración del relieve, estilo
@@ -34,6 +36,9 @@ class Route3DScreen extends StatefulWidget {
 
   /// Altitud del GPS por punto (opcional): respaldo si no hay relieve real.
   final List<double?>? altitudes;
+
+  /// Hora de cada punto (opcional): habilita el color por ritmo.
+  final List<DateTime?>? times;
   final Route3DStats stats;
 
   /// Código de la carrera: habilita "Video para Reels/TikTok" (lo graba el
@@ -47,6 +52,7 @@ class Route3DScreen extends StatefulWidget {
     super.key,
     required this.points,
     this.altitudes,
+    this.times,
     required this.stats,
     this.roomCode,
     this.initialMode = Route3DViewMode.terrain,
@@ -63,6 +69,7 @@ class Route3DScreen extends StatefulWidget {
       Route3DScreen(
         points: run.points.map((p) => p.latLng).toList(),
         altitudes: run.points.map((p) => p.altitude).toList(),
+        times: run.points.map<DateTime?>((p) => p.time).toList(),
         stats: Route3DStats(title: title, date: date, distanceKm: run.distanceKm, duration: run.duration),
         roomCode: roomCode,
         initialMode: initialMode,
@@ -81,7 +88,7 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
   Camera3D _camAtGestureStart = const Camera3D();
   double _exaggeration = 2;
   bool _satellite = true;
-  bool _autoRotate = false;
+  RouteColorMode _colorMode = RouteColorMode.uniform;
   bool _busy = false;
 
   // Vista por capas: bandas de curvas de nivel calculadas una sola vez.
@@ -94,16 +101,17 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
   Duration _lastTick = Duration.zero;
   double _progress = 1;
   bool _flying = false;
-  static const _flightSeconds = 12.0;
-  static const _settleSeconds = 1.8;
+  double _flightSeconds = 12;
+  double _viewMeters = 500;
+  static const _settleSeconds = 2.2;
   double? _settle; // 0–1 mientras la cámara vuelve a la vista general
   Camera3D _settleFrom = const Camera3D();
 
   @override
   void initState() {
     super.initState();
+    // El ticker corre solo durante el vuelo y el regreso a la vista general.
     _ticker = createTicker(_onTick);
-    if (!_layers) _ticker.start();
     _load();
   }
 
@@ -126,7 +134,10 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
         terrain.dispose();
         return;
       }
-      final scene = Scene3D.build(terrain, widget.points, gpsAltitudes: widget.altitudes);
+      final scene = Scene3D.build(terrain, widget.points, gpsAltitudes: widget.altitudes, times: widget.times);
+      final plan = flightPlanFor(scene.distanceMeters);
+      _flightSeconds = plan.seconds;
+      _viewMeters = plan.viewMeters;
       setState(() {
         _terrain = terrain;
         _scene = scene;
@@ -140,6 +151,8 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
     }
   }
 
+  Camera3D _chase(double progress) => chaseCamera(_scene!, progress, exaggeration: _exaggeration, viewMeters: _viewMeters);
+
   void _onTick(Duration elapsed) {
     final dt = (elapsed - _lastTick).inMicroseconds / 1e6;
     _lastTick = elapsed;
@@ -147,17 +160,8 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
     var changed = false;
     if (_flying) {
       _progress = math.min(1, _progress + dt / _flightSeconds);
-      final want = chaseCamera(_scene!, _progress, exaggeration: _exaggeration);
-      // Suavizado: el punto de mira sigue rápido al corredor, el giro va más
-      // lento para no marear en las curvas.
-      final a = 1 - math.exp(-dt * 6);
-      final b = 1 - math.exp(-dt * 2.5);
-      final moved = Camera3D.lerp(_cam, want, b);
-      _cam = moved.copyWith(
-        tx: _cam.tx + (want.tx - _cam.tx) * a,
-        ty: _cam.ty + (want.ty - _cam.ty) * a,
-        tz: _cam.tz + (want.tz - _cam.tz) * a,
-      );
+      // Rumbo suave y con giro limitado: no bambolea de lado a lado.
+      _cam = followCamera(_cam, _chase(_progress), dt);
       if (_progress >= 1) {
         _flying = false;
         _settle = 0;
@@ -165,13 +169,14 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
       }
       changed = true;
     } else if (_settle != null) {
+      // Al llegar a la meta se aleja a la vista general, mirando igual.
       _settle = math.min(1, _settle! + dt / _settleSeconds);
       final t = Curves.easeInOutCubic.transform(_settle!);
       _cam = Camera3D.lerp(_settleFrom, Camera3D(yaw: _settleFrom.yaw), t);
-      if (_settle! >= 1) _settle = null;
-      changed = true;
-    } else if (_autoRotate) {
-      _cam = _cam.copyWith(yaw: _cam.yaw + dt * 0.18);
+      if (_settle! >= 1) {
+        _settle = null;
+        _ticker.stop();
+      }
       changed = true;
     }
     if (changed) setState(() {});
@@ -184,8 +189,10 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
       _flying = true;
       _settle = null;
       // Arranca ya detrás del corredor, en la salida.
-      _cam = chaseCamera(_scene!, 0, exaggeration: _exaggeration);
+      _cam = _chase(0);
     });
+    _lastTick = Duration.zero;
+    if (!_ticker.isActive) _ticker.start();
   }
 
   ContourBands _bandsFor(Scene3D scene) => _bands ??= scene.terrain.realElevation
@@ -199,13 +206,9 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
       _layers = !_layers;
       if (_layers) {
         _flying = false;
-        _autoRotate = false;
         _settle = null;
         _progress = 1;
         _ticker.stop();
-      } else {
-        _lastTick = Duration.zero;
-        _ticker.start();
       }
     });
   }
@@ -214,9 +217,9 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
 
   void _onScaleStart(ScaleStartDetails d) {
     _camAtGestureStart = _cam;
-    if (_autoRotate || _flying || _settle != null) {
+    if (_flying || _settle != null) {
+      _ticker.stop();
       setState(() {
-        _autoRotate = false;
         _flying = false;
         _settle = null;
         _progress = 1;
@@ -228,7 +231,7 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
     setState(() {
       if (d.pointerCount >= 2) {
         _cam = _cam.copyWith(
-          zoom: (_camAtGestureStart.zoom * d.scale).clamp(0.6, 3.5),
+          zoom: (_camAtGestureStart.zoom * d.scale).clamp(0.6, 60.0),
           yaw: _camAtGestureStart.yaw + d.rotation,
         );
       } else {
@@ -241,6 +244,7 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
   }
 
   void _resetCamera() {
+    _ticker.stop();
     setState(() {
       _cam = const Camera3D();
       _progress = 1;
@@ -261,6 +265,7 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
         camera: _cam,
         exaggeration: _exaggeration,
         satellite: _satellite,
+        colorMode: _colorMode,
         stats: widget.stats,
         kind: kind,
       );
@@ -340,7 +345,7 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
                 _ShareOption(
                   icon: Icons.movie_creation_outlined,
                   title: 'Video para Reels / TikTok',
-                  subtitle: 'Sobrevuelo 3D vertical de 11 s. Se graba en el navegador y luego lo compartes o descargas.',
+                  subtitle: 'Sobrevuelo 3D vertical de todo el recorrido (15–30 s). Se arma en el navegador y luego lo compartes o descargas.',
                   onShare: () {
                     Navigator.pop(ctx);
                     _openVideo();
@@ -379,11 +384,12 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
         backgroundColor: Colors.transparent,
         title: Text(widget.stats.title, overflow: TextOverflow.ellipsis),
         actions: [
-          IconButton(
-            tooltip: _layers ? 'Terreno 3D' : 'Capas',
-            icon: Icon(_layers ? Icons.threed_rotation : Icons.layers_outlined),
-            onPressed: scene == null ? null : _toggleLayers,
-          ),
+          if (_layers)
+            IconButton(
+              tooltip: 'Volver al 3D',
+              icon: const Icon(Icons.threed_rotation),
+              onPressed: _toggleLayers,
+            ),
           if (!_layers)
             IconButton(
               tooltip: _satellite ? 'Ver relieve' : 'Ver satélite',
@@ -395,6 +401,13 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
               tooltip: 'Compartir o guardar',
               icon: const Icon(Icons.ios_share),
               onPressed: scene == null ? null : _openShareSheet,
+            ),
+          // Capas (curvas de nivel): vista extra solo para la carrera terminada.
+          if (!_layers)
+            IconButton(
+              tooltip: 'Vista por capas',
+              icon: const Icon(Icons.layers_outlined),
+              onPressed: scene == null ? null : _toggleLayers,
             ),
         ],
       ),
@@ -460,6 +473,7 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
                   exaggeration: _exaggeration,
                   progress: _progress,
                   satellite: _satellite,
+                  colorMode: _colorMode,
                 ),
                 size: Size.infinite,
               ),
@@ -502,32 +516,8 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
               ),
             ),
           ),
-        // Leyenda de pendientes.
-        Positioned(
-          left: 12,
-          bottom: 8,
-          child: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(10)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final (color, label) in GradeColors.legend)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 1.5),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(width: 14, height: 4, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
-                        const SizedBox(width: 6),
-                        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10)),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
+        // Leyenda del color elegido (nada en uniforme).
+        Positioned(left: 12, bottom: 8, child: RouteColorLegend(scene: scene, mode: _colorMode)),
         Positioned(
           right: 10,
           bottom: 8,
@@ -599,15 +589,16 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
                   child: OutlinedButton.icon(
                     onPressed: _flying ? null : _startFlight,
                     icon: const Icon(Icons.play_arrow_rounded),
-                    label: const Text('Vuelo'),
+                    label: const Text('Seguir'),
                   ),
                 ),
                 const SizedBox(width: 8),
-                IconButton.filledTonal(
-                  tooltip: _autoRotate ? 'Detener giro' : 'Girar solo',
-                  onPressed: () => setState(() => _autoRotate = !_autoRotate),
-                  icon: Icon(_autoRotate ? Icons.pause_circle_outline : Icons.threesixty),
+                RouteColorChip(
+                  mode: _colorMode,
+                  hasPace: scene.routePaceColors != null,
+                  onChanged: (m) => setState(() => _colorMode = m),
                 ),
+                const SizedBox(width: 4),
                 IconButton.filledTonal(
                   tooltip: 'Restablecer vista',
                   onPressed: _resetCamera,

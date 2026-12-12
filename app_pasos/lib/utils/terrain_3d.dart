@@ -246,7 +246,9 @@ class TerrainLoader {
   }
 
   static Future<ui.Image?> _loadTexture(TerrainBounds b, http.Client? client) async {
-    final z = pickZoom(b, maxZoom: 17, maxTiles: 25);
+    // 36 teselas y hasta 3072 px: la cámara de seguimiento va de cerca y
+    // con menos resolución el satélite se veía borroso.
+    final z = pickZoom(b, maxZoom: 17, maxTiles: 36);
     final r = tileRange(b, z);
     final images = <String, ui.Image>{};
     final futures = <Future<void>>[];
@@ -269,8 +271,8 @@ class TerrainLoader {
     final right = lngToTileX(b.east, z) * 256;
     final top = latToTileY(b.north, z) * 256;
     final bottom = latToTileY(b.south, z) * 256;
-    final w = (right - left).round().clamp(64, 2048);
-    final h = (bottom - top).round().clamp(64, 2048);
+    final w = (right - left).round().clamp(64, 3072);
+    final h = (bottom - top).round().clamp(64, 3072);
     final sx = w / (right - left), sy = h / (bottom - top);
 
     final rec = ui.PictureRecorder();

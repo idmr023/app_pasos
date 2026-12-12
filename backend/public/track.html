@@ -8,7 +8,17 @@
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100dvh; font-family: system-ui, sans-serif; background: #0b0f1a; color: #fff; }
-    #map { height: 60dvh; min-height: 320px; width: 100%; }
+    #mapWrap { position: relative; height: 60dvh; min-height: 320px; width: 100%; }
+    #mapWrap.full { position: fixed; inset: 0; height: auto; z-index: 3000; }
+    #map { height: 100%; width: 100%; }
+    /* Selector de vistas (igual que en la app): Mapa | Satélite | 3D | Seguir */
+    .views { position: absolute; top: 10px; right: 10px; z-index: 1200; display: flex; background: rgba(11,15,26,.86);
+             border: 1px solid #2a3150; border-radius: 999px; padding: 3px; gap: 2px; }
+    .views button { background: none; padding: 6px 10px; border-radius: 999px; font-size: 12px; color: #cfd3e6; font-weight: 600; }
+    .views button.on { background: #ff6b35; color: #fff; }
+    .fab { position: absolute; left: 10px; top: 10px; z-index: 1200; width: 34px; height: 34px; padding: 0; border-radius: 10px;
+           background: rgba(11,15,26,.86); border: 1px solid #2a3150; font-size: 16px; }
+    .leaflet-top.leaflet-left { top: 46px; }
     .bar { padding: 10px 14px; background: #12172b; display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
     .stat { font-size: 14px; }
     .stat b { color: #ff6b35; }
@@ -70,22 +80,26 @@
     #sosBanner { position: fixed; top: 0; left: 0; right: 0; z-index: 4000; background: #b91c1c; color: #fff; font-weight: 700; padding: 12px 16px; display: flex; gap: 12px; align-items: center; justify-content: space-between; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
     #sosBanner[hidden] { display: none; }
     #sosBanner a { color: #fff; background: rgba(255,255,255,.2); padding: 6px 10px; border-radius: 8px; text-decoration: none; white-space: nowrap; }
-    #v3d { position: fixed; inset: 0; z-index: 3000; background: #0b1022; display: flex; flex-direction: column; }
+    #v3d { position: absolute; inset: 0; z-index: 1100; background: #0b1022; display: flex; flex-direction: column; }
     #v3d[hidden] { display: none; }
-    #v3dTop { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
-    #v3dTop .t { flex: 1; font-weight: 800; }
     #v3dCanvasWrap { flex: 1; position: relative; min-height: 0; }
     #v3dCanvasWrap canvas { width: 100% !important; height: 100% !important; display: block; touch-action: none; }
     #v3dMsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #aab; text-align: center; padding: 20px; }
-    #v3dBottom { padding: 10px 12px 14px; background: #141a2e; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    #v3dBottom { padding: 8px 10px; background: #141a2e; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     #v3dBottom label { font-size: 12px; color: #aab; display: flex; align-items: center; gap: 6px; flex: 1 1 100%; }
+    #v3dBottom button, #v3dBottom select { padding: 7px 10px; font-size: 13px; }
+    #v3dBottom select { background: #232a45; color: #fff; border: none; border-radius: 6px; font-weight: 600; }
+    .endedOnly { display: none; }
+    body.ended .endedOnly { display: inline-block; }
+    [hidden] { display: none !important; }
     #v3dBottom input[type=range] { flex: 1; }
-    .legend { position: absolute; left: 10px; bottom: 10px; font-size: 10px; background: rgba(0,0,0,.45); padding: 6px 8px; border-radius: 8px; line-height: 1.6; }
+    .legend { position: absolute; left: 10px; bottom: 10px; z-index: 2; font-size: 10px; background: rgba(0,0,0,.45); padding: 6px 8px; border-radius: 8px; line-height: 1.6; }
     .legend i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
     .attr { position: absolute; right: 8px; bottom: 6px; font-size: 9px; color: #889; text-align: right; }
 
     @media (max-width: 600px) {
-      #map { height: 55dvh; min-height: 280px; }
+      #mapWrap { height: 55dvh; min-height: 280px; }
+      .views button { padding: 6px 8px; }
       .bar { gap: 6px 12px; padding: 9px 12px; }
       .stat { flex: 1 1 42%; font-size: 12px; }
       .chat { min-height: 45dvh; }
@@ -139,7 +153,34 @@
       <button id="open3dBtn">🏔️ Ver en 3D</button>
     </div>
   </div>
-  <div id="map"></div>
+  <div id="mapWrap">
+    <div id="map"></div>
+    <div id="v3d" hidden>
+      <div id="v3dCanvasWrap">
+        <div id="v3dMsg">Construyendo el terreno en 3D…</div>
+        <div class="legend" id="legend" hidden></div>
+        <div class="attr">Relieve: AWS Terrain Tiles<br />Imágenes © Esri</div>
+      </div>
+      <div id="v3dBottom">
+        <label>Relieve <input type="range" id="exag" min="1" max="5" step="0.1" value="2" /> <b id="exagVal">×2.0</b></label>
+        <button class="ghost" id="flyBtn">🎥 Seguir</button>
+        <select id="colorMode" aria-label="Color de la ruta">
+          <option value="uniform">Color: Uniforme</option>
+          <option value="pace">Color: Ritmo</option>
+          <option value="grade">Color: Pendiente</option>
+        </select>
+        <button id="storyBtn" class="endedOnly">📸 Historia</button>
+        <button id="videoBtn" class="endedOnly">🎬 Video</button>
+      </div>
+    </div>
+    <div class="views" id="views" role="tablist" aria-label="Vista">
+      <button data-view="map" class="on" title="Mapa de calles">🗺️ Mapa</button>
+      <button data-view="sat" title="Imagen satelital">🛰️ Satélite</button>
+      <button data-view="3d" title="Maqueta 3D con relieve">🏔️ 3D</button>
+      <button data-view="follow" title="Cámara detrás del corredor">🎥 Seguir</button>
+    </div>
+    <button class="fab" id="fullBtn" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
+  </div>
   <div class="cheers" id="cheers">
     <div class="energy" id="energy">Energía del público: aún sin ánimos</div>
     <div class="pubar" id="pubar"></div>
@@ -154,31 +195,6 @@
     </div>
   </div>
 
-  <div id="v3d" hidden>
-    <div id="v3dTop">
-      <div class="t" id="v3dTitle">Recorrido en 3D</div>
-      <button class="ghost" id="v3dClose">✕</button>
-    </div>
-    <div id="v3dCanvasWrap">
-      <div id="v3dMsg">Construyendo el terreno en 3D…</div>
-      <div class="legend">
-        <div><i style="background:#4ade80"></i>Llano</div>
-        <div><i style="background:#ffd60a"></i>Subida suave</div>
-        <div><i style="background:#ff9500"></i>Subida</div>
-        <div><i style="background:#ff3b30"></i>Subida fuerte</div>
-        <div><i style="background:#38bdf8"></i>Bajada</div>
-      </div>
-      <div class="attr">Relieve: AWS Terrain Tiles<br />Imágenes © Esri</div>
-    </div>
-    <div id="v3dBottom">
-      <label>Relieve <input type="range" id="exag" min="1" max="5" step="0.1" value="2" /> <b id="exagVal">×2.0</b></label>
-      <button class="ghost" id="flyBtn">▶ Vuelo</button>
-      <button class="ghost" id="rotBtn">🔄 Giro</button>
-      <button id="storyBtn">📸 Historia</button>
-      <button id="videoBtn">🎬 Video</button>
-    </div>
-  </div>
-
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
   <script>
@@ -186,9 +202,46 @@
     document.getElementById('code').textContent = code;
 
     const map = L.map('map').setView([-12.0464, -77.0428], 13);
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, OpenStreetMap contributors'
-    }).addTo(map);
+    const baseLayers = {
+      map: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, OpenStreetMap contributors', maxZoom: 19
+      }),
+      sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Imágenes &copy; Esri, Maxar, Earthstar Geographics', maxZoom: 19
+      }),
+    };
+    baseLayers.map.addTo(map);
+
+    // ───────── Vistas: Mapa | Satélite | 3D | Seguir (mismas que en la app) ─────────
+    // 3D = maqueta con relieve para girar; Seguir = cámara detrás del corredor
+    // (en vivo va con la punta; terminada, repite el recorrido).
+    let currentView = 'map';
+    function setView(v, restart) {
+      if (!['map', 'sat', '3d', 'follow'].includes(v)) v = 'map';
+      const same = v === currentView;
+      currentView = v;
+      localStorage.setItem('trackView', v);
+      document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+      if (v === 'map' || v === 'sat') {
+        if (window.close3D) window.close3D();
+        const other = v === 'map' ? 'sat' : 'map';
+        if (map.hasLayer(baseLayers[other])) map.removeLayer(baseLayers[other]);
+        if (!map.hasLayer(baseLayers[v])) baseLayers[v].addTo(map);
+        setTimeout(() => map.invalidateSize(), 0);
+        return;
+      }
+      if (same && !restart && v === '3d') return;
+      const go = () => window.open3D ? window.open3D(v) : setTimeout(go, 200); // el módulo 3D puede cargar después
+      go();
+    }
+    window.setView = setView;
+    document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view, true)));
+    document.getElementById('fullBtn').addEventListener('click', () => {
+      const w = document.getElementById('mapWrap');
+      w.classList.toggle('full');
+      document.getElementById('fullBtn').textContent = w.classList.contains('full') ? '✕' : '⛶';
+      setTimeout(() => { map.invalidateSize(); if (window.resize3D) window.resize3D(); }, 0);
+    });
 
     const route = [];       // [[lat, lng]]
     const routeAlt = [];    // altitud GPS por punto (o null)
@@ -329,6 +382,7 @@
       if (!marker) { marker = L.marker(last).addTo(map); map.setView(last, 15); }
       else marker.setLatLng(last);
       updateRemaining(last[0], last[1]);
+      if (window.on3DPoints) window.on3DPoints();
     }
 
     function appendMessage(d) {
@@ -421,6 +475,7 @@
       s.on('routeUpdated', (d) => setPlanned(d && d.route));
       s.on('trackingResumed', () => {
         activityEnded = false;
+        document.body.classList.remove('ended');
         document.getElementById('stoppedBanner').style.display = 'none';
         document.getElementById('summary').hidden = true;
         document.getElementById('inputrow').hidden = false;
@@ -547,6 +602,8 @@
     }
     function markEnded(totalDistance) {
       activityEnded = true;
+      document.body.classList.add('ended');
+      if (window.on3DEnded) window.on3DEnded();
       document.getElementById('pubar').hidden = true;
       const b = document.getElementById('stoppedBanner');
       b.style.display = 'block';
@@ -561,6 +618,7 @@
     let replayTimer = null;
     document.getElementById('replayBtn').addEventListener('click', () => {
       if (route.length < 2) return;
+      if (currentView === '3d' || currentView === 'follow') { setView('follow', true); return; }
       cancelAnimationFrame(replayTimer);
       map.fitBounds(L.polyline(route).getBounds(), { padding: [20, 20] });
       const t0 = performance.now(), dur = 8000;
@@ -574,11 +632,12 @@
       replayTimer = requestAnimationFrame(step);
     });
     document.getElementById('open3dBtn').addEventListener('click', () => {
-      if (window.open3D) window.open3D();
+      setView('3d', true);
+      document.getElementById('mapWrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
 
     // Para el módulo 3D.
-    window.trackData = { route, routeAlt, runStats, get sessionInfo() { return sessionInfo; }, drawProfile, fmtDuration, fmtPace };
+    window.trackData = { code, route, routeAlt, routeTimes, runStats, get sessionInfo() { return sessionInfo; }, get ended() { return activityEnded; }, drawProfile, fmtDuration, fmtPace };
 
     // Cargar historial via REST
     // Todo el recorrido (muestreado) para carreras largas.
@@ -623,6 +682,14 @@
         }
       }).catch(() => {});
 
+    // La última vista elegida se recuerda (3D/Seguir, cuando ya hay recorrido).
+    historyReady.then(() => {
+      const saved = localStorage.getItem('trackView');
+      if (location.hash === '#video') return;
+      if (saved === 'sat') setView('sat');
+      else if ((saved === '3d' || saved === 'follow') && route.length >= 2) setView(saved);
+    });
+
     // Arranque: con nombre guardado se entra directo; si no, se pide.
     if (guestName) {
       document.getElementById('gate').hidden = true;
@@ -633,9 +700,11 @@
     }
   </script>
 
-  <!-- Vista 3D (three.js): relieve real (AWS Terrain Tiles) + satélite (Esri),
-       ruta coloreada por pendiente, vuelo y "historia" 9:16 descargable.
-       Misma idea que lib/widgets/route_3d_painter.dart en la app. -->
+  <!-- Vistas 3D (three.js): relieve real (AWS Terrain Tiles) + satélite (Esri).
+       "3D" = maqueta para girar; "Seguir" = cámara detrás del corredor (en
+       vivo sigue la punta; con la carrera terminada repite el recorrido).
+       Misma lógica que lib/widgets/route_3d_painter.dart en la app:
+       encuadre en metros, rumbo de una ventana larga y giro limitado. -->
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -647,6 +716,7 @@
     const mPerLng = lat => 111320 * Math.cos(lat * Math.PI / 180);
     const tileX = (lng, z) => (lng + 180) / 360 * 2 ** z;
     const tileY = (lat, z) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
     function squareBounds(pts) {
       let a = 90, b = -90, c = 180, d = -180;
@@ -702,106 +772,165 @@
       }
       return out;
     }
+
+    // ── Colores de la ruta: uniforme (por defecto), ritmo o pendiente ──
+    const UNIFORM = 0xff6b35;
     function gradeColor(g) {
       if (g >= 0.08) return 0xff3b30; if (g >= 0.04) return 0xff9500; if (g >= 0.015) return 0xffd60a;
       if (g > -0.015) return 0x4ade80; if (g > -0.06) return 0x38bdf8; return 0x818cf8;
     }
-    const gradeCss = g => '#' + gradeColor(g).toString(16).padStart(6, '0');
+    const hex = c => '#' + c.toString(16).padStart(6, '0');
+    const PACE_STOPS = [0x22c55e, 0xa3e635, 0xfacc15, 0xf97316, 0xef4444].map(c => new THREE.Color(c));
+    // t: 0 = lo más rápido de la carrera, 1 = lo más lento (= PaceColors de la app).
+    function paceColor(t) {
+      const x = clamp(t, 0, 1) * (PACE_STOPS.length - 1);
+      const i = Math.min(PACE_STOPS.length - 2, Math.floor(x));
+      return PACE_STOPS[i].clone().lerp(PACE_STOPS[i + 1], x - i).getHex();
+    }
+    // Ritmo (s/km) de cada punto en ±win m; null sin tiempos suficientes.
+    function pacesAlong(cum, times, win = 120) {
+      const n = cum.length;
+      if (times.length !== n || n < 2 || times.filter(Boolean).length < n * 0.8) return null;
+      const out = new Array(n).fill(NaN);
+      let a = 0, b = 0;
+      for (let i = 0; i < n; i++) {
+        while (a < i && cum[i] - cum[a] > win) a++;
+        if (b < i) b = i;
+        while (b < n - 1 && cum[b] - cum[i] < win) b++;
+        let lo = a, hi = b;
+        while (lo < i && !times[lo]) lo++;
+        while (hi > i && !times[hi]) hi--;
+        const dm = cum[hi] - cum[lo], dt = (times[hi] - times[lo]) / 1000;
+        if (dm > 20 && dt > 0) out[i] = dt / (dm / 1000);
+      }
+      let last = NaN;
+      for (let i = 0; i < n; i++) { if (isFinite(out[i])) last = out[i]; else out[i] = last; }
+      for (let i = n - 1; i >= 0; i--) { if (isFinite(out[i])) last = out[i]; else out[i] = last; }
+      return out.every(isFinite) ? out : null;
+    }
+    const percentile = (arr, p) => { const s = [...arr].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))]; };
+    const fmtSecKm = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
-    let renderer, scene, camera, controls, terrainMesh, routeMesh, state = null, raf = null, flying = null, recording = false, lastVideo = null;
+    // Vuelo: más largo = un poco más de tiempo y la cámara un poco más alta.
+    const flightPlan = m => ({ seconds: clamp(8 + m / 1000 * 0.8, 12, 30), viewMeters: clamp(m * 0.08, 450, 2500) });
+    const LIVE_VIEW_M = 420;
+    const ELEV = 0.72; // inclinación de la cámara de seguimiento (rad sobre el horizonte)
 
-    async function open3D() {
-      const td = window.trackData;
-      if (td.route.length < 2) return;
-      document.getElementById('v3d').hidden = false;
-      const info = td.sessionInfo || {};
-      document.getElementById('v3dTitle').textContent = (info.runner && info.runner.displayName ? `Carrera de ${info.runner.displayName}` : (info.title || 'Recorrido')) + ' · 3D';
-      if (state) { resize(); startFlight(); return; }
-      const msg = document.getElementById('v3dMsg');
-      msg.textContent = 'Construyendo el terreno en 3D…';
-      msg.style.display = 'flex';
+    let renderer, scene, camera, controls, terrainMesh, routeMesh, state = null, raf = null;
+    let recording = false, lastVideo = null, building = null, lastT = 0;
+    let mode3 = '3d';                 // '3d' | 'follow'
+    let anim = null;                  // { kind: 'flight', t, dur, view } | { kind: 'live' } | { kind: 'settle', … }
+    let drawU = 1;
+    let colorMode = localStorage.getItem('trackColor') || 'uniform';
+    const cam = { yaw: null, target: new THREE.Vector3(), dist: 1 };
+    const OVERVIEW = { pos: new THREE.Vector3(-1.9, -2.9, 2.4), target: new THREE.Vector3(0, 0, 0) };
+    const $ = id => document.getElementById(id);
+    const td = () => window.trackData;
+    const isLive = () => !td().ended;
 
-      // Ruta (≤ 600 puntos) y recuadro.
-      const step = Math.max(1, Math.floor(td.route.length / 600));
-      const pts = td.route.filter((_, i) => i % step === 0);
-      if (pts[pts.length - 1] !== td.route[td.route.length - 1]) pts.push(td.route[td.route.length - 1]);
+    // Puntos de la ruta (≤ 600) con su altitud GPS y hora.
+    function sampleRoute() {
+      const t = td(), n = t.route.length;
+      const step = Math.max(1, Math.floor(n / 600));
+      const idx = [];
+      for (let i = 0; i < n; i += step) idx.push(i);
+      if (idx[idx.length - 1] !== n - 1) idx.push(n - 1);
+      return { pts: idx.map(i => t.route[i]), gps: idx.map(i => t.routeAlt[i]), times: idx.map(i => t.routeTimes[i] || null) };
+    }
+
+    async function buildState() {
+      const { pts, gps, times } = sampleRoute();
       const b = squareBounds(pts);
-      const [heights, satCanvas] = await Promise.all([loadHeights(b), mosaic(b, pickZoom(b, 17, 25), SAT, 2048)]);
+      const [heights, satCanvas] = await Promise.all([loadHeights(b), mosaic(b, pickZoom(b, 17, 36), SAT, 3072)]);
       const real = !!heights;
       const m2u = 2 / b.span;
-      const toX = lng => (lng - b.cLng) * mPerLng(b.cLat) * m2u, toY = lat => (lat - b.cLat) * mPerLat * m2u;
-      const sampleH = (lat, lng) => {
-        if (!heights) return 0;
-        const fx = Math.min(N - 1.001, Math.max(0, (lng - b.west) / (b.east - b.west) * (N - 1)));
-        const fy = Math.min(N - 1.001, Math.max(0, (b.north - lat) / (b.north - b.south) * (N - 1)));
-        const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, H = (x, y) => heights[y * N + x];
-        return (H(x0, y0) * (1 - tx) + H(x0 + 1, y0) * tx) * (1 - ty) + (H(x0, y0 + 1) * (1 - tx) + H(x0 + 1, y0 + 1) * tx) * ty;
+      const s = {
+        b, heights, real, m2u, satCanvas, tex: null,
+        toX: lng => (lng - b.cLng) * mPerLng(b.cLat) * m2u,
+        toY: lat => (lat - b.cLat) * mPerLat * m2u,
+        sampleH(lat, lng) {
+          if (!heights) return 0;
+          const fx = clamp((lng - b.west) / (b.east - b.west) * (N - 1), 0, N - 1.001);
+          const fy = clamp((b.north - lat) / (b.north - b.south) * (N - 1), 0, N - 1.001);
+          const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, H = (x, y) => heights[y * N + x];
+          return (H(x0, y0) * (1 - tx) + H(x0 + 1, y0) * tx) * (1 - ty) + (H(x0, y0 + 1) * (1 - tx) + H(x0 + 1, y0 + 1) * tx) * ty;
+        },
       };
-      // Alturas de la ruta: relieve real o, sin él, altitud del GPS.
-      const gps = td.routeAlt.filter((_, i) => i % step === 0);
-      let rh = real ? pts.map(([la, lo]) => sampleH(la, lo)) : gps.map(v => v ?? 0);
-      const cum = [0];
+      setRoute(s, pts, gps, times);
+      const lo = real ? Math.min(...heights) : s.alts[0], hi = real ? Math.max(...heights) : s.alts[1];
+      s.base = lo - Math.max(5, (hi - lo) * 0.05);
+      s.relief = Math.max(1, hi - lo);
+      s.exag = +clamp(0.28 / (s.relief * m2u), 1.3, 4).toFixed(1);
+      if (satCanvas) { s.tex = new THREE.CanvasTexture(satCanvas); s.tex.colorSpace = THREE.SRGBColorSpace; s.tex.anisotropy = 4; }
+      return s;
+    }
+    // Alturas, distancias, pendiente y ritmo de la ruta (se recalcula en vivo).
+    function setRoute(s, pts, gps, times) {
+      s.pts = pts;
+      s.rh = s.real ? pts.map(([la, lo]) => s.sampleH(la, lo)) : gps.map(v => v ?? 0);
+      s.cum = [0];
       for (let i = 1; i < pts.length; i++) {
-        const dx = (pts[i][1] - pts[i - 1][1]) * mPerLng(b.cLat), dy = (pts[i][0] - pts[i - 1][0]) * mPerLat;
-        cum.push(cum[i - 1] + Math.hypot(dx, dy));
+        const dx = (pts[i][1] - pts[i - 1][1]) * mPerLng(s.b.cLat), dy = (pts[i][0] - pts[i - 1][0]) * mPerLat;
+        s.cum.push(s.cum[i - 1] + Math.hypot(dx, dy));
       }
-      const grades = rh.map((h, i) => { let j = i; while (j < rh.length - 1 && cum[j] - cum[i] < 60) j++; const d = cum[j] - cum[i]; return d > 5 ? (rh[j] - h) / d : 0; });
-      const hMin = real ? Math.min(...heights) : Math.min(...rh), hMax = real ? Math.max(...heights) : Math.max(...rh);
-      const base = hMin - Math.max(5, (hMax - hMin) * 0.05);
-      const relief = Math.max(1, hMax - hMin);
-      const autoExag = Math.min(4, Math.max(1.3, 0.28 / (relief * m2u)));
-      state = { b, pts, rh, grades, heights, real, base, m2u, toX, toY, relief, exag: +autoExag.toFixed(1), satCanvas, gain: 0 };
-      state.gain = (() => { let g = 0, ref = rh[0]; for (const h of rh) { if (h - ref >= 3) { g += h - ref; ref = h; } else if (ref - h >= 3) ref = h; } return g; })();
-      state.alts = [Math.min(...rh), Math.max(...rh)];
+      s.meters = Math.max(1, s.cum[s.cum.length - 1]);
+      s.grades = s.rh.map((h, i) => { let j = i; while (j < s.rh.length - 1 && s.cum[j] - s.cum[i] < 60) j++; const d = s.cum[j] - s.cum[i]; return d > 5 ? (s.rh[j] - h) / d : 0; });
+      s.paces = pacesAlong(s.cum, times);
+      s.paceRange = s.paces ? [percentile(s.paces, 0.1), Math.max(percentile(s.paces, 0.1) + 1, percentile(s.paces, 0.9))] : null;
+      s.gain = (() => { let g = 0, ref = s.rh[0]; for (const h of s.rh) { if (h - ref >= 3) { g += h - ref; ref = h; } else if (ref - h >= 3) ref = h; } return g; })();
+      s.alts = [Math.min(...s.rh), Math.max(...s.rh)];
+    }
+    function pointColor(i) {
+      const s = state;
+      if (colorMode === 'grade') return gradeColor(s.grades[i]);
+      if (colorMode === 'pace' && s.paces) return paceColor((s.paces[i] - s.paceRange[0]) / (s.paceRange[1] - s.paceRange[0]));
+      return UNIFORM;
+    }
 
+    function initRenderer() {
       renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
       renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-      document.getElementById('v3dCanvasWrap').prepend(renderer.domElement);
+      $('v3dCanvasWrap').prepend(renderer.domElement);
       scene = new THREE.Scene();
-      camera = new THREE.PerspectiveCamera(40, 1, 0.01, 100);
+      camera = new THREE.PerspectiveCamera(40, 1, 0.002, 100);
       camera.up.set(0, 0, 1);
-      camera.position.set(-2.1, -3.1, 2.5);
+      camera.position.copy(OVERVIEW.pos);
       controls = new OrbitControls(camera, renderer.domElement);
-      // Tocar la maqueta durante el vuelo lo corta y devuelve el control.
-      renderer.domElement.addEventListener('pointerdown', () => { if (flying || settle) stopFlight(); });
       controls.enableDamping = true;
-      controls.autoRotate = false; // sin giro 360° automático (se activa con "Giro")
-      controls.autoRotateSpeed = 1.2;
       controls.maxPolarAngle = Math.PI * 0.47;
-      controls.minDistance = 1;
+      controls.minDistance = 0.04; // de cerca se ve la calle, no solo la maqueta
       controls.maxDistance = 7;
+      // Tocar la maqueta corta la cámara automática y devuelve el control.
+      renderer.domElement.addEventListener('pointerdown', () => { if (anim) stopAnim(); });
+      renderer.domElement.addEventListener('wheel', () => { if (anim) stopAnim(); }, { passive: true });
       scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 0.9));
       const sun = new THREE.DirectionalLight(0xffffff, 1.6);
       sun.position.set(-2, 2, 2.5);
       scene.add(sun);
-      buildMeshes();
-      document.getElementById('exag').value = state.exag;
-      document.getElementById('exagVal').textContent = '×' + state.exag.toFixed(1);
-      msg.style.display = real ? 'none' : 'flex';
-      if (!real) msg.textContent = 'Sin mapa de relieve: el desnivel usa la altitud del GPS.';
-      resize();
-      animate();
-      startFlight();
+      requestAnimationFrame(animate);
     }
 
-    function buildMeshes() {
+    function disposeGroup(g) {
+      if (!g) return;
+      scene.remove(g);
+      g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    }
+    function buildTerrain() {
       const s = state;
-      if (terrainMesh) { scene.remove(terrainMesh); terrainMesh.traverse(o => o.geometry && o.geometry.dispose()); }
-      if (routeMesh) { scene.remove(routeMesh); routeMesh.traverse(o => o.geometry && o.geometry.dispose()); }
+      disposeGroup(terrainMesh);
       const zk = s.m2u * s.exag;
       const group = new THREE.Group();
-      // Terreno
       const geo = new THREE.PlaneGeometry(2, 2, N - 1, N - 1);
       const pos = geo.attributes.position, uv = geo.attributes.uv;
       const colors = new Float32Array(N * N * 3);
       const stops = [[0, [0.11, 0.31, 0.37]], [0.3, [0.18, 0.49, 0.36]], [0.55, [0.56, 0.64, 0.35]], [0.78, [0.61, 0.48, 0.33]], [1, [0.95, 0.94, 0.91]]];
       for (let k = 0; k < N * N; k++) {
-        const i = Math.floor(k / N), j = k % N;
+        const i = Math.floor(k / N);
         const hAbs = s.heights ? s.heights[k] : (s.base + (s.relief * 0.05));
         pos.setZ(k, (hAbs - s.base) * zk);
         const lat = s.b.north - (s.b.north - s.b.south) * i / (N - 1);
         uv.setY(k, 1 - (tileY(lat, 20) - tileY(s.b.north, 20)) / (tileY(s.b.south, 20) - tileY(s.b.north, 20)));
-        const t = Math.min(1, Math.max(0, (hAbs - (s.base)) / s.relief));
+        const t = clamp((hAbs - s.base) / s.relief, 0, 1);
         let c = stops[stops.length - 1][1];
         for (let q = 1; q < stops.length; q++) if (t <= stops[q][0]) { const [t0, c0] = stops[q - 1], [t1, c1] = stops[q], f = (t - t0) / (t1 - t0); c = c0.map((v, n) => v + (c1[n] - v) * f); break; }
         if (s.real && s.heights[k] <= 0.5) c = [0.12, 0.35, 0.54];
@@ -809,11 +938,9 @@
       }
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       geo.computeVertexNormals();
-      const useSat = !!s.satCanvas;
-      const mat = useSat
-        ? new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(s.satCanvas), roughness: 1 })
+      const mat = s.tex
+        ? new THREE.MeshStandardMaterial({ map: s.tex, roughness: 1 })
         : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
-      if (useSat) mat.map.colorSpace = THREE.SRGBColorSpace;
       group.add(new THREE.Mesh(geo, mat));
       // Paredes de la maqueta
       const skirtPos = [], bottom = -0.07;
@@ -829,170 +956,342 @@
       group.add(new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: 0x5a4636, side: THREE.DoubleSide, roughness: 1 })));
       terrainMesh = group;
       scene.add(group);
+    }
 
-      // Ruta: tubo coloreado por pendiente, apenas sobre el suelo.
-      const curvePts = s.pts.map(([la, lo], i) => new THREE.Vector3(s.toX(lo), s.toY(la), (s.rh[i] - s.base) * zk + 0.008));
-      const curve = new THREE.CatmullRomCurve3(curvePts);
-      const segs = Math.min(1200, curvePts.length * 2), radial = 6;
-      const tube = new THREE.TubeGeometry(curve, segs, 0.008, radial, false);
+    // Grosor del tubo según lo cerca que está la cámara: fino de cerca (no
+    // tapa la calle) y visible en la vista general.
+    const radiusFor = d => clamp(d * 0.0032, 0.0006, 0.008);
+    function buildRoute(radius) {
+      const s = state;
+      disposeGroup(routeMesh);
+      const zk = s.m2u * s.exag;
+      const lift = radius * 1.1;
+      const curvePts = s.pts.map(([la, lo], i) => new THREE.Vector3(s.toX(lo), s.toY(la), (s.rh[i] - s.base) * zk + lift));
+      if (curvePts.length === 1) curvePts.push(curvePts[0].clone().add(new THREE.Vector3(1e-5, 1e-5, 0)));
+      const curve = new THREE.CatmullRomCurve3(curvePts, false, 'centripetal');
+      const segs = Math.min(1500, curvePts.length * 2), radial = 6;
+      const tube = new THREE.TubeGeometry(curve, segs, radius, radial, false);
       const tc = new Float32Array(tube.attributes.position.count * 3);
       const col = new THREE.Color();
-      for (let v = 0; v < tube.attributes.position.count; v++) {
-        const along = Math.floor(v / (radial + 1)) / segs;
-        col.set(gradeColor(s.grades[Math.min(s.grades.length - 1, Math.round(along * (s.grades.length - 1)))]));
-        tc.set([col.r, col.g, col.b], v * 3);
+      // Color del punto más cercano por distancia (el tubo va por longitud de arco).
+      const total = s.meters;
+      for (let r = 0, k = 0; r <= segs; r++) {
+        const m = r / segs * total;
+        while (k < s.cum.length - 2 && s.cum[k + 1] < m) k++;
+        col.set(pointColor(k));
+        for (let q = 0; q <= radial; q++) tc.set([col.r, col.g, col.b], (r * (radial + 1) + q) * 3);
       }
       tube.setAttribute('color', new THREE.BufferAttribute(tc, 3));
       const rg = new THREE.Group();
-      const tubeMesh = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ vertexColors: true }));
-      rg.add(tubeMesh);
+      rg.add(new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ vertexColors: true })));
+      // Pines de salida/meta y corredor: tamaño fijo en pantalla (se escalan cada cuadro).
+      const pins = [];
       const pin = (p, color) => {
+        const g = new THREE.Group();
         const m = new THREE.Mesh(new THREE.SphereGeometry(0.025, 16, 12), new THREE.MeshBasicMaterial({ color }));
-        m.position.copy(p).add(new THREE.Vector3(0, 0, 0.09));
+        m.position.set(0, 0, 0.09);
         const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.09, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-        stick.rotation.x = Math.PI / 2; stick.position.copy(p).add(new THREE.Vector3(0, 0, 0.045));
-        rg.add(m, stick);
+        stick.rotation.x = Math.PI / 2; stick.position.set(0, 0, 0.045);
+        g.add(m, stick); g.position.copy(p);
+        rg.add(g); pins.push(g);
       };
       pin(curvePts[0], 0x22c55e);
-      if (curvePts[0].distanceTo(curvePts[curvePts.length - 1]) > 80 * s.m2u) pin(curvePts[curvePts.length - 1], 0xef4444);
-      // Marcador del corredor (visible durante el vuelo y el video).
+      if (!isLive() && curvePts[0].distanceTo(curvePts[curvePts.length - 1]) > 80 * s.m2u) pin(curvePts[curvePts.length - 1], 0xef4444);
       const runner = new THREE.Group();
       runner.add(new THREE.Mesh(new THREE.SphereGeometry(0.014, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff6b35 })));
-      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.026, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff6b35, transparent: true, opacity: 0.3 }));
-      runner.add(halo);
+      runner.add(new THREE.Mesh(new THREE.SphereGeometry(0.026, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 })));
       runner.visible = false;
       rg.add(runner);
       routeMesh = rg;
-      routeMesh.userData = { tube, total: tube.index.count, segs, curve, runner };
+      routeMesh.userData = { tube, total: tube.index.count, segs, curve, runner, pins, radius };
       scene.add(rg);
+      drawRouteUpTo(drawU);
+    }
+    function buildMeshes() {
+      buildTerrain();
+      buildRoute(routeMesh ? routeMesh.userData.radius : radiusFor(camera.position.distanceTo(controls.target)));
+    }
+    function drawRouteUpTo(u) {
+      drawU = u;
+      const { tube, total, segs } = routeMesh.userData;
+      const perSeg = total / segs;
+      tube.setDrawRange(0, Math.max(perSeg, Math.round(clamp(u, 0, 1) * segs) * perSeg));
     }
 
+    // Altura del suelo bajo (x, y) en unidades de la maqueta.
+    function groundZ(x, y) {
+      const s = state;
+      const lng = s.b.cLng + x / s.m2u / mPerLng(s.b.cLat), lat = s.b.cLat + y / s.m2u / mPerLat;
+      if (lng < s.b.west || lng > s.b.east || lat < s.b.south || lat > s.b.north) return 0;
+      return ((s.heights ? s.sampleH(lat, lng) : s.base) - s.base) * s.m2u * s.exag;
+    }
+
+    // ── Cámara de seguimiento ──
+    // Distancia para ver unos viewM metros de ancho alrededor del corredor.
+    function distFor(viewM) {
+      const a = clamp(camera.aspect, 0.55, 1.4);
+      return viewM * state.m2u / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * a);
+    }
+    // Objetivo para la fracción u del recorrido (por distancia). El rumbo sale
+    // de la recta entre backM atrás y aheadM adelante: una ventana larga
+    // ignora el zigzag del GPS y las curvas cerradas (antes la cámara se
+    // bamboleaba de lado a lado).
+    function chaseGoal(u, viewM, aheadM, backM) {
+      const { curve } = routeMesh.userData, L = state.meters;
+      u = clamp(u, 0, 1);
+      aheadM = aheadM ?? Math.max(120, viewM * 0.6);
+      backM = backM ?? Math.max(80, viewM * 0.3);
+      const here = curve.getPointAt(u);
+      const span = (ah, bk) => { const a = curve.getPointAt(Math.min(1, u + ah / L)), b = curve.getPointAt(Math.max(0, u - bk / L)); return [a.x - b.x, a.y - b.y]; };
+      let [dx, dy] = span(aheadM, backM);
+      if (Math.hypot(dx, dy) < 20 * state.m2u) [dx, dy] = span(aheadM * 3, backM * 3);
+      const yaw = Math.hypot(dx, dy) < 1e-7 ? (cam.yaw ?? Math.PI / 2) : Math.atan2(dy, dx);
+      return { target: here, yaw, dist: distFor(viewM) };
+    }
+    // Un paso: el punto de mira sigue rápido, el giro va suave y limitado a
+    // maxYawRate rad/s (nunca da latigazos), el zoom se acomoda sin saltos.
+    function stepCam(goal, dt, maxYawRate = 0.8) {
+      if (cam.yaw == null) { cam.yaw = goal.yaw; cam.target.copy(goal.target); cam.dist = goal.dist; }
+      else {
+        const d = clamp(dt, 0, 0.1), a = 1 - Math.exp(-d * 5), b = 1 - Math.exp(-d * 2.2);
+        cam.target.lerp(goal.target, a);
+        let dy = (goal.yaw - cam.yaw) % (2 * Math.PI);
+        if (dy > Math.PI) dy -= 2 * Math.PI; else if (dy < -Math.PI) dy += 2 * Math.PI;
+        cam.yaw += clamp(dy * b, -maxYawRate * d, maxYawRate * d);
+        cam.dist = Math.exp(Math.log(cam.dist) + (Math.log(goal.dist) - Math.log(cam.dist)) * b);
+      }
+      const c = Math.cos(ELEV) * cam.dist;
+      camera.position.set(cam.target.x - Math.cos(cam.yaw) * c, cam.target.y - Math.sin(cam.yaw) * c, cam.target.z + Math.sin(ELEV) * cam.dist);
+      const floor = groundZ(camera.position.x, camera.position.y) + 0.2 * cam.dist;
+      if (camera.position.z < floor) camera.position.z = floor;
+      camera.lookAt(cam.target.x + Math.cos(cam.yaw) * c * 0.12, cam.target.y + Math.sin(cam.yaw) * c * 0.12, cam.target.z);
+    }
+
+    // Tamaño de pines/corredor y grosor del tubo según la distancia de la cámara.
+    function scaleMarkers() {
+      const u = routeMesh.userData;
+      const k = p => clamp(camera.position.distanceTo(p) / 3.2, 0.03, 1);
+      u.pins.forEach(g => g.scale.setScalar(k(g.position)));
+      if (u.runner.visible) u.runner.scale.setScalar(k(u.runner.position) * 2.6);
+      const want = radiusFor(camera.position.distanceTo(anim || recording ? cam.target : controls.target));
+      if (Math.abs(Math.log(want / u.radius)) > Math.log(1.6)) buildRoute(want);
+    }
+
+    // ── Animaciones ──
+    function startFollow() {
+      if (!routeMesh) return;
+      controls.enabled = false;
+      cam.yaw = null;
+      if (isLive()) { anim = { kind: 'live' }; drawRouteUpTo(1); }
+      else {
+        const plan = flightPlan(state.meters);
+        anim = { kind: 'flight', t: 0, dur: plan.seconds, view: plan.viewMeters };
+        drawRouteUpTo(0);
+      }
+      routeMesh.userData.runner.visible = true;
+      updateButtons();
+    }
+    // Corta la cámara automática y deja la ruta completa donde está la cámara.
+    function stopAnim() {
+      if (!routeMesh) return;
+      if (anim && anim.kind !== 'settle') controls.target.copy(cam.target);
+      anim = null;
+      drawRouteUpTo(1);
+      routeMesh.userData.runner.visible = isLive();
+      if (isLive()) routeMesh.userData.runner.position.copy(routeMesh.userData.curve.getPointAt(1));
+      controls.enabled = true;
+      controls.update();
+      updateButtons();
+    }
+    function goOverview(smooth) {
+      stopAnim();
+      if (smooth) { anim = { kind: 'settle', t: 0, from: camera.position.clone(), look: controls.target.clone() }; controls.enabled = false; }
+      else { camera.position.copy(OVERVIEW.pos); controls.target.copy(OVERVIEW.target); controls.update(); }
+    }
+    function animate(now) {
+      raf = requestAnimationFrame(animate);
+      const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
+      lastT = now;
+      if ($('v3d').hidden || recording || !routeMesh) return;
+      stepScene(dt);
+      renderer.render(scene, camera);
+    }
+    function stepScene(dt) {
+      const u = routeMesh.userData;
+      if (anim && anim.kind === 'flight') {
+        anim.t += dt;
+        const p = Math.min(1, anim.t / anim.dur);
+        drawRouteUpTo(p);
+        const goal = chaseGoal(p, anim.view);
+        stepCam(goal, dt);
+        u.runner.position.copy(goal.target);
+        if (p >= 1) { anim = { kind: 'settle', t: 0, from: camera.position.clone(), look: cam.target.clone(), hold: 1.2 }; }
+      } else if (anim && anim.kind === 'live') {
+        const goal = chaseGoal(1, LIVE_VIEW_M, 0, 160);
+        stepCam(goal, dt);
+        u.runner.position.copy(goal.target);
+      } else if (anim && anim.kind === 'settle') {
+        // Al llegar a la meta, una pausa y luego se aleja a la vista general.
+        anim.t += dt;
+        const hold = anim.hold || 0;
+        const e = easeIO(clamp((anim.t - hold) / 1.8, 0, 1));
+        camera.position.lerpVectors(anim.from, OVERVIEW.pos, e);
+        camera.lookAt(new THREE.Vector3().lerpVectors(anim.look, OVERVIEW.target, e));
+        if (e >= 1) {
+          anim = null;
+          u.runner.visible = isLive();
+          controls.target.copy(OVERVIEW.target);
+          controls.enabled = true;
+          controls.update();
+          updateButtons();
+        }
+      } else {
+        controls.update();
+      }
+      scaleMarkers();
+    }
+    const easeIO = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+
     function resize() {
-      const wrap = document.getElementById('v3dCanvasWrap');
+      const wrap = $('v3dCanvasWrap');
       const w = wrap.clientWidth, h = wrap.clientHeight;
-      if (!renderer || !w || !h) return;
+      if (!renderer || !w || !h || recording) return;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     }
     window.addEventListener('resize', resize);
 
-    // ── Cámara de vuelo: detrás del corredor (no gira 360°) ──
-    // Distancias en unidades de la maqueta (mide ~2 de lado): más cerca que
-    // la vista general pero con el entorno a la vista.
-    function chaseParams() {
-      return { back: 0.55, up: 0.45, ahead: 0.12 };
+    function renderLegend() {
+      const el = $('legend');
+      const row = (c, t) => `<div><i style="background:${c}"></i>${t}</div>`;
+      if (colorMode === 'grade') {
+        el.innerHTML = row('#4ade80', 'Llano') + row('#ffd60a', 'Subida suave') + row('#ff9500', 'Subida') + row('#ff3b30', 'Subida fuerte') + row('#38bdf8', 'Bajada');
+        el.hidden = false;
+      } else if (colorMode === 'pace' && state && state.paces) {
+        const [f, s] = state.paceRange;
+        el.innerHTML = row(hex(paceColor(0)), `Rápido ${fmtSecKm(f)}`) + row(hex(paceColor(0.5)), `Medio ${fmtSecKm((f + s) / 2)}`) + row(hex(paceColor(1)), `Lento ${fmtSecKm(s)}`);
+        el.hidden = false;
+      } else el.hidden = true;
     }
-    // Pose para la fracción u del recorrido: posición de cámara, punto de mira
-    // y posición del corredor. El rumbo usa un tramo (no un punto) para no
-    // dar tirones en las curvas cerradas.
-    function chasePose(u) {
-      const { curve } = routeMesh.userData;
-      const { back, up, ahead } = chaseParams();
-      const uu = Math.min(1, Math.max(0, u));
-      const runner = curve.getPointAt(uu);
-      const a = curve.getPointAt(Math.min(1, uu + 0.03));
-      const b = curve.getPointAt(Math.max(0, uu - 0.012));
-      const dir = a.clone().sub(b); dir.z = 0;
-      if (dir.lengthSq() < 1e-10) dir.set(0, 1, 0);
-      dir.normalize();
-      const pos = runner.clone().addScaledVector(dir, -back); pos.z = runner.z + up;
-      const look = runner.clone().addScaledVector(dir, ahead);
-      return { pos, look, runner };
+    function updateButtons() {
+      if (!state) return;
+      const sel = $('colorMode');
+      sel.querySelector('option[value=pace]').disabled = !state.paces;
+      if (colorMode === 'pace' && !state.paces) colorMode = 'uniform';
+      sel.value = colorMode;
+      const fly = $('flyBtn');
+      fly.textContent = isLive() ? '🎥 Seguir' : '▶ Repetir';
+      fly.hidden = !!anim && anim.kind !== 'settle';
+      renderLegend();
     }
-    function drawRouteUpTo(u) {
-      const { tube, total, segs } = routeMesh.userData;
-      const perSeg = total / segs;
-      tube.setDrawRange(0, Math.max(perSeg, Math.round(Math.min(1, u) * segs) * perSeg));
-    }
-    const easeIO = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-    let camLook = null, overview = null, settle = null, lastT = 0;
 
-    function startFlight() {
-      if (!routeMesh) return;
-      if (!flying && !settle) overview = { pos: camera.position.clone(), target: controls.target.clone() };
-      flying = { t0: performance.now(), dur: 12000 };
-      settle = null;
-      controls.autoRotate = false;
-      controls.enabled = false;
-      document.getElementById('rotBtn').textContent = '🔄 Giro';
-      const p0 = chasePose(0);
-      camera.position.copy(p0.pos);
-      camLook = p0.look.clone();
-      routeMesh.userData.runner.visible = true;
-    }
-    function animate() {
-      raf = requestAnimationFrame(animate);
-      const now = performance.now();
-      const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
-      lastT = now;
-      if (document.getElementById('v3d').hidden || recording) return;
-      if (flying && routeMesh) {
-        const p = Math.min(1, (now - flying.t0) / flying.dur);
-        drawRouteUpTo(p);
-        const pose = chasePose(p);
-        const k = 1 - Math.exp(-dt * 4);
-        camera.position.lerp(pose.pos, k);
-        camLook.lerp(pose.look, 1 - Math.exp(-dt * 6));
-        camera.lookAt(camLook);
-        routeMesh.userData.runner.position.copy(pose.runner);
-        if (p >= 1) {
-          flying = null;
-          settle = { t0: now, from: camera.position.clone(), look: camLook.clone() };
-        }
-      } else if (settle && routeMesh) {
-        // Al llegar a la meta, se aleja a la vista general.
-        const t = easeIO(Math.min(1, (now - settle.t0) / 1800));
-        camera.position.lerpVectors(settle.from, overview.pos, t);
-        camera.lookAt(new THREE.Vector3().lerpVectors(settle.look, overview.target, t));
-        if (t >= 1) {
-          settle = null;
-          routeMesh.userData.runner.visible = false;
-          controls.target.copy(overview.target);
-          controls.enabled = true;
-          controls.update();
-        }
-      } else {
-        controls.update();
+    // ── Abrir / cerrar desde el selector de vistas ──
+    async function ensureScene() {
+      if (state) return true;
+      if (!building) {
+        $('v3dMsg').textContent = 'Construyendo el terreno en 3D…';
+        $('v3dMsg').style.display = 'flex';
+        building = buildState().then(s => {
+          state = s;
+          if (!renderer) initRenderer();
+          buildTerrain();
+          buildRoute(radiusFor(OVERVIEW.pos.distanceTo(OVERVIEW.target)));
+          $('exag').value = s.exag;
+          $('exagVal').textContent = '×' + s.exag.toFixed(1);
+          $('v3dMsg').style.display = s.real ? 'none' : 'flex';
+          if (!s.real) $('v3dMsg').textContent = 'Sin mapa de relieve: el desnivel usa la altitud del GPS.';
+          resize();
+          goOverview(false);
+          return true;
+        }).finally(() => { building = null; });
       }
-      renderer.render(scene, camera);
+      return building;
+    }
+    async function open3D(mode) {
+      mode3 = mode === 'follow' ? 'follow' : '3d';
+      $('v3d').hidden = false;
+      if (td().route.length < 2) {
+        $('v3dMsg').textContent = 'Esperando el recorrido del corredor…';
+        $('v3dMsg').style.display = 'flex';
+        return;
+      }
+      await ensureScene();
+      if ($('v3d').hidden) return;
+      resize();
+      if (pendingLive) applyLive();
+      if (mode3 === 'follow') startFollow();
+      else if (anim) goOverview(true);
+      updateButtons();
+    }
+    function close3D() {
+      $('v3d').hidden = true;
+      if (anim && anim.kind !== 'settle') stopAnim();
     }
 
-    document.getElementById('v3dClose').addEventListener('click', () => { document.getElementById('v3d').hidden = true; });
-    document.getElementById('flyBtn').addEventListener('click', startFlight);
-    document.getElementById('rotBtn').addEventListener('click', (e) => {
-      controls.autoRotate = !controls.autoRotate;
-      e.target.textContent = controls.autoRotate ? '⏸ Giro' : '🔄 Giro';
+    // ── En vivo: la ruta crece con cada punto; si sale del recuadro, se
+    // rehace el terreno. Como mucho cada 3 s. ──
+    let pendingLive = false, liveTimer = null, lastLive = 0;
+    function applyLive() {
+      pendingLive = false;
+      if (!state || building) { pendingLive = true; return; }
+      const { pts, gps, times } = sampleRoute();
+      const b = state.b, mLat = (b.north - b.south) * 0.04, mLng = (b.east - b.west) * 0.04;
+      const out = pts.some(([la, lo]) => la < b.south + mLat || la > b.north - mLat || lo < b.west + mLng || lo > b.east - mLng);
+      if (out) {
+        // Terreno nuevo en segundo plano; la vista actual sigue mientras tanto.
+        building = buildState().then(s => {
+          if (state.tex) state.tex.dispose();
+          state = s;
+          buildTerrain();
+          buildRoute(routeMesh.userData.radius);
+          cam.yaw = null; // otro origen de coordenadas: la cámara se recoloca de golpe
+          if (!anim) goOverview(false);
+          updateButtons();
+        }).catch(() => {}).finally(() => { building = null; });
+        return;
+      }
+      setRoute(state, pts, gps, times);
+      buildRoute(routeMesh.userData.radius);
+      if (!anim || anim.kind === 'live') routeMesh.userData.runner.visible = true;
+      updateButtons();
+    }
+    window.on3DPoints = () => {
+      if (!state || $('v3d').hidden) { if (state) pendingLive = true; return; }
+      const wait = Math.max(0, 3000 - (performance.now() - lastLive));
+      clearTimeout(liveTimer);
+      liveTimer = setTimeout(() => { lastLive = performance.now(); applyLive(); }, wait);
+    };
+    window.on3DEnded = () => {
+      if (!state) return;
+      if (anim && anim.kind === 'live') stopAnim();
+      applyLive();
+      updateButtons();
+    };
+
+    $('flyBtn').addEventListener('click', () => { if (window.setView) window.setView('follow', true); });
+    $('colorMode').addEventListener('change', (e) => {
+      colorMode = e.target.value;
+      localStorage.setItem('trackColor', colorMode);
+      if (routeMesh) buildRoute(routeMesh.userData.radius);
+      updateButtons();
     });
-    document.getElementById('exag').addEventListener('input', (e) => {
-      stopFlight();
+    $('exag').addEventListener('input', (e) => {
+      if (!state) return;
       state.exag = +e.target.value;
-      document.getElementById('exagVal').textContent = '×' + state.exag.toFixed(1);
+      $('exagVal').textContent = '×' + state.exag.toFixed(1);
       buildMeshes();
     });
 
-    // Corta el vuelo y deja la vista general con la ruta completa.
-    function stopFlight() {
-      if (!routeMesh) return;
-      const { tube, total, runner } = routeMesh.userData;
-      tube.setDrawRange(0, total);
-      runner.visible = false;
-      if ((flying || settle) && overview) {
-        camera.position.copy(overview.pos);
-        controls.target.copy(overview.target);
-        camera.lookAt(overview.target);
-      }
-      flying = null; settle = null;
-      controls.enabled = true;
-      controls.update();
+    // ── Historia 9:16 con fondo, maqueta, métricas y perfil ──
+    function runTitle() {
+      const info = td().sessionInfo || {};
+      return info.runner && info.runner.displayName ? `Carrera de ${info.runner.displayName}` : (info.title || 'Mi carrera');
     }
-
-    // Historia 9:16 con fondo, maqueta, métricas y perfil.
-    document.getElementById('storyBtn').addEventListener('click', async () => {
-      if (!renderer) return;
-      stopFlight();
-      renderer.render(scene, camera);
-      const td = window.trackData, st = td.runStats(), info = td.sessionInfo || {};
+    $('storyBtn').addEventListener('click', async () => {
+      if (!renderer || !state) return;
+      if (anim) stopAnim();
+      const t = td(), st = t.runStats(), info = t.sessionInfo || {};
       const W = 1080, H = 1920, cv = document.createElement('canvas');
       cv.width = W; cv.height = H;
       const ctx = cv.getContext('2d');
@@ -1005,11 +1304,11 @@
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ff8a5b'; ctx.font = '800 30px system-ui'; ctx.fillText('APP PASOS · RECORRIDO 3D', W / 2, 180);
       ctx.fillStyle = '#fff'; ctx.font = '900 60px system-ui';
-      ctx.fillText(info.runner && info.runner.displayName ? `Carrera de ${info.runner.displayName}` : (info.title || 'Mi carrera'), W / 2, 260, W - 120);
+      ctx.fillText(runTitle(), W / 2, 260, W - 120);
       if (info.startedAt) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '32px system-ui'; ctx.fillText(new Date(info.startedAt).toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' }), W / 2, 320); }
-      // La maqueta se renderiza a 1080×1050 (no se copia el lienzo vertical
-      // de la pantalla, que la recortaba) y luego se restaura el tamaño.
+      // La maqueta se renderiza a 1080×1050 y luego se restaura el tamaño.
       const prevRatio = renderer.getPixelRatio();
+      recording = true;
       renderer.setPixelRatio(1);
       renderer.setSize(W, 1050, false);
       camera.aspect = W / 1050;
@@ -1017,171 +1316,214 @@
       renderer.render(scene, camera);
       ctx.drawImage(renderer.domElement, 0, 340, W, 1050);
       renderer.setPixelRatio(prevRatio);
+      recording = false;
       resize();
-      const items = [[(st.km || 0).toFixed(2), 'KM'], [st.sec ? td.fmtDuration(st.sec) : '--', 'TIEMPO'], [td.fmtPace(st.pace), 'MIN/KM'], [`+${Math.round(state.gain)}`, 'M DESNIVEL']];
+      const items = [[(st.km || 0).toFixed(2), 'KM'], [st.sec ? t.fmtDuration(st.sec) : '--', 'TIEMPO'], [t.fmtPace(st.pace), 'MIN/KM'], [`+${Math.round(state.gain)}`, 'M DESNIVEL']];
       items.forEach(([v, l], i) => {
         const cx = 40 + (W - 80) / 4 * (i + 0.5);
         ctx.fillStyle = '#fff'; ctx.font = '900 62px system-ui'; ctx.fillText(v, cx, 1480);
         ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '26px system-ui'; ctx.fillText(l, cx, 1530);
       });
       const prof = document.createElement('canvas'); prof.width = W - 160; prof.height = 170;
-      td.drawProfile(prof, state.rh, i => gradeCss(state.grades[i - 1]));
+      t.drawProfile(prof, state.rh, colorMode === 'grade' ? i => hex(gradeColor(state.grades[i - 1])) : (colorMode === 'pace' && state.paces ? i => hex(pointColor(i - 1)) : null));
       ctx.drawImage(prof, 80, 1590);
       ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.font = '26px system-ui';
       ctx.fillText(`Altitud ${Math.round(state.alts[0])}–${Math.round(state.alts[1])} m`, W / 2, 1800);
       ctx.fillStyle = 'rgba(255,255,255,.38)'; ctx.font = '20px system-ui';
       ctx.fillText(state.real ? 'Relieve: AWS Terrain Tiles · Imágenes © Esri' : 'Relieve según el GPS', W / 2, H - 60);
       const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
-      const file = new File([blob], `recorrido3d_${code}.png`, { type: 'image/png' });
+      const file = new File([blob], `recorrido3d_${t.code}.png`, { type: 'image/png' });
+      await shareFile(file, 'Recorrido 3D');
+    });
+    async function shareFile(file, title) {
       // En el celular: menú de compartir (Instagram, WhatsApp…); si no, descarga.
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: 'Recorrido 3D' }); return; } catch (_) { /* cancelado */ }
+        try { await navigator.share({ files: [file], title }); return; } catch (_) { /* cancelado */ }
       }
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+      a.href = URL.createObjectURL(file); a.download = file.name; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    });
+    }
 
-    // ── Video 9:16 del sobrevuelo (Reels / TikTok / Historias) ──
-    // MediaRecorder sobre un lienzo 720×1280: cabecera, maqueta 3D girando
-    // mientras se dibuja la ruta, km que suben y métricas al final.
-    function videoMime() {
+    // ── Video 9:16 del recorrido (Reels / TikTok / Historias) ──
+    // Se genera cuadro a cuadro (no en tiempo real): el video dura lo que el
+    // vuelo completo (12–30 s según los km) + el final con las métricas,
+    // aunque el celular sea lento. WebCodecs + mp4-muxer → .mp4; si el
+    // navegador no tiene WebCodecs, MediaRecorder en tiempo real.
+    const FPS = 30;
+    async function pickEncoder(W, H) {
+      if (!window.VideoEncoder || !window.VideoFrame) return null;
+      const opts = [
+        { codec: 'avc1.4d0028', mux: 'avc', avc: { format: 'avc' } },
+        { codec: 'avc1.42001f', mux: 'avc', avc: { format: 'avc' } },
+        { codec: 'vp09.00.31.08', mux: 'vp9' },
+      ];
+      for (const o of opts) {
+        const config = { codec: o.codec, width: W, height: H, bitrate: 6_000_000, framerate: FPS };
+        if (o.avc) config.avc = o.avc;
+        try { if ((await VideoEncoder.isConfigSupported(config)).supported) return { config, mux: o.mux }; } catch (_) { /* sigue */ }
+      }
+      return null;
+    }
+    function recorderMime() {
       const opts = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
       return opts.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
     }
 
-    async function shareVideo() {
-      if (!lastVideo) return;
-      if (navigator.canShare && navigator.canShare({ files: [lastVideo] })) {
-        try { await navigator.share({ files: [lastVideo], title: 'Mi recorrido 3D' }); return; } catch (_) { /* cancelado */ }
-      }
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(lastVideo); a.download = lastVideo.name; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    }
-
     async function recordVideo() {
-      if (!renderer || recording) return;
-      const btn = document.getElementById('videoBtn');
-      if (lastVideo) { await shareVideo(); return; }
-      const mime = videoMime();
-      const W = 720, H = 1280, SCENE_H = 760, DUR = 11000;
+      if (!renderer || !state || recording) return;
+      const btn = $('videoBtn');
+      if (lastVideo) { await shareFile(lastVideo, 'Mi recorrido 3D'); return; }
+      const W = 720, H = 1280, SCENE_H = 760;
+      const plan = flightPlan(state.meters);
+      const FLY = plan.seconds, PULL = 2.4, HOLD = 2.6, TOTAL = FLY + PULL + HOLD;
+      const enc = await pickEncoder(W, H);
+      const mime = enc ? '' : recorderMime();
       const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-      if (!mime || !cv.captureStream) { alert('Tu navegador no puede grabar video. Usa Chrome o la "Historia" en imagen.'); return; }
+      if (!enc && (!mime || !cv.captureStream)) { alert('Tu navegador no puede crear el video. Usa Chrome o la "Historia" en imagen.'); return; }
       const ctx = cv.getContext('2d');
-      const td = window.trackData, st = td.runStats(), info = td.sessionInfo || {};
-      const title = info.runner && info.runner.displayName ? `Carrera de ${info.runner.displayName}` : (info.title || 'Mi carrera');
-      const msg = document.getElementById('v3dMsg');
+      const t = td(), st = t.runStats(), info = t.sessionInfo || {};
+      const title = runTitle();
+      const msg = $('v3dMsg');
+      if (anim) stopAnim();
       recording = true;
       btn.disabled = true;
-      controls.autoRotate = false;
-      stopFlight();
-
-      const stream = cv.captureStream(30);
-      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
-      const chunks = [];
-      rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-      const done = new Promise(r => { rec.onstop = r; });
 
       const prevRatio = renderer.getPixelRatio();
       renderer.setPixelRatio(1);
       renderer.setSize(W, SCENE_H, false);
       camera.aspect = W / SCENE_H; camera.updateProjectionMatrix();
-      // Vista general (para el final) y estado de la cámara de seguimiento.
-      const ovPos = camera.position.clone(), ovTarget = controls.target.clone();
-      const { tube, total, runner } = routeMesh.userData;
-      const start = chasePose(0);
-      const camPos = start.pos.clone(), look = start.look.clone();
-      let prevT = 0, pull = null;
-      runner.visible = true;
-
+      const u = routeMesh.userData;
       const bg = ctx.createLinearGradient(0, 0, 0, H);
       bg.addColorStop(0, '#0b1022'); bg.addColorStop(0.6, '#151a3a'); bg.addColorStop(1, '#2a1430');
-      const ease = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+      cam.yaw = null;
+      let pull = null;
 
-      rec.start(250);
-      const t0 = performance.now();
-      await new Promise(resolve => {
-        function frame() {
-          const el = (performance.now() - t0) / 1000;
-          const p = Math.min(1, el * 1000 / DUR);
-          const dt = Math.min(0.1, el - prevT); prevT = el;
-          // 0–78 %: la cámara va detrás del corredor mientras dibuja la ruta.
-          // 78–100 %: se aleja a la vista general con la ruta completa.
-          const draw = Math.min(1, p / 0.78);
-          const u = ease(draw);
-          drawRouteUpTo(u);
-          if (draw < 1) {
-            const pose = chasePose(u);
-            camPos.lerp(pose.pos, 1 - Math.exp(-dt * 4));
-            look.lerp(pose.look, 1 - Math.exp(-dt * 6));
-            runner.position.copy(pose.runner);
-            camera.position.copy(camPos);
-            camera.lookAt(look);
-          } else {
-            if (!pull) pull = { p0: p, from: camPos.clone(), look: look.clone() };
-            const t = ease(Math.min(1, (p - pull.p0) / Math.max(0.01, 0.95 - pull.p0)));
-            runner.visible = t < 0.6;
-            camera.position.lerpVectors(pull.from, ovPos, t);
-            camera.lookAt(new THREE.Vector3().lerpVectors(pull.look, ovTarget, t));
-          }
-          renderer.render(scene, camera);
-
-          ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#ff8a5b'; ctx.font = '800 22px system-ui'; ctx.fillText('APP PASOS · RECORRIDO 3D', W / 2, 92);
-          ctx.fillStyle = '#fff'; ctx.font = '900 42px system-ui'; ctx.fillText(title, W / 2, 148, W - 60);
-          if (info.startedAt) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '24px system-ui'; ctx.fillText(new Date(info.startedAt).toLocaleDateString('es-PE', { dateStyle: 'medium' }), W / 2, 188); }
-          ctx.drawImage(renderer.domElement, 0, 220, W, SCENE_H);
-          const km = (st.km || 0) * ease(draw);
-          ctx.fillStyle = '#fff'; ctx.font = '900 96px system-ui'; ctx.fillText(km.toFixed(2), W / 2, 1090);
-          ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '26px system-ui'; ctx.fillText('KILÓMETROS', W / 2, 1128);
-          if (p > 0.72) {
-            ctx.globalAlpha = Math.min(1, (p - 0.72) / 0.1);
-            const items = [[st.sec ? td.fmtDuration(st.sec) : '--', 'TIEMPO'], [td.fmtPace(st.pace), 'MIN/KM'], [`+${Math.round(state.gain)} m`, 'DESNIVEL']];
-            items.forEach(([v, l], i) => {
-              const cx = W / 6 * (2 * i + 1);
-              ctx.fillStyle = '#fff'; ctx.font = '800 40px system-ui'; ctx.fillText(v, cx, 1200);
-              ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.font = '20px system-ui'; ctx.fillText(l, cx, 1232);
-            });
-            ctx.globalAlpha = 1;
-          }
-          msg.style.display = 'flex';
-          msg.textContent = `Grabando video… ${Math.round(p * 100)} %`;
-          if (p < 1) requestAnimationFrame(frame); else setTimeout(resolve, 400);
+      // Cuadro del segundo `sec` (dt fijo = mismo resultado en cualquier equipo).
+      function frame(sec, dt) {
+        const runner = routeMesh.userData.runner;
+        if (sec <= FLY) {
+          const p = sec / FLY;
+          drawRouteUpTo(p);
+          const goal = chaseGoal(p, plan.viewMeters);
+          stepCam(goal, dt);
+          runner.visible = true;
+          runner.position.copy(goal.target);
+        } else {
+          drawRouteUpTo(1);
+          if (!pull) pull = { from: camera.position.clone(), look: cam.target.clone() };
+          const e = easeIO(clamp((sec - FLY) / PULL, 0, 1));
+          runner.visible = e < 0.6;
+          camera.position.lerpVectors(pull.from, OVERVIEW.pos, e);
+          camera.lookAt(new THREE.Vector3().lerpVectors(pull.look, OVERVIEW.target, e));
         }
-        requestAnimationFrame(frame);
-      });
-      rec.stop();
-      await done;
+        scaleMarkers();
+        renderer.render(scene, camera);
+
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ff8a5b'; ctx.font = '800 22px system-ui'; ctx.fillText('APP PASOS · RECORRIDO 3D', W / 2, 92);
+        ctx.fillStyle = '#fff'; ctx.font = '900 42px system-ui'; ctx.fillText(title, W / 2, 148, W - 60);
+        if (info.startedAt) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '24px system-ui'; ctx.fillText(new Date(info.startedAt).toLocaleDateString('es-PE', { dateStyle: 'medium' }), W / 2, 188); }
+        ctx.drawImage(renderer.domElement, 0, 220, W, SCENE_H);
+        const km = (st.km || 0) * Math.min(1, sec / FLY);
+        ctx.fillStyle = '#fff'; ctx.font = '900 96px system-ui'; ctx.fillText(km.toFixed(2), W / 2, 1090);
+        ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '26px system-ui'; ctx.fillText('KILÓMETROS', W / 2, 1128);
+        if (sec > FLY - 0.6) {
+          ctx.globalAlpha = clamp((sec - FLY + 0.6) / 0.8, 0, 1);
+          const items = [[st.sec ? t.fmtDuration(st.sec) : '--', 'TIEMPO'], [t.fmtPace(st.pace), 'MIN/KM'], [`+${Math.round(state.gain)} m`, 'DESNIVEL']];
+          items.forEach(([v, l], i) => {
+            const cx = W / 6 * (2 * i + 1);
+            ctx.fillStyle = '#fff'; ctx.font = '800 40px system-ui'; ctx.fillText(v, cx, 1200);
+            ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.font = '20px system-ui'; ctx.fillText(l, cx, 1232);
+          });
+          ctx.globalAlpha = 1;
+        }
+      }
+      const progress = p => { msg.style.display = 'flex'; msg.textContent = `Creando video… ${Math.round(p * 100)} %`; };
+
+      let file = null;
+      try {
+        if (enc) {
+          const { Muxer, ArrayBufferTarget } = await import('/vendor/mp4-muxer.mjs');
+          const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: enc.mux, width: W, height: H, frameRate: FPS }, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
+          let failed = null;
+          const encoder = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: e => { failed = e; } });
+          encoder.configure(enc.config);
+          const frames = Math.round(TOTAL * FPS);
+          for (let i = 0; i < frames && !failed; i++) {
+            frame(i / FPS, 1 / FPS);
+            const vf = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+            encoder.encode(vf, { keyFrame: i % (FPS * 2) === 0 });
+            vf.close();
+            if (i % 6 === 0 || encoder.encodeQueueSize > 6) {
+              progress(i / frames);
+              await new Promise(r => setTimeout(r, 0)); // deja respirar a la página
+              while (encoder.encodeQueueSize > 6 && !failed) await new Promise(r => setTimeout(r, 5));
+            }
+          }
+          if (failed) throw failed;
+          await encoder.flush();
+          encoder.close();
+          muxer.finalize();
+          file = new File([muxer.target.buffer], `recorrido3d_${t.code}.mp4`, { type: 'video/mp4' });
+        } else {
+          // Respaldo: grabación en tiempo real, un cuadro pedido a mano por vez.
+          const stream = cv.captureStream(0);
+          const track = stream.getVideoTracks()[0];
+          const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+          const chunks = [];
+          rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+          const done = new Promise(r => { rec.onstop = r; });
+          rec.start(1000);
+          const t0 = performance.now();
+          let prev = 0;
+          await new Promise(resolve => {
+            const loop = () => {
+              const sec = Math.min(TOTAL, (performance.now() - t0) / 1000);
+              frame(sec, Math.min(0.1, sec - prev)); prev = sec;
+              if (track.requestFrame) track.requestFrame();
+              progress(sec / TOTAL);
+              if (sec < TOTAL) requestAnimationFrame(loop); else setTimeout(resolve, 300);
+            };
+            requestAnimationFrame(loop);
+          });
+          rec.stop();
+          await done;
+          const type = mime.split(';')[0];
+          file = new File([new Blob(chunks, { type })], `recorrido3d_${t.code}.${type === 'video/mp4' ? 'mp4' : 'webm'}`, { type });
+        }
+      } catch (e) {
+        console.error('video', e);
+        msg.textContent = 'No se pudo crear el video en este navegador. Prueba con Chrome o usa la "Historia".';
+      }
 
       renderer.setPixelRatio(prevRatio);
-      tube.setDrawRange(0, total);
-      runner.visible = false;
-      camera.position.copy(ovPos);
-      controls.target.copy(ovTarget);
-      camera.lookAt(ovTarget);
       recording = false;
       btn.disabled = false;
       resize();
-      controls.update();
-      const type = mime.split(';')[0];
-      const ext = type === 'video/mp4' ? 'mp4' : 'webm';
-      lastVideo = new File([new Blob(chunks, { type })], `recorrido3d_${code}.${ext}`, { type });
-      msg.textContent = `🎬 Video listo (${(lastVideo.size / 1e6).toFixed(1)} MB). Toca "📤 Compartir video".`;
+      goOverview(false);
+      if (!file) return;
+      lastVideo = file;
+      window.lastVideoInfo = { size: file.size, type: file.type, seconds: TOTAL };
+      msg.textContent = `🎬 Video listo: ${Math.round(TOTAL)} s (${(file.size / 1e6).toFixed(1)} MB). Toca "📤 Compartir video".`;
       setTimeout(() => { msg.style.display = 'none'; }, 5000);
       btn.textContent = '📤 Compartir video';
     }
-    document.getElementById('videoBtn').addEventListener('click', recordVideo);
+    $('videoBtn').addEventListener('click', recordVideo);
 
     // Enlace desde la app ("Video para Reels"): /track/CODE#video abre la vista
-    // 3D y graba solo cuando la carrera ya terminó y el recorrido cargó.
+    // 3D y crea el video solo cuando la carrera ya terminó y el recorrido cargó.
     window.autoVideo = async () => {
-      await open3D();
-      if (state && routeMesh) setTimeout(recordVideo, 800);
+      if (window.setView) window.setView('3d');
+      await open3D('3d');
+      if (state && routeMesh) setTimeout(recordVideo, 600);
     };
-
     window.open3D = open3D;
+    window.close3D = close3D;
+    // Estado de la cámara para pruebas automáticas (no cambia nada).
+    window.view3DState = () => ({ anim: anim && anim.kind, yaw: cam.yaw, dist: cam.dist, drawU, ready: !!state, radius: routeMesh && routeMesh.userData.radius, color: colorMode });
+    window.resize3D = resize;
   </script>
 </body>
 </html>

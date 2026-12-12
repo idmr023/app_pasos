@@ -23,7 +23,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.textContaining('altitud del GPS'), findsOneWidget);
     expect(find.text('Compartir'), findsOneWidget);
-    expect(find.text('Vuelo'), findsOneWidget);
+    expect(find.text('Seguir'), findsOneWidget);
+    // Por defecto la ruta va de un solo color; el chip alterna ritmo/pendiente.
+    expect(find.text('Color: Uniforme'), findsOneWidget);
+    await tester.tap(find.text('Color: Uniforme'));
+    await tester.pump();
+    expect(find.text('Color: Pendiente'), findsOneWidget, reason: 'sin tiempos se salta Ritmo');
+    expect(find.text('Subida fuerte'), findsOneWidget);
     // Girar con un arrastre no debe romper nada.
     await tester.drag(find.byType(CustomPaint).first, const Offset(-80, 20));
     await tester.pump(const Duration(milliseconds: 50));

@@ -34,6 +34,92 @@ class GradeColors {
   ];
 }
 
+/// Cómo se pinta la ruta. Por defecto un solo color (se lee mejor sobre el
+/// satélite); ritmo y pendiente son opcionales.
+enum RouteColorMode {
+  uniform('Uniforme', Icons.horizontal_rule),
+  pace('Ritmo', Icons.speed),
+  grade('Pendiente', Icons.trending_up);
+
+  final String label;
+  final IconData icon;
+  const RouteColorMode(this.label, this.icon);
+
+  /// Siguiente modo disponible (sin tiempos no hay ritmo).
+  RouteColorMode next({required bool hasPace}) {
+    var m = RouteColorMode.values[(index + 1) % RouteColorMode.values.length];
+    if (m == RouteColorMode.pace && !hasPace) m = RouteColorMode.grade;
+    return m;
+  }
+}
+
+/// Color de la ruta en modo uniforme (naranja de la app).
+const routeUniformColor = Color(0xFFFF6B35);
+
+/// Colores por ritmo: rápido (verde) → lento (rojo), relativos a la propia
+/// carrera (percentiles 10–90 %), así siempre se ven los cambios.
+class PaceColors {
+  static const stops = <Color>[Color(0xFF22C55E), Color(0xFFA3E635), Color(0xFFFACC15), Color(0xFFF97316), Color(0xFFEF4444)];
+
+  /// [t] 0 = lo más rápido de la carrera, 1 = lo más lento.
+  static Color of(double t) {
+    final x = t.clamp(0.0, 1.0) * (stops.length - 1);
+    final i = x.floor().clamp(0, stops.length - 2);
+    return Color.lerp(stops[i], stops[i + 1], x - i)!;
+  }
+}
+
+/// Ritmo (min/km) de cada punto en una ventana de ±[window] m. null si no hay
+/// tiempos suficientes. Puro, testeable.
+List<double>? pacesAlong(List<double> cumMeters, List<DateTime?> times, {double window = 120}) {
+  final n = cumMeters.length;
+  if (times.length != n || n < 2) return null;
+  final known = times.where((t) => t != null).length;
+  if (known < n * 0.8) return null;
+  final out = List<double>.filled(n, double.nan);
+  var a = 0, b = 0;
+  for (var i = 0; i < n; i++) {
+    while (a < i && cumMeters[i] - cumMeters[a] > window) {
+      a++;
+    }
+    if (b < i) b = i;
+    while (b < n - 1 && cumMeters[b] - cumMeters[i] < window) {
+      b++;
+    }
+    var lo = a, hi = b;
+    while (lo < i && times[lo] == null) {
+      lo++;
+    }
+    while (hi > i && times[hi] == null) {
+      hi--;
+    }
+    final d = cumMeters[hi] - cumMeters[lo];
+    final ta = times[lo], tb = times[hi];
+    if (d < 20 || ta == null || tb == null) continue;
+    final sec = tb.difference(ta).inMilliseconds / 1000;
+    if (sec <= 0) continue;
+    out[i] = sec / 60 / (d / 1000);
+  }
+  // Huecos: el vecino conocido más cercano.
+  final first = out.indexWhere((v) => !v.isNaN);
+  if (first < 0) return null;
+  var last = out[first];
+  for (var i = 0; i < n; i++) {
+    if (out[i].isNaN) {
+      out[i] = last;
+    } else {
+      last = out[i];
+    }
+  }
+  return out;
+}
+
+/// Percentil (0–1) de una lista (sin modificarla).
+double _percentile(List<double> v, double q) {
+  final s = List<double>.from(v)..sort();
+  return s[((s.length - 1) * q).round()];
+}
+
 /// Pendiente de cada punto mirando ~[window] m hacia adelante (suaviza el
 /// ruido del GPS/relieve). Puro, testeable.
 List<double> gradesAlong(List<double> cumMeters, List<double> heights, {double window = 60}) {
@@ -80,7 +166,12 @@ class Scene3D {
   /// Ruta: x, y normalizados, altura (m sobre la base), km acumulados.
   final Float32List rx, ry, rh;
   final List<double> routeCumMeters;
-  final List<Color> routeColors;
+  final List<Color> routeColors; // por pendiente
+  /// Por ritmo (null si la ruta no trae tiempos).
+  final List<Color>? routePaceColors;
+
+  /// Ritmo rápido y lento de la escala (min/km, percentiles 10 y 90).
+  final (double, double)? paceRange;
   final List<double> routeHeightsAbs; // m sobre el nivel del mar
 
   final double metersToUnit; // 1 m → unidades normalizadas
@@ -100,6 +191,8 @@ class Scene3D {
     required this.rh,
     required this.routeCumMeters,
     required this.routeColors,
+    this.routePaceColors,
+    this.paceRange,
     required this.routeHeightsAbs,
     required this.metersToUnit,
     required this.relief,
@@ -110,8 +203,9 @@ class Scene3D {
   });
 
   /// [gpsAltitudes]: altitud del GPS por punto (null si no hubo); se usa
-  /// solo si no se pudo bajar el relieve real.
-  factory Scene3D.build(Terrain3D terrain, List<LatLng> route, {List<double?>? gpsAltitudes}) {
+  /// solo si no se pudo bajar el relieve real. [times]: hora de cada punto
+  /// (opcional) para colorear por ritmo.
+  factory Scene3D.build(Terrain3D terrain, List<LatLng> route, {List<double?>? gpsAltitudes, List<DateTime?>? times}) {
     final b = terrain.bounds;
     final n = terrain.n;
     final span = math.max(b.widthMeters, b.heightMeters);
@@ -125,6 +219,7 @@ class Scene3D {
     final pts = _downsample(route, 1500, gpsAltitudes);
     final routeLatLng = pts.$1;
     final alts = pts.$2;
+    final sampledTimes = times == null ? null : _downsampleTimes(route.length, 1500, times);
     final heightsAbs = <double>[];
     if (terrain.realElevation) {
       // El relieve muestreado tiene "escalones" de píxel: suavizar un poco
@@ -143,6 +238,15 @@ class Scene3D {
       cum.add(cum.last + const Distance().as(LengthUnit.Meter, routeLatLng[i - 1], routeLatLng[i]));
     }
     final grades = gradesAlong(cum, heightsAbs);
+    final paces = sampledTimes == null ? null : pacesAlong(cum, sampledTimes);
+    List<Color>? paceColors;
+    (double, double)? paceRange;
+    if (paces != null) {
+      final fast = _percentile(paces, 0.1), slow = _percentile(paces, 0.9);
+      final spread = math.max(0.05, slow - fast);
+      paceColors = [for (final p in paces) PaceColors.of((p - fast) / spread)];
+      paceRange = (fast, slow);
+    }
 
     final tMin = terrain.realElevation ? terrain.minHeight : (heightsAbs.isEmpty ? 0.0 : heightsAbs.reduce(math.min));
     final tMax = terrain.realElevation ? terrain.maxHeight : (heightsAbs.isEmpty ? 0.0 : heightsAbs.reduce(math.max));
@@ -186,6 +290,8 @@ class Scene3D {
       rh: rh,
       routeCumMeters: cum,
       routeColors: grades.map(GradeColors.of).toList(),
+      routePaceColors: paceColors,
+      paceRange: paceRange,
       routeHeightsAbs: heightsAbs,
       metersToUnit: m2u,
       relief: math.max(1, tMax - tMin),
@@ -219,6 +325,21 @@ class Scene3D {
     outAlt.add(alts != null && alts.isNotEmpty ? alts.last : null);
     return (out, outAlt);
   }
+
+  /// Los mismos índices que [_downsample] para la lista de tiempos.
+  static List<DateTime?> _downsampleTimes(int count, int max, List<DateTime?> times) {
+    DateTime? at(int i) => i < times.length ? times[i] : null;
+    if (count <= max) return List<DateTime?>.generate(count, at);
+    final step = count / max;
+    return [for (var k = 0; k < max; k++) at((k * step).floor()), at(count - 1)];
+  }
+
+  /// Colores de la ruta para [mode] (null = uniforme).
+  List<Color>? colorsFor(RouteColorMode mode) => switch (mode) {
+        RouteColorMode.uniform => null,
+        RouteColorMode.grade => routeColors,
+        RouteColorMode.pace => routePaceColors ?? routeColors,
+      };
 
   /// Rellena huecos (NaN) por interpolación y suaviza con media móvil.
   static List<double> _smoothFill(List<double> raw, {int window = 5}) {
@@ -290,32 +411,66 @@ class Camera3D {
   bool sameAs(Camera3D o) => o.yaw == yaw && o.pitch == pitch && o.zoom == zoom && o.tx == tx && o.ty == ty && o.tz == tz;
 }
 
-/// Cámara "detrás del corredor" para el vuelo: mira al punto del recorrido en
-/// [progress] (0–1), orientada según el rumbo de los próximos [lookMeters]
-/// metros (así no da tirones en cada curva cerrada).
+/// Punto de la ruta a [meters] de la salida, interpolado entre puntos GPS
+/// (en unidades de la maqueta; `h` en metros sobre la base). `index` es el
+/// último punto completo antes de ese lugar.
+({double x, double y, double h, int index}) routePointAt(Scene3D s, double meters) {
+  final cum = s.routeCumMeters;
+  final n = s.rx.length;
+  if (n == 0) return (x: 0, y: 0, h: 0, index: 0);
+  if (meters <= 0 || n == 1) return (x: s.rx[0], y: s.ry[0], h: s.rh[0], index: 0);
+  if (meters >= cum.last) return (x: s.rx[n - 1], y: s.ry[n - 1], h: s.rh[n - 1], index: n - 1);
+  var lo = 0, hi = n - 1;
+  while (hi - lo > 1) {
+    final mid = (lo + hi) >> 1;
+    if (cum[mid] <= meters) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  final seg = cum[hi] - cum[lo];
+  final t = seg <= 0 ? 0.0 : (meters - cum[lo]) / seg;
+  double l(Float32List v) => v[lo] + (v[hi] - v[lo]) * t;
+  return (x: l(s.rx), y: l(s.ry), h: l(s.rh), index: lo);
+}
+
+/// Zoom de [Camera3D] para que se vean unos [meters] de ancho alrededor del
+/// punto de mira (en pantalla vertical).
+double zoomForMeters(Scene3D s, double meters) => (2.5 / (meters * s.metersToUnit)).clamp(0.9, 80.0);
+
+/// Cámara "detrás del corredor": mira al punto del recorrido en [progress]
+/// (0–1, **por distancia**, no por punto GPS) con unos [viewMeters] de ancho
+/// a la vista. El rumbo sale de la recta entre [backMeters] atrás y
+/// [aheadMeters] adelante: una ventana larga ignora el zigzag del GPS y las
+/// curvas cerradas, que antes hacían bambolear la cámara de lado a lado.
 Camera3D chaseCamera(
   Scene3D s,
   double progress, {
   required double exaggeration,
-  double zoom = 2.4,
-  double pitch = 1.1,
-  double lookMeters = 150,
+  double viewMeters = 500,
+  double pitch = 1.0,
+  double? aheadMeters,
+  double? backMeters,
 }) {
-  final count = s.rx.length;
-  if (count < 2) return const Camera3D();
-  final i = (progress.clamp(0.0, 1.0) * (count - 1)).floor();
-  final cum = s.routeCumMeters;
-  final here = cum[i];
-  var j = i;
-  while (j < count - 1 && cum[j] - here < lookMeters) {
-    j++;
+  if (s.rx.length < 2) return const Camera3D();
+  final total = s.distanceMeters;
+  final m = progress.clamp(0.0, 1.0) * total;
+  final ahead = aheadMeters ?? math.max(120.0, viewMeters * 0.6);
+  final back = backMeters ?? math.max(80.0, viewMeters * 0.3);
+  final here = routePointAt(s, m);
+  var from = routePointAt(s, math.max(0, m - back));
+  var to = routePointAt(s, math.min(total, m + ahead));
+  var dx = to.x - from.x, dy = to.y - from.y;
+  // Al inicio o al final la ventana se acorta: si casi no hay tramo, usa la
+  // ruta completa hacia ese lado.
+  if ((dx * dx + dy * dy) / (s.metersToUnit * s.metersToUnit) < 400) {
+    from = routePointAt(s, math.max(0, m - back * 3));
+    to = routePointAt(s, math.min(total, m + ahead * 3));
+    dx = to.x - from.x;
+    dy = to.y - from.y;
   }
-  var k = i;
-  while (k > 0 && here - cum[k] < lookMeters * 0.4) {
-    k--;
-  }
-  var dx = s.rx[j] - s.rx[k], dy = s.ry[j] - s.ry[k];
-  if (dx * dx + dy * dy < 1e-12) {
+  if (dx * dx + dy * dy < 1e-14) {
     dx = 0;
     dy = 1;
   }
@@ -324,11 +479,53 @@ Camera3D chaseCamera(
   return Camera3D(
     yaw: math.atan2(dx, dy),
     pitch: pitch,
-    zoom: zoom,
-    tx: s.rx[i],
-    ty: s.ry[i],
-    tz: s.rh[i] * s.metersToUnit * exaggeration,
+    zoom: zoomForMeters(s, viewMeters),
+    tx: here.x,
+    ty: here.y,
+    tz: here.h * s.metersToUnit * exaggeration,
   );
+}
+
+/// Parámetros del vuelo según el largo: más largo = un poco más de tiempo y
+/// la cámara un poco más alta, para que el suelo no pase "volando".
+({double seconds, double viewMeters}) flightPlanFor(double meters) => (
+      seconds: (8 + meters / 1000 * 0.8).clamp(12.0, 30.0),
+      viewMeters: (meters * 0.08).clamp(450.0, 2500.0),
+    );
+
+/// Un paso de la cámara que persigue a [want]: el punto de mira la sigue
+/// rápido, el giro va suave y **limitado** a [maxYawRate] rad/s (nunca da
+/// latigazos) y el zoom/inclinación se acomodan sin saltos.
+Camera3D followCamera(Camera3D cur, Camera3D want, double dt, {double maxYawRate = 0.8}) {
+  final d = dt.clamp(0.0, 0.1);
+  final a = 1 - math.exp(-d * 5);
+  final b = 1 - math.exp(-d * 2.2);
+  var dyaw = (want.yaw - cur.yaw) % (2 * math.pi);
+  if (dyaw > math.pi) dyaw -= 2 * math.pi;
+  final step = (dyaw * b).clamp(-maxYawRate * d, maxYawRate * d);
+  // El zoom se interpola en escala logarítmica (de 1 a 30 sin "saltar").
+  final zoom = math.exp(math.log(cur.zoom) + (math.log(want.zoom) - math.log(cur.zoom)) * b);
+  return Camera3D(
+    yaw: cur.yaw + step,
+    pitch: cur.pitch + (want.pitch - cur.pitch) * b,
+    zoom: zoom,
+    tx: cur.tx + (want.tx - cur.tx) * a,
+    ty: cur.ty + (want.ty - cur.ty) * a,
+    tz: cur.tz + (want.tz - cur.tz) * a,
+  );
+}
+
+/// Diferencia entre dos cámaras (para saber si ya llegó y apagar el ticker).
+bool cameraConverged(Camera3D a, Camera3D b) {
+  var dy = (a.yaw - b.yaw) % (2 * math.pi);
+  if (dy > math.pi) dy -= 2 * math.pi;
+  final scale = 1 / math.max(1.0, b.zoom);
+  return dy.abs() < 1e-3 &&
+      (a.pitch - b.pitch).abs() < 1e-3 &&
+      (a.zoom - b.zoom).abs() < 1e-3 * b.zoom &&
+      (a.tx - b.tx).abs() < 1e-4 * scale &&
+      (a.ty - b.ty).abs() < 1e-4 * scale &&
+      (a.tz - b.tz).abs() < 1e-4 * scale;
 }
 
 /// Proyección perspectiva (pura, testeable). Devuelve (sx, sy, depth); a
@@ -366,6 +563,9 @@ class Route3DPainter extends CustomPainter {
   final bool satellite;
   final bool showLabels;
 
+  /// Ruta de un color (por defecto), por ritmo o por pendiente.
+  final RouteColorMode colorMode;
+
   /// false en vivo: el último punto es "Ahora", no la meta (sin pin "Meta").
   final bool showFinish;
 
@@ -379,6 +579,7 @@ class Route3DPainter extends CustomPainter {
     this.progress = 1,
     this.satellite = true,
     this.showLabels = true,
+    this.colorMode = RouteColorMode.uniform,
     this.showFinish = true,
     this.centerYFactor = 0.54,
   });
@@ -470,7 +671,7 @@ class Route3DPainter extends CustomPainter {
     canvas.drawVertices(vertices, BlendMode.modulate, paint);
     vertices.dispose();
 
-    _drawRoute(canvas, cx, cy, scale, zk);
+    _drawRoute(canvas, size, cx, cy, scale, zk);
   }
 
   /// Color por vértice: sombreado del relieve (luz del noroeste). Con
@@ -577,16 +778,24 @@ class Route3DPainter extends CustomPainter {
     }
   }
 
-  void _drawRoute(Canvas canvas, double cx, double cy, double scale, double zk) {
+  void _drawRoute(Canvas canvas, Size size0, double cx, double cy, double scale, double zk) {
     final s = scene;
     final count = s.rx.length;
     if (count < 2) return;
-    final lift = 0.006; // la ruta flota apenas sobre el suelo
-    final last = (progress.clamp(0.0, 1.0) * (count - 1)).floor();
+    final lift = 0.006 / math.max(1.0, camera.zoom); // la ruta flota apenas sobre el suelo
+    // El avance va por distancia (no por punto GPS) y la punta se interpola:
+    // así el vuelo avanza parejo aunque el GPS tenga puntos desparejos.
+    final p = progress.clamp(0.0, 1.0);
+    final headPt = p >= 1 ? null : routePointAt(s, p * s.distanceMeters);
+    final last = headPt?.index ?? count - 1;
     final pts = List<Offset>.generate(last + 1, (i) {
-      final p = project3D(s.rx[i], s.ry[i], s.rh[i] * zk + lift, cam: camera, cx: cx, cy: cy, scale: scale);
-      return Offset(p.$1, p.$2);
+      final q = project3D(s.rx[i], s.ry[i], s.rh[i] * zk + lift, cam: camera, cx: cx, cy: cy, scale: scale);
+      return Offset(q.$1, q.$2);
     });
+    if (headPt != null) {
+      final q = project3D(headPt.x, headPt.y, headPt.h * zk + lift, cam: camera, cx: cx, cy: cy, scale: scale);
+      pts.add(Offset(q.$1, q.$2));
+    }
 
     // Sin relieve real: "cortina" bajo la ruta para que se vea el desnivel.
     if (!s.terrain.realElevation) {
@@ -599,8 +808,8 @@ class Route3DPainter extends CustomPainter {
       }
     }
 
-    // Grosor de la ruta: crece poco con el zoom (en el vuelo de cerca no es un tubo).
-    final w = math.max(2.5, scale / camera.zoom * math.sqrt(camera.zoom) / 90);
+    // Grosor de la ruta: crece poco con el zoom (de cerca no es un tubo).
+    final w = (math.min(size0.width, size0.height) / 140 * math.pow(camera.zoom, 0.25)).clamp(2.5, 7.0);
     final path = Path()..addPolygon(pts, false);
     canvas.drawPath(
       path,
@@ -621,19 +830,32 @@ class Route3DPainter extends CustomPainter {
         ..strokeJoin = StrokeJoin.round
         ..color = Colors.white.withValues(alpha: 0.9),
     );
-    final seg = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w
-      ..strokeCap = StrokeCap.round;
-    for (var i = 1; i < pts.length; i++) {
-      seg.color = s.routeColors[i - 1];
-      canvas.drawLine(pts[i - 1], pts[i], seg);
+    final colors = s.colorsFor(colorMode);
+    if (colors == null) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = routeUniformColor,
+      );
+    } else {
+      final seg = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w
+        ..strokeCap = StrokeCap.round;
+      for (var i = 1; i < pts.length; i++) {
+        seg.color = colors[math.min(i - 1, colors.length - 1)];
+        canvas.drawLine(pts[i - 1], pts[i], seg);
+      }
     }
 
     // Salida, meta y "corredor" durante el vuelo. En circuitos (terminas
     // donde empezaste) un solo pin para que no se encimen.
     final loop = math.sqrt(math.pow(s.rx[0] - s.rx[count - 1], 2) + math.pow(s.ry[0] - s.ry[count - 1], 2)) / s.metersToUnit < 80;
-    final finished = last >= count - 1;
+    final finished = headPt == null;
     _pin(canvas, pts.first, s.rx[0], s.ry[0], s.rh[0] * zk, const Color(0xFF22C55E),
         showLabels ? (loop && finished && showFinish ? 'Salida · Meta' : 'Salida') : null, cx, cy, scale);
     if (finished && !showFinish) {
@@ -651,7 +873,8 @@ class Route3DPainter extends CustomPainter {
   }
 
   void _pin(Canvas canvas, Offset ground, double x, double y, double z, Color color, String? label, double cx, double cy, double scale) {
-    final top = project3D(x, y, z + 0.11, cam: camera, cx: cx, cy: cy, scale: scale);
+    // Palito de altura fija en pantalla (de cerca no crece cientos de metros).
+    final top = project3D(x, y, z + 0.12 / math.max(1.0, camera.zoom), cam: camera, cx: cx, cy: cy, scale: scale);
     final tip = Offset(top.$1, top.$2);
     canvas.drawLine(ground, tip, Paint()
       ..color = Colors.white
@@ -682,5 +905,6 @@ class Route3DPainter extends CustomPainter {
       old.exaggeration != exaggeration ||
       old.progress != progress ||
       old.satellite != satellite ||
+      old.colorMode != colorMode ||
       old.showFinish != showFinish;
 }

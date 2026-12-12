@@ -35,6 +35,7 @@ Future<Uint8List> renderRoute3DImage({
   required Camera3D camera,
   required double exaggeration,
   required bool satellite,
+  RouteColorMode colorMode = RouteColorMode.uniform,
   required Route3DStats stats,
   Route3DExport kind = Route3DExport.story,
 }) async {
@@ -84,6 +85,7 @@ Future<Uint8List> renderRoute3DImage({
     camera: camera,
     exaggeration: exaggeration,
     satellite: satellite,
+    colorMode: colorMode,
     centerYFactor: 0.5,
   ).paint(canvas, sceneRect.size);
   canvas.restore();

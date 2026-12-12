@@ -1,22 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Modo de vista del tracking en vivo (corredor y espectador).
+/// Modo de vista del tracking (corredor y espectador, en vivo o terminada).
+/// Los mismos cuatro en la app y en el visor web `/track/CODE`.
 enum TrackingViewMode {
-  /// Mapa 2D de siempre (flutter_map).
-  map2d('2D', Icons.map_outlined),
+  /// Mapa 2D de calles (flutter_map).
+  map2d('Mapa', Icons.map_outlined),
 
-  /// Terreno real en 3D con la cámara detrás del corredor.
-  follow3d('3D', Icons.threed_rotation),
+  /// El mismo mapa 2D con imagen satelital.
+  satellite2d('Satélite', Icons.satellite_alt_outlined),
 
-  /// Vista explotada: bandas de curvas de nivel separadas en 3D.
-  layers3d('Capas', Icons.layers_outlined);
+  /// Maqueta 3D del terreno real con todo el recorrido (girar y acercar).
+  terrain3d('3D', Icons.landscape_outlined),
+
+  /// 3D con la cámara detrás del corredor (en vivo lo sigue; terminada,
+  /// repite el recorrido).
+  follow3d('Seguir', Icons.threed_rotation);
 
   final String label;
   final IconData icon;
   const TrackingViewMode(this.label, this.icon);
 
-  bool get is3D => this != map2d;
+  bool get is3D => this == terrain3d || this == follow3d;
+  bool get isSatellite => this == satellite2d;
 
   static const runnerPrefKey = 'tracking_view_mode_runner';
   static const spectatorPrefKey = 'tracking_view_mode_spectator';

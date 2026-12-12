@@ -179,6 +179,8 @@ app.use('/api/run-workouts', require('./routes/runWorkouts'));
 
 // Visor público de seguimiento en vivo (enlace compartible)
 const path = require('path');
+// Librerías del visor servidas desde aquí (sin CDN): mp4-muxer para el video.
+app.use('/vendor', express.static(path.join(__dirname, 'public', 'vendor'), { maxAge: '7d' }));
 app.get('/track/:code', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'track.html'));
 });

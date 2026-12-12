@@ -17,9 +17,13 @@ class RunnerRouteMap extends StatefulWidget {
   final VoidCallback? onExpand;
   final bool showDownloadStatus;
 
+  /// Imagen satelital en vez del mapa de calles (sin caché sin conexión).
+  final bool satellite;
+
   const RunnerRouteMap({
     super.key,
     required this.provider,
+    this.satellite = false,
     this.onExpand,
     this.showDownloadStatus = true,
   });
@@ -104,12 +108,19 @@ class _RunnerRouteMapState extends State<RunnerRouteMap> {
               },
             ),
             children: [
-              TileLayer(
-                urlTemplate: MapTileCache.urlTemplate,
-                userAgentPackageName: MapTileCache.userAgentPackageName,
-                tileProvider: _tiles,
-                maxZoom: 19,
-              ),
+              if (widget.satellite)
+                TileLayer(
+                  urlTemplate: MapTileCache.satelliteTemplate,
+                  userAgentPackageName: MapTileCache.userAgentPackageName,
+                  maxZoom: 19,
+                )
+              else
+                TileLayer(
+                  urlTemplate: MapTileCache.urlTemplate,
+                  userAgentPackageName: MapTileCache.userAgentPackageName,
+                  tileProvider: _tiles,
+                  maxZoom: 19,
+                ),
               if (planned.length > 1)
                 PolylineLayer(
                   polylines: [

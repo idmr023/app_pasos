@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:app_pasos/config/theme.dart';
 import 'package:app_pasos/models/tracking_view_mode.dart';
 
-/// Selector compacto 2D · 3D · Capas. Con menos de 260 px de ancho muestra
-/// solo íconos (con tooltip).
+/// Selector compacto Mapa · Satélite · 3D · Seguir. Con menos de 330 px de
+/// ancho muestra solo íconos (con tooltip).
 class TrackingViewSwitcher extends StatelessWidget {
   final TrackingViewMode mode;
   final ValueChanged<TrackingViewMode> onChanged;
@@ -14,7 +14,7 @@ class TrackingViewSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, c) {
-      final iconsOnly = c.maxWidth < 260;
+      final iconsOnly = c.maxWidth < 330;
       return DecoratedBox(
         decoration: BoxDecoration(
           color: AppTheme.surface.withValues(alpha: 0.92),

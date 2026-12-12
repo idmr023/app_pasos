@@ -32,6 +32,12 @@ class MapTileCache {
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
 
   /// Teselas usadas en todos los mapas de la app.
+  /// Imagen satelital (Esri World Imagery) para la vista "Satélite". No se
+  /// guarda en el caché sin conexión (es solo para ver).
+  static const satelliteTemplate =
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+  static const satelliteAttribution = 'Imágenes © Esri, Maxar, Earthstar Geographics';
+
   static String get urlTemplate => kIsWeb ? _esriTemplate : _osmTemplate;
   static const userAgentPackageName = 'com.apppasos.app_pasos';
   static String get attribution => kIsWeb

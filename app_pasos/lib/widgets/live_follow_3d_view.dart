@@ -7,21 +7,28 @@ import 'package:app_pasos/config/theme.dart';
 import 'package:app_pasos/models/live_route_snapshot.dart';
 import 'package:app_pasos/utils/run_analysis.dart';
 import 'package:app_pasos/widgets/route_3d_painter.dart';
+import 'package:app_pasos/widgets/route_color_controls.dart';
 
-/// Terreno real en 3D con la cámara detrás del corredor, siguiéndolo en vivo.
+/// Terreno real en 3D en vivo: maqueta completa ("3D") o cámara detrás del
+/// corredor ("Seguir"). Es la misma escena; solo cambia la cámara.
 ///
 /// La cámara se suaviza con un `Ticker` que corre **solo mientras converge**
-/// (batería del corredor). Arrastrar o pellizcar apaga el seguimiento y
-/// aparece "Seguir". Con la carrera terminada abre en la vista general.
+/// (batería del corredor), con giro limitado para que no bambolee.
+/// Arrastrar o pellizcar apaga el seguimiento y aparece "Seguir". Con la
+/// carrera terminada, "Seguir" repite el recorrido de la salida a la meta.
 class LiveFollow3DView extends StatefulWidget {
   final Scene3D scene;
   final LiveRouteSnapshot snapshot;
+
+  /// true = cámara detrás del corredor; false = maqueta completa. null:
+  /// sigue si la carrera está en vivo.
+  final bool? follow;
 
   /// Mapa embebido del corredor: sin chips, con "Ampliar".
   final bool compact;
   final VoidCallback? onExpand;
 
-  const LiveFollow3DView({super.key, required this.scene, required this.snapshot, this.compact = false, this.onExpand});
+  const LiveFollow3DView({super.key, required this.scene, required this.snapshot, this.follow, this.compact = false, this.onExpand});
 
   @override
   State<LiveFollow3DView> createState() => _LiveFollow3DViewState();
@@ -31,31 +38,62 @@ class _LiveFollow3DViewState extends State<LiveFollow3DView> with TickerProvider
   static const _centerYFactor = 0.54;
   static const _attribution = 'Relieve: AWS Terrain Tiles · Imágenes © Esri';
 
+  /// Ancho a la vista siguiendo en vivo: de cerca, como mirando la calle.
+  static const liveViewMeters = 420.0;
+
   late Camera3D _cam;
   Camera3D _camAtGestureStart = const Camera3D();
   late bool _following;
   late final Ticker _ticker;
   Duration _lastTick = Duration.zero;
   late final AnimationController _pulse;
+  RouteColorMode _colorMode = RouteColorMode.uniform;
+  bool _satellite = true;
+
+  /// Repetición del recorrido terminado (0–1) o null.
+  double? _replay;
 
   double get _exaggeration => widget.scene.autoExaggeration;
+  bool get _wantsFollow => widget.follow ?? widget.snapshot.isLive;
 
-  Camera3D get _target => chaseCamera(widget.scene, 1.0, exaggeration: _exaggeration, zoom: 2.2, pitch: 1.05);
+  Camera3D get _target {
+    final r = _replay;
+    if (r != null) {
+      final plan = _plan;
+      return chaseCamera(widget.scene, r, exaggeration: _exaggeration, viewMeters: plan.viewMeters);
+    }
+    return chaseCamera(widget.scene, 1.0, exaggeration: _exaggeration, viewMeters: liveViewMeters, aheadMeters: 0, backMeters: 160);
+  }
+
+  ({double seconds, double viewMeters}) get _plan => flightPlanFor(widget.scene.distanceMeters);
 
   @override
   void initState() {
     super.initState();
     _ticker = createTicker(_onTick);
     _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
-    _following = widget.snapshot.isLive;
+    _following = _wantsFollow;
+    if (_following && !widget.snapshot.isLive) _replay = 0;
     _cam = _following ? _target : const Camera3D();
+    if (_replay != null) _animate();
     if (widget.snapshot.isLive) _pulse.repeat();
   }
 
   @override
   void didUpdateWidget(LiveFollow3DView old) {
     super.didUpdateWidget(old);
-    if (!identical(old.scene, widget.scene) && _following) _animate();
+    if (old.follow != widget.follow) {
+      _following = _wantsFollow;
+      _replay = _following && !widget.snapshot.isLive ? 0 : null;
+      if (_following) {
+        _animate();
+      } else {
+        _ticker.stop();
+        _cam = Camera3D(yaw: _cam.yaw);
+      }
+    } else if (!identical(old.scene, widget.scene) && _following) {
+      _animate();
+    }
     if (old.snapshot.isLive != widget.snapshot.isLive) {
       if (widget.snapshot.isLive) {
         _pulse.repeat();
@@ -82,25 +120,21 @@ class _LiveFollow3DViewState extends State<LiveFollow3DView> with TickerProvider
     final dt = (elapsed - _lastTick).inMicroseconds / 1e6;
     _lastTick = elapsed;
     if (dt <= 0) return;
+    final r = _replay;
+    if (r != null) {
+      final next = math.min(1.0, r + math.min(dt, 0.1) / _plan.seconds);
+      _replay = next;
+      setState(() => _cam = followCamera(_cam, _target, dt));
+      if (next >= 1) {
+        _replay = null;
+        _following = false;
+        _ticker.stop();
+      }
+      return;
+    }
     final want = _target;
-    final step = math.min(dt, 0.1);
-    final a = 1 - math.exp(-step * 4); // punto de mira
-    final b = 1 - math.exp(-step * 2); // giro, más lento para no marear
-    final moved = Camera3D.lerp(_cam, want, b);
-    var next = moved.copyWith(
-      tx: _cam.tx + (want.tx - _cam.tx) * a,
-      ty: _cam.ty + (want.ty - _cam.ty) * a,
-      tz: _cam.tz + (want.tz - _cam.tz) * a,
-    );
-    var yawDiff = (want.yaw - next.yaw) % (2 * math.pi);
-    if (yawDiff > math.pi) yawDiff -= 2 * math.pi;
-    final done = (want.tx - next.tx).abs() < 1e-4 &&
-        (want.ty - next.ty).abs() < 1e-4 &&
-        (want.tz - next.tz).abs() < 1e-4 &&
-        yawDiff.abs() < 1e-3 &&
-        (want.pitch - next.pitch).abs() < 1e-3 &&
-        (want.zoom - next.zoom).abs() < 1e-3;
-    if (done) {
+    var next = followCamera(_cam, want, dt);
+    if (cameraConverged(next, want)) {
       next = want;
       _ticker.stop();
     }
@@ -110,14 +144,19 @@ class _LiveFollow3DViewState extends State<LiveFollow3DView> with TickerProvider
   void _onScaleStart(ScaleStartDetails d) {
     _camAtGestureStart = _cam;
     _ticker.stop();
-    if (_following) setState(() => _following = false);
+    if (_following || _replay != null) {
+      setState(() {
+        _following = false;
+        _replay = null;
+      });
+    }
   }
 
   void _onScaleUpdate(ScaleUpdateDetails d) {
     setState(() {
       if (d.pointerCount >= 2) {
         _cam = _cam.copyWith(
-          zoom: (_camAtGestureStart.zoom * d.scale).clamp(0.6, 3.5),
+          zoom: (_camAtGestureStart.zoom * d.scale).clamp(0.6, 60.0),
           yaw: _camAtGestureStart.yaw + d.rotation,
         );
       } else {
@@ -130,7 +169,10 @@ class _LiveFollow3DViewState extends State<LiveFollow3DView> with TickerProvider
   }
 
   void _follow() {
-    setState(() => _following = true);
+    setState(() {
+      _following = true;
+      if (!widget.snapshot.isLive) _replay = 0;
+    });
     _animate();
   }
 
@@ -158,7 +200,8 @@ class _LiveFollow3DViewState extends State<LiveFollow3DView> with TickerProvider
                     camera: _cam,
                     exaggeration: _exaggeration,
                     progress: 1,
-                    satellite: scene.terrain.texture != null,
+                    satellite: _satellite && scene.terrain.texture != null,
+                    colorMode: _colorMode,
                     showLabels: !widget.compact,
                     showFinish: !live,
                     centerYFactor: _centerYFactor,
@@ -198,6 +241,34 @@ class _LiveFollow3DViewState extends State<LiveFollow3DView> with TickerProvider
                 ),
               ),
             ),
+          if (!widget.compact)
+            Positioned(
+              left: 8,
+              bottom: 22,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IgnorePointer(child: RouteColorLegend(scene: scene, mode: _colorMode)),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      RouteColorChip(
+                        mode: _colorMode,
+                        hasPace: scene.routePaceColors != null,
+                        onChanged: (m) => setState(() => _colorMode = m),
+                      ),
+                      if (scene.terrain.texture != null) ...[
+                        const SizedBox(width: 6),
+                        _smallButton(_satellite ? 'Relieve' : 'Satélite', _satellite ? Icons.terrain : Icons.satellite_alt,
+                            () => setState(() => _satellite = !_satellite)),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
           Positioned(
             right: 8,
             bottom: 4,
@@ -213,6 +284,7 @@ class _LiveFollow3DViewState extends State<LiveFollow3DView> with TickerProvider
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (live && !_following) _smallButton('Seguir', Icons.my_location, _follow),
+                if (!live && _replay == null && !widget.compact) _smallButton('Repetir', Icons.replay, _follow),
                 if (widget.compact && widget.onExpand != null) ...[
                   const SizedBox(width: 6),
                   _smallButton('Ampliar', Icons.open_in_full, widget.onExpand!),

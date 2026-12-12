@@ -115,7 +115,7 @@ void main() {
     c.dispose();
   });
 
-  testWidgets('viewport: 2D muestra el mapa; Capas arma la maqueta', (tester) async {
+  testWidgets('viewport: 2D muestra el mapa; 3D y Seguir usan la misma escena', (tester) async {
     final c = LiveTerrainController(loader: _flatLoader);
     final snap = LiveRouteSnapshot(
       points: _route(10),
@@ -134,14 +134,20 @@ void main() {
     await tester.pumpWidget(app(TrackingViewMode.map2d));
     expect(find.text('MAPA 2D'), findsOneWidget);
 
-    await tester.pumpWidget(app(TrackingViewMode.layers3d));
+    await tester.pumpWidget(app(TrackingViewMode.terrain3d));
     expect(find.text('MAPA 2D'), findsNothing);
     await tester.pump(const Duration(milliseconds: 16)); // post-frame → update
     await tester.runAsync(_settle);
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('DISTANCIA'), findsOneWidget);
-    expect(find.text('EN VIVO'), findsOneWidget);
-    expect(find.textContaining('Tú · 0.11 km'), findsOneWidget);
+    // "3D": maqueta completa, sin seguir (aparece el botón para seguir).
+    expect(find.text('0.11 km'), findsOneWidget);
+    expect(find.text('Seguir'), findsOneWidget);
+    expect(find.text('Tú'), findsOneWidget);
+    // "Seguir": misma escena, la cámara va detrás del corredor.
+    await tester.pumpWidget(app(TrackingViewMode.follow3d));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Seguir'), findsNothing);
+    expect(find.text('Color: Uniforme'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     c.dispose();
   });
