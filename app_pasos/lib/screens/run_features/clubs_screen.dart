@@ -7,6 +7,8 @@ import '../../config/theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/run_features_api.dart';
 import '../tracking/tracking_spectator_screen.dart';
+import '../../widgets/ui_kit.dart';
+import 'club_members_screen.dart';
 import 'rf_common.dart';
 
 /// Mis clubes de running: crear, unirse por código y abrir el detalle.
@@ -27,82 +29,11 @@ class _ClubsScreenState extends State<ClubsScreen> {
   }
 
   Future<void> _join() async {
-    final code = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: const Text('Unirme a un club'),
-            content: TextField(
-              controller: code,
-              textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(labelText: 'Código del club'),
-              maxLength: 6,
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Unirme')),
-            ],
-          ),
-    );
-    if (ok != true) return;
-    try {
-      final d = await _api.post('/clubs/join', {'code': code.text.trim()});
-      if (!mounted) return;
-      rfSnack(context, d['already'] == true ? 'Ya eres miembro' : '¡Bienvenida/o a ${d['club']['name']}! 🎉');
-      await _key.currentState?.reload();
-    } catch (e) {
-      if (mounted) rfSnack(context, rfError(e));
-    }
+    if (await showJoinClubDialog(context)) await _key.currentState?.reload();
   }
 
   Future<void> _create() async {
-    final name = TextEditingController();
-    final desc = TextEditingController();
-    final goal = TextEditingController(text: '200');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: const Text('Crear club'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(controller: name, decoration: const InputDecoration(labelText: 'Nombre'), maxLength: 50),
-                  TextField(
-                    controller: desc,
-                    decoration: const InputDecoration(labelText: 'Descripción (opcional)'),
-                    maxLength: 280,
-                    maxLines: 2,
-                  ),
-                  TextField(
-                    controller: goal,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Meta colectiva del mes (km)'),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Crear')),
-            ],
-          ),
-    );
-    if (ok != true) return;
-    try {
-      final d = await _api.post('/clubs', {
-        'name': name.text.trim(),
-        'description': desc.text.trim(),
-        'monthlyGoalKm': double.tryParse(goal.text) ?? 100,
-      });
-      if (!mounted) return;
-      rfSnack(context, 'Club creado. Código: ${d['club']['code']}');
-      await _key.currentState?.reload();
-    } catch (e) {
-      if (mounted) rfSnack(context, rfError(e));
-    }
+    if (await showCreateClubDialog(context)) await _key.currentState?.reload();
   }
 
   @override
@@ -198,11 +129,115 @@ class _ClubsScreenState extends State<ClubsScreen> {
   }
 }
 
+/// Diálogo "Unirme a un club". Devuelve true si se unió (o ya era miembro).
+Future<bool> showJoinClubDialog(BuildContext context) async {
+  final code = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder:
+        (ctx) => AlertDialog(
+          title: const Text('Unirme a un club'),
+          content: TextField(
+            controller: code,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(labelText: 'Código del club'),
+            maxLength: 6,
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Unirme')),
+          ],
+        ),
+  );
+  if (ok != true || !context.mounted) return false;
+  try {
+    final d = await RunFeaturesApi.instance.post('/clubs/join', {'code': code.text.trim()});
+    if (!context.mounted) return true;
+    rfSnack(context, d['already'] == true ? 'Ya eres miembro' : '¡Bienvenida/o a ${d['club']['name']}! 🎉');
+    return true;
+  } catch (e) {
+    if (context.mounted) rfSnack(context, rfError(e));
+    return false;
+  }
+}
+
+/// Diálogo "Crear club". Devuelve true si lo creó.
+Future<bool> showCreateClubDialog(BuildContext context) async {
+  final name = TextEditingController();
+  final desc = TextEditingController();
+  final goal = TextEditingController(text: '200');
+  final ok = await showDialog<bool>(
+    context: context,
+    builder:
+        (ctx) => AlertDialog(
+          title: const Text('Crear club'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: name, decoration: const InputDecoration(labelText: 'Nombre'), maxLength: 50),
+                TextField(
+                  controller: desc,
+                  decoration: const InputDecoration(labelText: 'Descripción (opcional)'),
+                  maxLength: 280,
+                  maxLines: 2,
+                ),
+                TextField(
+                  controller: goal,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Meta colectiva del mes (km)'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Crear')),
+          ],
+        ),
+  );
+  if (ok != true || !context.mounted) return false;
+  try {
+    final d = await RunFeaturesApi.instance.post('/clubs', {
+      'name': name.text.trim(),
+      'description': desc.text.trim(),
+      'monthlyGoalKm': double.tryParse(goal.text) ?? 100,
+    });
+    if (!context.mounted) return true;
+    rfSnack(context, 'Club creado. Código: ${d['club']['code']}');
+    return true;
+  } catch (e) {
+    if (context.mounted) rfSnack(context, rfError(e));
+    return false;
+  }
+}
+
 /// Detalle del club: meta del mes, reto solidario, quién corre en vivo,
 /// salidas grupales y ranking interno.
 class ClubDetailScreen extends StatefulWidget {
   final String clubId;
-  const ClubDetailScreen({super.key, required this.clubId});
+
+  /// Dentro del Panel de escritorio: sin flecha de volver.
+  final bool embedded;
+
+  /// Se llama tras salir del club (por defecto, cierra la pantalla).
+  final VoidCallback? onLeft;
+
+  /// Se llama cuando cambia algo del club (para refrescar listas vecinas).
+  final VoidCallback? onChanged;
+
+  /// Mostrar "Miembros y organizadores" en el menú (el Panel ancho ya los
+  /// muestra en su propia columna).
+  final bool showMembersMenu;
+
+  const ClubDetailScreen({
+    super.key,
+    required this.clubId,
+    this.embedded = false,
+    this.onLeft,
+    this.onChanged,
+    this.showMembersMenu = true,
+  });
 
   @override
   State<ClubDetailScreen> createState() => _ClubDetailScreenState();
@@ -217,6 +252,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
       await f();
       if (done != null && mounted) rfSnack(context, done);
       await _key.currentState?.reload();
+      widget.onChanged?.call();
     } catch (e) {
       if (mounted) rfSnack(context, rfError(e));
     }
@@ -390,7 +426,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Club')),
+      // En el Panel el club ya tiene su título grande: sin barra superior.
+      appBar: widget.embedded ? null : AppBar(title: const Text('Club')),
       body: LoadBuilder<Map<String, dynamic>>(
         key: _key,
         load: () => _api.club(widget.clubId),
@@ -401,9 +438,10 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
           final live = (d['live'] as List).cast<Map>();
           final outings = (d['outings'] as List).cast<Map>();
           final ranking = (d['ranking'] as List).cast<Map>();
-          final isOwner = club['isOwner'] == true;
+          // Dueño o co-admin: editan metas y reto solidario.
+          final canManage = club['canManage'] == true || club['isOwner'] == true;
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            padding: EdgeInsets.fromLTRB(16, widget.embedded ? 20 : 8, 16, 32),
             children: [
               Row(
                 children: [
@@ -418,14 +456,24 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                   PopupMenuButton<String>(
                     onSelected: (v) async {
                       if (v == 'edit') await _editCause(club, cause);
+                      if (v == 'members' && context.mounted) {
+                        await pushScreen(context, ClubMembersScreen(clubId: widget.clubId));
+                        await _key.currentState?.reload();
+                      }
                       if (v == 'leave') {
                         await _act(() => _api.post('/clubs/${widget.clubId}/leave'));
-                        if (context.mounted) Navigator.pop(context);
+                        if (widget.onLeft != null) {
+                          widget.onLeft!();
+                        } else if (context.mounted) {
+                          Navigator.pop(context);
+                        }
                       }
                     },
                     itemBuilder:
                         (_) => [
-                          if (isOwner) const PopupMenuItem(value: 'edit', child: Text('Metas y reto solidario')),
+                          if (canManage) const PopupMenuItem(value: 'edit', child: Text('Metas y reto solidario')),
+                          if (widget.showMembersMenu)
+                            const PopupMenuItem(value: 'members', child: Text('Miembros y organizadores')),
                           const PopupMenuItem(value: 'leave', child: Text('Salir del club')),
                         ],
                   ),
@@ -494,7 +542,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                     ],
                   ),
                 ),
-              ] else if (isOwner) ...[
+              ] else if (canManage) ...[
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: () => _editCause(club, null),
@@ -581,7 +629,15 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                       style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.black),
                     ),
                   ),
-                  title: Text((r['user'] as Map)['name']?.toString() ?? ''),
+                  title: Row(
+                    children: [
+                      Flexible(child: Text((r['user'] as Map)['name']?.toString() ?? '', overflow: TextOverflow.ellipsis)),
+                      if (r['role'] == 'owner' || r['role'] == 'admin') ...[
+                        const SizedBox(width: 6),
+                        ClubRoleBadge(role: r['role'].toString()),
+                      ],
+                    ],
+                  ),
                   subtitle: Text('${r['runs']} carreras'),
                   trailing: Text(fmtKm(r['km'] as num), style: AppTheme.titleMedium),
                 ),

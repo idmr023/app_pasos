@@ -96,5 +96,8 @@ class RunFeaturesApi {
   Future<Map<String, dynamic>> shoes() => get('/shoes');
   Future<Map<String, dynamic>> clubs() => get('/clubs', {'tz': '$tzOffsetMin'});
   Future<Map<String, dynamic>> club(String id) => get('/clubs/$id', {'tz': '$tzOffsetMin'});
+  Future<Map<String, dynamic>> clubMembers(String id) => get('/clubs/$id/members');
+  Future<Map<String, dynamic>> setClubAdmin(String id, String userId, bool admin) =>
+      put('/clubs/$id/admins/$userId', {'admin': admin});
   Future<Map<String, dynamic>> contacts() => get('/safety/contacts');
 }

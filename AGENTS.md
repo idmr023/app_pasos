@@ -7,7 +7,7 @@ Flutter app + Node.js backend para competencias de pasos entre amigos + gimnasio
 ```
 app_pasos/       → Flutter app (Android, iOS, Web, Windows, Linux, macOS)
 backend/         → Node.js/Express API + MongoDB
-docs/            → Documentación para el agente (DESIGN, ARCHITECTURE, NAVIGATION, GYM_MODULE, XP_LEVELS, THEME, GAME, LEAGUES, TRAINING, ROUTE_3D, COACH_RAG, LIVE_CHEERS, RUN_FEATURES, DATA_LAKE)
+docs/            → Documentación para el agente (DESIGN, ARCHITECTURE, NAVIGATION, GYM_MODULE, XP_LEVELS, THEME, GAME, LEAGUES, TRAINING, ROUTE_3D, COACH_RAG, LIVE_CHEERS, RUN_FEATURES, DATA_LAKE, PANEL)
 ```
 
 ## Navegación Principal
@@ -18,6 +18,8 @@ docs/            → Documentación para el agente (DESIGN, ARCHITECTURE, NAVIGA
 - **Gimnasio** (tab 2) — GymScreen: racha semanal, rutinas, ejercicios, importar/exportar .csv, flujo 3-pasos nueva rutina
 - **Coach** (tab 3) — ChatScreen (con acceso al Coach de maratón arriba): Coach IA con Gemini (Google AI), chat funcional con memoria persistente y RAG sobre ejercicios
 - **Perfil** (tab 4) — MenuScreen: identidad y nivel, liga; Actividad (Estadísticas, Mi progreso, Rutas y portadas), Comunidad (Amigos, Clubes, Retos), Recompensas (Billetera, Sprint — ver docs/GAME.md), Cuenta (editar perfil, cerrar sesión)
+
+**Escritorio / Panel** (ancho ≥ 900 px, `Breakpoints.wide`): menú lateral `DesktopSideNav` en vez de la barra inferior, pestañas móviles centradas a 760 px y sección *Panel* con `MainShell.tabClubs` (5, solo escritorio): `ClubPanelScreen` a tres columnas (clubes · detalle · miembros y organizadores). Roles de club creador/organizador/miembro (`backend/utils/clubRoles.js`). PWA instalable (`web/manifest.json`). Ver `docs/PANEL.md`.
 
 Barra inferior: `NavigationBar` M3 con fundido entre tabs (FadeTransition sobre el IndexedStack, conserva estado). Tracking: los errores transitorios del socket van a `TrackingProvider.notice` → SnackBar vía `TrackingNoticeListener` (nunca reemplazan mapa/chat); banner "Reconectando…" con el evento interno `connection`. Al terminar una carrera, el resumen ofrece "Crear portada" (`CoverEditorScreen.forRun`).
 
@@ -113,7 +115,7 @@ flutter analyze
 | `/api/segments` | GET cercanos o míos, POST crear (detecta tus últimas 20 carreras), GET /:id leaderboard, DELETE |
 | `/api/coach` | GET/PUT profile (perfil de corredor), GET weekly `?week&tz` (foto de la semana + check-in), POST weekly (guarda check-in → `decision` + `reply`), GET checkins (bitácora), DELETE checkins/:id — ver `docs/RUNNING_COACH.md`; avatar de Inicio: GET/POST/DELETE today, GET days (diario), GET upcoming (recordatorios) — ver `docs/COACH_COMPANION.md` |
 | `/api/plan` | GET plan activo + hoy, POST generar (`preview` opcional; respeta la semana tipo del perfil), POST import `{text, raceDate?, raceName?, goalKm?, preview?}` (hoja propia, `source: 'imported'`), PATCH sessions/:sid, DELETE; bitácora: GET journal (meta, semanas que faltan, avance), POST log (.gpx/manual), DELETE log/:id, POST strava-sync |
-| `/api/clubs` | GET mis clubes, POST crear, POST join, GET/PUT /:id (ranking, meta, causa solidaria, en vivo), POST /:id/leave, POST /:id/outings, POST /:id/outings/:oid/rsvp |
+| `/api/clubs` | GET mis clubes (con `role`), POST crear, POST join, GET/PUT /:id (ranking, meta, causa solidaria, en vivo; `role`/`canManage`; PUT para creador u organizador), POST /:id/leave (hereda el primer organizador), POST /:id/outings, POST /:id/outings/:oid/rsvp, GET /:id/members (roles), PUT /:id/admins/:userId `{admin}` (solo creador) — ver `docs/PANEL.md` |
 | `/api/safety` | GET/PUT contacts, POST sos (emite `sosAlert`), POST sos/resolve (emite `sosResolved`) |
 
 **Tracking en vivo**: usa Socket.IO (no WebSocket crudo). El frontend conecta con `socket_io_client` enviando `auth.token` + query `roomCode`/`isRunner`. El corredor **sube sus puntos por HTTP** (`POST /tracking/:roomCode/locations`), no por el socket; el socket del corredor queda para chat y ánimos. Eventos: `locationUpdate`, `locationBatch` (server → espectadores; como evento cliente → server con ack se mantiene solo por compatibilidad con APKs antiguas), `routeUpdated`, `trackingResumed`, `chatMessage`, `powerUp`, `trackingStopped`, `userJoined/Left`, `sosAlert`, `sosResolved`, `feedReaction`. `POST /close` devuelve además `newRecords`, `segments`, `shoe`, `plan` (post-proceso idempotente en `services/runPostProcess.js`). Data lake anonimizado: `node scripts/export-datalake.js` (ver `docs/DATA_LAKE.md`).
@@ -147,7 +149,7 @@ flutter analyze
 | RunRecord | `{ user: 1, distance: 1 }` (unique) | Mejor marca por distancia |
 | Segment / SegmentEffort | bbox (`minLat`…`maxLng`) + `{ segment: 1, elapsedSec: 1 }` + `{ segment: 1, sessionCode: 1 }` (unique) + `{ user: 1, date: -1 }` | Segmentos cercanos + leaderboard + historial |
 | TrainingPlan | `{ user: 1, active: 1 }` | Plan activo |
-| Club | `{ code: 1 }` (unique) + `{ members: 1 }` | Unirse por código, mis clubes |
+| Club | `{ code: 1 }` (unique) + `{ members: 1 }` | Unirse por código, mis clubes (`admins` = organizadores, sin índice) |
 | Shoe | `{ user: 1 }` | Zapatillas del usuario |
 
 ## Performance

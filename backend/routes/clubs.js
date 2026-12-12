@@ -4,6 +4,7 @@ const auth = require('../middleware/auth');
 const Club = require('../models/Club');
 const TrackingSession = require('../models/TrackingSession');
 const { monthStart, clubRanking, progress, causeActive } = require('../utils/clubStats');
+const { clubRole, canManage, setAdmin, afterLeave } = require('../utils/clubRoles');
 
 // Clubes de running: código de invitación, ranking interno del mes, meta
 // colectiva, reto solidario (km para una causa), salidas grupales y miembros
@@ -53,6 +54,7 @@ router.get('/', auth, async (req, res) => {
       out.push({
         _id: c._id, name: c.name, code: c.code, description: c.description,
         membersCount: c.members.length, isOwner: String(c.owner) === String(req.user._id),
+        role: clubRole(c, req.user._id),
         month: progress(km, c.monthlyGoalKm),
         causeTitle: causeActive(c.cause) ? c.cause.title : null,
       });
@@ -126,7 +128,8 @@ router.get('/:id', auth, async (req, res) => {
     const from = monthStart(new Date(), tzOf(req));
     const monthRuns = await TrackingSession.find({ runner: { $in: memberIds }, status: 'completed', deletedAt: null, startedAt: { $gte: from } })
       .select('runner totalDistance').lean();
-    const ranking = clubRanking(club.members, monthRuns);
+    const ranking = clubRanking(club.members, monthRuns)
+      .map((r) => ({ ...r, role: clubRole(club, r.user._id) }));
     const monthKm = ranking.reduce((a, r) => a + r.km, 0);
 
     let cause = null;
@@ -153,6 +156,8 @@ router.get('/:id', auth, async (req, res) => {
       club: {
         _id: club._id, name: club.name, code: club.code, description: club.description,
         isOwner: String(club.owner) === String(req.user._id),
+        role: clubRole(club, req.user._id),
+        canManage: canManage(club, req.user._id),
         monthlyGoalKm: club.monthlyGoalKm,
         membersCount: club.members.length,
       },
@@ -167,12 +172,12 @@ router.get('/:id', auth, async (req, res) => {
   }
 });
 
-// PUT /api/clubs/:id (dueño) { description?, monthlyGoalKm?, cause? | cause: null }
+// PUT /api/clubs/:id (dueño o co-admin) { description?, monthlyGoalKm?, cause? | cause: null }
 router.put('/:id', auth, async (req, res) => {
   try {
     const club = await loadMemberClub(req, res);
     if (!club) return;
-    if (String(club.owner) !== String(req.user._id)) return res.status(403).json({ error: 'Solo el creador puede editar el club' });
+    if (!canManage(club, req.user._id)) return res.status(403).json({ error: 'Solo los organizadores pueden editar el club' });
     if (typeof req.body?.description === 'string') club.description = req.body.description.trim().slice(0, 280);
     if (Number(req.body?.monthlyGoalKm) > 0) club.monthlyGoalKm = Math.min(100000, Number(req.body.monthlyGoalKm));
     if (req.body?.cause === null) club.cause = { title: '', description: '', pledge: '', goalKm: 0 };
@@ -194,7 +199,9 @@ router.post('/:id/leave', auth, async (req, res) => {
       await club.deleteOne();
       return res.json({ success: true, deleted: true });
     }
-    if (String(club.owner) === String(req.user._id)) club.owner = club.members[0];
+    const next = afterLeave(club, req.user._id, club.members);
+    club.owner = next.owner;
+    club.admins = next.admins;
     await club.save();
     res.json({ success: true });
   } catch (error) {
@@ -236,6 +243,37 @@ router.post('/:id/outings/:oid/rsvp', auth, async (req, res) => {
     res.json({ success: true, going: i < 0, attendees: o.attendees.length });
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /api/clubs/:id/members → miembros con su rol (para el panel)
+router.get('/:id/members', auth, async (req, res) => {
+  try {
+    const club = await loadMemberClub(req, res);
+    if (!club) return;
+    await club.populate('members', 'displayName username avatar');
+    const order = { owner: 0, admin: 1, member: 2 };
+    const members = club.members
+      .map((m) => ({ _id: m._id, name: m.displayName || m.username, username: m.username, avatar: m.avatar, role: clubRole(club, m._id) }))
+      .sort((a, b) => order[a.role] - order[b.role] || a.name.localeCompare(b.name));
+    res.json({ success: true, myRole: clubRole(club, req.user._id), members });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// PUT /api/clubs/:id/admins/:userId { admin: true|false } (solo el dueño)
+router.put('/:id/admins/:userId', auth, async (req, res) => {
+  try {
+    const club = await loadMemberClub(req, res);
+    if (!club) return;
+    if (clubRole(club, req.user._id) !== 'owner') return res.status(403).json({ error: 'Solo el creador puede nombrar co-admins' });
+    if (!mongoose.isValidObjectId(req.params.userId)) return res.status(400).json({ error: 'Usuario inválido' });
+    club.admins = setAdmin(club, new mongoose.Types.ObjectId(req.params.userId), req.body?.admin !== false);
+    await club.save();
+    res.json({ success: true, role: clubRole(club, req.params.userId) });
+  } catch (error) {
+    res.status(error.status || 500).json({ error: error.message });
   }
 });
 

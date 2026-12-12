@@ -16,3 +16,8 @@ node_modules
 .env*.local
 # Archivo local con secretos (no subir)
 /env
+
+# Respaldos de la base de datos (contienen usuarios y hashes de contraseñas)
+backend/backups/
+# Volcados generados para agentes IA (repomix): pueden incluir datos sensibles
+repomix-output.xml
