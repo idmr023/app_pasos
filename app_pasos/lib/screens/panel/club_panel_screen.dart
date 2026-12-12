@@ -5,6 +5,7 @@ import '../../services/run_features_api.dart';
 import '../../widgets/ui_kit.dart';
 import '../run_features/club_members_screen.dart';
 import '../run_features/clubs_screen.dart';
+import '../run_features/outings/club_attendance_screen.dart';
 import '../run_features/rf_common.dart';
 
 /// Panel de clubes para escritorio (ver docs/PANEL.md): lista de mis clubes
@@ -27,12 +28,18 @@ class _ClubPanelScreenState extends State<ClubPanelScreen> {
   final _api = RunFeaturesApi.instance;
   String? _selectedId;
 
+  // Rol en cada club (de la lista), para mostrar la asistencia a organizadores.
+  final Map<String, String> _roles = {};
+
   // Cambia al refrescar para que el detalle y los miembros se recarguen.
   int _rev = 0;
 
   Future<List<Map<String, dynamic>>> _load() async {
     final d = await _api.clubs();
     final clubs = (d['clubs'] as List).cast<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    _roles
+      ..clear()
+      ..addAll({for (final c in clubs) c['_id'].toString(): c['role']?.toString() ?? 'member'});
     // Selecciona el primero si no hay selección (o si ya no existe).
     if (clubs.isNotEmpty && !clubs.any((c) => c['_id'].toString() == _selectedId)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -215,18 +222,32 @@ class _ClubPanelScreenState extends State<ClubPanelScreen> {
 
   Widget _members() {
     final id = _selectedId!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SectionLabel('Miembros y organizadores'),
-        Expanded(
-          child: ClubMembersList(
-            key: ValueKey('members-$id-$_rev'),
-            clubId: id,
-            onChanged: () => setState(() => _rev++),
+    final manager = _roles[id] == 'owner' || _roles[id] == 'admin';
+    final members = ClubMembersList(
+      key: ValueKey('members-$id-$_rev'),
+      clubId: id,
+      onChanged: () => setState(() => _rev++),
+    );
+    if (!manager) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [const SectionLabel('Miembros y organizadores'), Expanded(child: members)],
+      );
+    }
+    return DefaultTabController(
+      key: ValueKey('tabs-$id'),
+      length: 2,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const TabBar(tabs: [Tab(text: 'Miembros'), Tab(text: 'Asistencia')]),
+          Expanded(
+            child: TabBarView(
+              children: [members, ClubAttendanceList(key: ValueKey('att-$id-$_rev'), clubId: id)],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

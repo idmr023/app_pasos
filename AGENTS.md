@@ -115,7 +115,7 @@ flutter analyze
 | `/api/segments` | GET cercanos o míos, POST crear (detecta tus últimas 20 carreras), GET /:id leaderboard, DELETE |
 | `/api/coach` | GET/PUT profile (perfil de corredor), GET weekly `?week&tz` (foto de la semana + check-in), POST weekly (guarda check-in → `decision` + `reply`), GET checkins (bitácora), DELETE checkins/:id — ver `docs/RUNNING_COACH.md`; avatar de Inicio: GET/POST/DELETE today, GET days (diario), GET upcoming (recordatorios) — ver `docs/COACH_COMPANION.md` |
 | `/api/plan` | GET plan activo + hoy, POST generar (`preview` opcional; respeta la semana tipo del perfil), POST import `{text, raceDate?, raceName?, goalKm?, preview?}` (hoja propia, `source: 'imported'`), PATCH sessions/:sid, DELETE; bitácora: GET journal (meta, semanas que faltan, avance), POST log (.gpx/manual), DELETE log/:id, POST strava-sync |
-| `/api/clubs` | GET mis clubes (con `role`), POST crear, POST join, GET/PUT /:id (ranking, meta, causa solidaria, en vivo; `role`/`canManage`; PUT para creador u organizador), POST /:id/leave (hereda el primer organizador), POST /:id/outings, POST /:id/outings/:oid/rsvp, GET /:id/members (roles), PUT /:id/admins/:userId `{admin}` (solo creador) — ver `docs/PANEL.md` |
+| `/api/clubs` | GET mis clubes (con `role`), POST crear, POST join, GET/PUT /:id (ranking, meta, causa solidaria, en vivo; `role`/`canManage`; PUT para creador u organizador), POST /:id/leave (hereda el primer organizador), GET /:id/members (roles), PUT /:id/admins/:userId `{admin}` (solo creador); salidas grupales: GET/POST /:id/outings (únicas o recurrentes), GET/PUT/DELETE /:id/outings/:oid, POST …/rsvp `{going, paceGroup}`, POST …/checkin (GPS ≤ 300 m o pasar lista), GET /:id/series, DELETE /:id/series/:sid, GET /:id/attendance — ver `docs/PANEL.md` |
 | `/api/safety` | GET/PUT contacts, POST sos (emite `sosAlert`), POST sos/resolve (emite `sosResolved`) |
 
 **Tracking en vivo**: usa Socket.IO (no WebSocket crudo). El frontend conecta con `socket_io_client` enviando `auth.token` + query `roomCode`/`isRunner`. El corredor **sube sus puntos por HTTP** (`POST /tracking/:roomCode/locations`), no por el socket; el socket del corredor queda para chat y ánimos. Eventos: `locationUpdate`, `locationBatch` (server → espectadores; como evento cliente → server con ack se mantiene solo por compatibilidad con APKs antiguas), `routeUpdated`, `trackingResumed`, `chatMessage`, `powerUp`, `trackingStopped`, `userJoined/Left`, `sosAlert`, `sosResolved`, `feedReaction`. `POST /close` devuelve además `newRecords`, `segments`, `shoe`, `plan` (post-proceso idempotente en `services/runPostProcess.js`). Data lake anonimizado: `node scripts/export-datalake.js` (ver `docs/DATA_LAKE.md`).
@@ -151,6 +151,8 @@ flutter analyze
 | TrainingPlan | `{ user: 1, active: 1 }` | Plan activo |
 | Club | `{ code: 1 }` (unique) + `{ members: 1 }` | Unirse por código, mis clubes (`admins` = organizadores, sin índice) |
 | Shoe | `{ user: 1 }` | Zapatillas del usuario |
+| ClubOuting | `{ club: 1, date: 1 }` + `{ series: 1, date: 1 }` (unique, parcial) | Salidas del club por fecha + generación idempotente de recurrentes |
+| OutingSeries | `{ club: 1, active: 1 }` | Salidas recurrentes activas del club |
 
 ## Performance
 

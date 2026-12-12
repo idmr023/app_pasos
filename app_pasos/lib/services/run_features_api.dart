@@ -99,5 +99,24 @@ class RunFeaturesApi {
   Future<Map<String, dynamic>> clubMembers(String id) => get('/clubs/$id/members');
   Future<Map<String, dynamic>> setClubAdmin(String id, String userId, bool admin) =>
       put('/clubs/$id/admins/$userId', {'admin': admin});
+
+  // Salidas grupales del club (ver docs/PANEL.md, fase 1).
+  Future<Map<String, dynamic>> clubOutings(String id, {bool past = false}) =>
+      get('/clubs/$id/outings', past ? {'past': 'true'} : null);
+  Future<Map<String, dynamic>> clubOuting(String id, String oid) => get('/clubs/$id/outings/$oid');
+  Future<Map<String, dynamic>> createOuting(String id, Map<String, dynamic> body) => post('/clubs/$id/outings', body);
+  Future<Map<String, dynamic>> updateOuting(String id, String oid, Map<String, dynamic> body) =>
+      put('/clubs/$id/outings/$oid', body);
+  Future<Map<String, dynamic>> cancelOuting(String id, String oid) => delete('/clubs/$id/outings/$oid');
+  Future<Map<String, dynamic>> outingRsvp(String id, String oid, {required bool going, String? paceGroup}) =>
+      post('/clubs/$id/outings/$oid/rsvp', {'going': going, if (paceGroup != null) 'paceGroup': paceGroup});
+  Future<Map<String, dynamic>> outingCheckin(String id, String oid, {double? lat, double? lng}) =>
+      post('/clubs/$id/outings/$oid/checkin', {if (lat != null) 'lat': lat, if (lng != null) 'lng': lng});
+  Future<Map<String, dynamic>> outingMark(String id, String oid, String userId, bool present) =>
+      post('/clubs/$id/outings/$oid/checkin', {'userId': userId, 'present': present});
+  Future<Map<String, dynamic>> clubSeries(String id) => get('/clubs/$id/series');
+  Future<Map<String, dynamic>> stopSeries(String id, String sid) => delete('/clubs/$id/series/$sid');
+  Future<Map<String, dynamic>> clubAttendance(String id, {int weeks = 8}) =>
+      get('/clubs/$id/attendance', {'weeks': '$weeks'});
   Future<Map<String, dynamic>> contacts() => get('/safety/contacts');
 }

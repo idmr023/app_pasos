@@ -48,6 +48,57 @@ Los diálogos de crear/unirse son `showCreateClubDialog` / `showJoinClubDialog`
   `PUT /api/clubs/:id` acepta dueño **o** co-admin.
 - Tests: `backend/tests/clubRoles.test.js`, `app_pasos/test/desktop_panel_test.dart`.
 
+## Salidas grupales (fase 1)
+
+Colecciones `OutingSeries` (salida recurrente: días, hora local, plantilla) y
+`ClubOuting` (cada salida concreta: punto de encuentro con coordenadas, ruta
+`[[lat, lng]]` ≤ 1500, grupos de ritmo, cupo, `rsvps` con grupo y `checkins`).
+Lógica pura en `backend/utils/outingSchedule.js`; base de datos en
+`backend/services/clubOutings.js`; rutas en `backend/routes/clubOutings.js`
+(montadas en `/api/clubs/:id`).
+
+- **Recurrentes** (solo organizadores, máx. 20 activas): `{ weekdays: [0-6]
+  (0 = domingo), time: "HH:MM", tzOffsetMin, until? }`. Al listar salidas se
+  generan las de los próximos 14 días (`syncClubOutings`, idempotente por el
+  índice único `{ series, date }`). "Dejar de repetir" desactiva la serie y
+  cancela las futuras; las pasadas y su asistencia quedan.
+- **Únicas**: cualquier miembro (máx. 30 programadas). Editar/cancelar: quien la
+  creó u organizadores. Editar una recurrente con `applyToSeries` cambia la
+  plantilla y las próximas sin inscritos.
+- **Inscripción**: `POST …/rsvp { going, paceGroup }` (sin `going` alterna, como
+  la APK anterior). Cupo lleno → 400. Cambiar de grupo no ocupa otro cupo.
+- **Asistencia**: el corredor marca "Llegué" de 1 h antes a 3 h después de la
+  hora, a ≤ 300 m del punto si tiene coordenadas (GPS). El organizador pasa
+  lista (`{ userId, present }`) hasta 7 días después. Quien llega sin
+  inscribirse queda inscrito.
+- **Resumen de asistencia** (`GET /attendance?weeks=8`, organizadores):
+  asistencias, inscripciones, faltas (solo en salidas donde se pasó lista: si
+  nadie marcó, no se sabe quién fue), % y última asistencia.
+- **Migración**: las salidas antiguas embebidas en `Club.outings` pasan a
+  `ClubOuting` la primera vez que se listan. `GET /clubs/:id` sigue devolviendo
+  `outings` con `meetingPoint` (texto), `attendees` y `going` para las APK
+  anteriores, más los campos nuevos.
+
+| Endpoint (`/api/clubs/:id/…`) | Qué hace |
+|---|---|
+| `GET outings[?past=true&weeks=8]` | Próximas (genera recurrentes) o pasadas |
+| `POST outings` | Crear única o recurrente (`recurrence`) |
+| `GET/PUT/DELETE outings/:oid` | Detalle con ruta e inscritos (`people`) / editar / cancelar |
+| `POST outings/:oid/rsvp` | Voy / ya no voy + grupo de ritmo |
+| `POST outings/:oid/checkin` | "Llegué" con GPS, o pasar lista (organizador) |
+| `GET series`, `DELETE series/:sid` | Recurrentes activas / dejar de repetir |
+| `GET attendance?weeks=` | Asistencia por miembro |
+
+App (`lib/screens/run_features/outings/`): `OutingFormScreen` (crear/editar,
+mapa para tocar el punto, "Mi ubicación", importar .gpx, días de la semana,
+grupos sugeridos, cupo; a dos columnas en escritorio), `OutingDetailScreen`
+(mapa, "Cómo llegar" en Google Maps, elegir grupo, "Llegué", lista por grupo
+con casillas para pasar lista), `ClubOutingsScreen` (Próximas · Pasadas ·
+Recurrentes), `OutingTile`, `ClubAttendanceList`. En el Panel, la columna
+derecha tiene pestañas *Miembros · Asistencia* para organizadores.
+
+Tests: `backend/tests/outingSchedule.test.js`, `app_pasos/test/club_outings_test.dart`.
+
 ## Publicar la versión web (PWA)
 
 ```bash
@@ -68,7 +119,7 @@ flutter build web --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onr
 | Fase | Contenido | Estado |
 |---|---|---|
 | 0 | Layout de escritorio, PWA, Panel de clubes, roles de club | ✅ |
-| 1 | Salidas recurrentes (martes/jueves 6am), punto de encuentro en mapa, ruta GPX, grupos por ritmo, cupo, check-in de asistencia, historial de asistencia | Pendiente |
+| 1 | Salidas recurrentes (martes/jueves 6am), punto de encuentro en mapa, ruta GPX, grupos por ritmo, cupo, check-in de asistencia, historial de asistencia | ✅ (falta: recordatorio push antes de la salida) |
 | 2 | Eventos con inscripción: formulario configurable, link público sin app, comprobante Yape/Plin, inscritos exportables, dorsales, check-in QR, resultados | Pendiente |
 | 3 | Tracking avanzado en escritorio: mapa multi-corredor en vivo, comparar carreras, dashboard del club | Pendiente |
 | 4 | Panel del coach: carga y cumplimiento por alumno, planes por grupo | Pendiente |

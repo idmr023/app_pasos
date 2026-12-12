@@ -3,6 +3,8 @@ const mongoose = require('mongoose');
 const auth = require('../middleware/auth');
 const Club = require('../models/Club');
 const TrackingSession = require('../models/TrackingSession');
+const ClubOuting = require('../models/ClubOuting');
+const { syncClubOutings, outingSummary } = require('../services/clubOutings');
 const { monthStart, clubRanking, progress, causeActive } = require('../utils/clubStats');
 const { clubRole, canManage, setAdmin, afterLeave } = require('../utils/clubRoles');
 
@@ -141,15 +143,12 @@ router.get('/:id', auth, async (req, res) => {
     const live = await TrackingSession.find({ runner: { $in: memberIds }, status: 'active', isPublic: true, deletedAt: null })
       .select('code title startedAt runner').populate('runner', 'displayName username avatar').lean();
 
-    const now = Date.now();
-    const outings = (club.outings || [])
-      .filter((o) => new Date(o.date).getTime() > now - 6 * 3600000)
-      .sort((a, b) => a.date - b.date)
-      .map((o) => ({
-        _id: o._id, title: o.title, date: o.date, meetingPoint: o.meetingPoint,
-        attendees: o.attendees.length,
-        going: o.attendees.some((a) => String(a) === String(req.user._id)),
-      }));
+    // Próximas salidas (colección ClubOuting; genera las recurrentes). Se
+    // conservan `meetingPoint` (texto), `attendees` y `going` para las APK anteriores.
+    await syncClubOutings(club);
+    const outings = (await ClubOuting.find({ club: club._id, cancelled: false, date: { $gte: new Date(Date.now() - 6 * 3600000) } })
+      .select('-route').sort({ date: 1 }).limit(5).lean())
+      .map((o) => outingSummary(o, req.user._id));
 
     res.json({
       success: true,
@@ -209,43 +208,6 @@ router.post('/:id/leave', auth, async (req, res) => {
   }
 });
 
-// POST /api/clubs/:id/outings { title, date, meetingPoint }
-router.post('/:id/outings', auth, async (req, res) => {
-  try {
-    const club = await loadMemberClub(req, res);
-    if (!club) return;
-    const date = new Date(req.body?.date);
-    if (Number.isNaN(date.getTime()) || date.getTime() < Date.now() - 3600000) {
-      return res.status(400).json({ error: 'Elige una fecha futura' });
-    }
-    const title = String(req.body?.title || 'Salida grupal').trim().slice(0, 60);
-    club.outings = (club.outings || []).filter((o) => new Date(o.date).getTime() > Date.now() - 86400000);
-    if (club.outings.length >= 10) return res.status(400).json({ error: 'Máximo 10 salidas programadas' });
-    club.outings.push({ title, date, meetingPoint: String(req.body?.meetingPoint || '').trim().slice(0, 120), createdBy: req.user._id, attendees: [req.user._id] });
-    await club.save();
-    res.status(201).json({ success: true });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// POST /api/clubs/:id/outings/:oid/rsvp → voy / ya no voy
-router.post('/:id/outings/:oid/rsvp', auth, async (req, res) => {
-  try {
-    const club = await loadMemberClub(req, res);
-    if (!club) return;
-    const o = club.outings.id(req.params.oid);
-    if (!o) return res.status(404).json({ error: 'Salida no encontrada' });
-    const i = o.attendees.findIndex((a) => String(a) === String(req.user._id));
-    if (i >= 0) o.attendees.splice(i, 1);
-    else o.attendees.push(req.user._id);
-    await club.save();
-    res.json({ success: true, going: i < 0, attendees: o.attendees.length });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
 // GET /api/clubs/:id/members → miembros con su rol (para el panel)
 router.get('/:id/members', auth, async (req, res) => {
   try {
@@ -276,5 +238,8 @@ router.put('/:id/admins/:userId', auth, async (req, res) => {
     res.status(error.status || 500).json({ error: error.message });
   }
 });
+
+// Salidas grupales (únicas y recurrentes), inscripción, check-in y asistencia.
+router.use('/:id', require('./clubOutings'));
 
 module.exports = router;
