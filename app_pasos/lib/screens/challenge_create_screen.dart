@@ -70,15 +70,7 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              AppTheme.background,
-              Color(0xFF0A1A0A),
-              AppTheme.background,
-            ],
-          ),
+          color: AppTheme.background,
         ),
         child: SafeArea(
           child: Consumer<ChallengeProvider>(
@@ -116,7 +108,7 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
               child: const Icon(Icons.emoji_events, size: 64, color: AppTheme.gold),
             ),
             const SizedBox(height: 24),
-            Text('RETO CREADO', style: AppTheme.headlineLarge.copyWith(letterSpacing: 4)),
+            Text('RETO CREADO', style: AppTheme.headlineLarge.copyWith(letterSpacing: 0.4)),
             const SizedBox(height: 8),
             Text('Comparte este código con tu amigo', style: AppTheme.bodyMedium),
             if (challenge.hasWager) ...[
@@ -132,7 +124,7 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
               width: double.infinity,
               child: Column(
                 children: [
-                  Text(challenge.code, style: AppTheme.displayMedium.copyWith(color: AppTheme.primary, letterSpacing: 16)),
+                  Text(challenge.code, style: AppTheme.displayMedium.copyWith(color: AppTheme.primary, letterSpacing: 0.4)),
                   const SizedBox(height: 12),
                   TextButton.icon(
                     onPressed: () {
@@ -149,7 +141,7 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
             ),
             const SizedBox(height: 32),
             NeonButton(
-              label: 'IR AL RETO',
+              label: 'Ir al reto',
               icon: Icons.arrow_forward,
               color: AppTheme.primary,
               onPressed: () {
@@ -195,7 +187,7 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       decoration: BoxDecoration(
                         color: isSelected ? AppTheme.primary.withValues(alpha: 0.2) : Colors.white.withValues(alpha: 0.04),
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(4),
                         border: Border.all(
                           color: isSelected ? AppTheme.primary : Colors.white.withValues(alpha: 0.08),
                           width: isSelected ? 2 : 1,
@@ -230,7 +222,7 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
             _wagerSelector(),
             const SizedBox(height: 32),
             NeonButton(
-              label: _selectedWager > 0 ? 'CREAR RETO Y APOSTAR' : 'CREAR RETO',
+              label: _selectedWager > 0 ? 'Crear reto y apostar' : 'Crear reto',
               icon: Icons.emoji_events,
               onPressed: () async {
                 final wallet = context.read<WalletProvider>();

@@ -428,7 +428,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                         color: selected ? AppTheme.primary.withValues(alpha: 0.25) : Colors.transparent,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(_feelings[i], style: TextStyle(fontSize: selected ? 30 : 24)),
                     ),

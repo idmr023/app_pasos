@@ -14,6 +14,7 @@ import '../widgets/player_avatar.dart';
 import '../widgets/neon_button.dart';
 import '../widgets/animated_counter.dart';
 import 'main_shell.dart';
+import '../widgets/ui_kit.dart';
 import '../widgets/coach_companion_card.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -56,12 +57,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     context.read<RouteProvider>().setToken(token);
   }
 
-  Future<void> _logout() async {
-    await context.read<AuthProvider>().logout();
-    if (!mounted) return;
-    Navigator.pushReplacementNamed(context, '/login');
-  }
-
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
@@ -73,15 +68,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              AppTheme.background,
-              Color(0xFF0A0A1A),
-              AppTheme.background,
-            ],
-          ),
+          color: AppTheme.background,
         ),
         child: SafeArea(
           child: RefreshIndicator(
@@ -111,88 +98,80 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Widget _buildHeader(user) {
+    const days = ['LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO', 'DOMINGO'];
+    const months = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+    final now = DateTime.now();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: GlassCard(
-        padding: const EdgeInsets.all(16),
-        width: double.infinity,
-        child: Row(
-          children: [
-            GestureDetector(
-              onTap: () => MainShellScope.of(context)?.goToTab(4),
-              child: PlayerAvatar(
-                radius: 28,
-                avatarType: user?.avatar ?? 'runner',
-                displayName: null,
-              ),
+      padding: const EdgeInsets.fromLTRB(20, 20, 16, 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${days[now.weekday - 1]} ${now.day} ${months[now.month - 1]}', style: AppTheme.labelLarge),
+                const SizedBox(height: 4),
+                Text('Hola, ${user?.displayName ?? 'atleta'}', style: AppTheme.displayMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ],
             ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    user?.displayName ?? 'Usuario',
-                    style: AppTheme.titleLarge,
-                  ),
-                ],
-              ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.logout, color: AppTheme.darkGrey),
-              onPressed: _logout,
-            ),
-          ],
-        ),
+          ),
+          GestureDetector(
+            onTap: () => MainShellScope.of(context)?.goToTab(MainShell.tabProfile),
+            child: PlayerAvatar(radius: 20, avatarType: user?.avatar ?? 'runner', displayName: null),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildTodaySteps(int steps) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: GlassCard(
-        width: double.infinity,
-        child: Column(
-          children: [
-            Text('PASOS DE HOY', style: AppTheme.labelLarge),
-            const SizedBox(height: 16),
-            AnimatedCounter(
-              value: steps,
-              style: AppTheme.counterLarge,
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: const EdgeInsets.all(16),
+      decoration: AppTheme.panel(),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('PASOS DE HOY', style: AppTheme.labelLarge),
+                const SizedBox(height: 8),
+                AnimatedCounter(value: steps, style: AppTheme.counterLarge),
+              ],
             ),
-            const SizedBox(height: 8),
-            Text('tus pasos registrados hoy', style: AppTheme.bodySmall),
-          ],
-        ),
+          ),
+          Text('registrados', style: AppTheme.bodySmall),
+        ],
       ),
     );
   }
 
   Widget _buildTabs() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: GlassCard(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: TabBar(
-          controller: _tabController,
-          onTap: (_) => setState(() {}),
-          indicator: BoxDecoration(
-            color: AppTheme.primary.withValues(alpha: 0.2),
-            borderRadius: BorderRadius.circular(12),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionLabel(
+          'Retos de pasos',
+          trailing: TextButton.icon(
+            onPressed: () => Navigator.pushNamed(context, '/challenge-join'),
+            icon: const Icon(Icons.login, size: 18),
+            label: const Text('Unirme'),
           ),
-          indicatorSize: TabBarIndicatorSize.tab,
-          labelColor: AppTheme.primary,
-          unselectedLabelColor: AppTheme.darkGrey,
-          labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-          unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          dividerColor: Colors.transparent,
-          tabs: const [
-            Tab(text: 'RETOS ACTIVOS'),
-            Tab(text: 'FINALIZADOS'),
-          ],
         ),
-      ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: TabBar(
+            controller: _tabController,
+            onTap: (_) => setState(() {}),
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            tabs: const [Tab(text: 'Activos'), Tab(text: 'Finalizados')],
+          ),
+        ),
+      ],
     );
   }
 
@@ -245,7 +224,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       action: Column(
         children: [
           NeonButton(
-            label: 'CREAR RETO',
+            label: 'Crear reto',
             icon: Icons.add,
             onPressed: () => Navigator.pushNamed(context, '/challenge-create'),
           ),
@@ -255,14 +234,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             child: OutlinedButton.icon(
               onPressed: () => Navigator.pushNamed(context, '/challenge-join'),
               icon: const Icon(Icons.login),
-              label: const Text('UNIRME'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.primary,
-                side: BorderSide(color: AppTheme.primary.withValues(alpha: 0.5)),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                backgroundColor: Colors.transparent,
-              ),
+              label: const Text('Unirme con código'),
             ),
           ),
         ],
@@ -290,7 +262,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   : challenge.status == 'active'
                       ? AppTheme.secondary.withValues(alpha: 0.1)
                       : Colors.white.withValues(alpha: 0.04),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(4),
             ),
             child: Icon(
               isFinished ? Icons.emoji_events : Icons.emoji_events,
@@ -330,7 +302,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
                 color: userWon ? AppTheme.gold.withValues(alpha: 0.15) : AppTheme.darkGrey.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(
                   color: userWon ? AppTheme.gold.withValues(alpha: 0.3) : Colors.white.withValues(alpha: 0.06),
                 ),
@@ -341,7 +313,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   color: userWon ? AppTheme.gold : AppTheme.darkGrey,
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 1,
+                  letterSpacing: 0.4,
                 ),
               ),
             )
@@ -352,7 +324,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 color: challenge.status == 'active'
                     ? AppTheme.secondary.withValues(alpha: 0.15)
                     : Colors.white.withValues(alpha: 0.04),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(
                   color: challenge.status == 'active'
                       ? AppTheme.secondary.withValues(alpha: 0.3)
@@ -365,7 +337,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   color: challenge.status == 'active' ? AppTheme.secondary : AppTheme.darkGrey,
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 1,
+                  letterSpacing: 0.4,
                 ),
               ),
             ),

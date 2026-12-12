@@ -67,7 +67,7 @@ class _TemplateSelectorState extends State<TemplateSelector> {
               duration: const Duration(milliseconds: 200),
               width: _itemWidth,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(4),
                 color: isSelected ? color.withValues(alpha: 0.15) : Colors.white.withValues(alpha: 0.04),
                 border: Border.all(
                   color: isSelected ? color.withValues(alpha: 0.7) : Colors.white.withValues(alpha: 0.08),

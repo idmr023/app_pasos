@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../config/theme.dart';
 import 'loading_states.dart';
 
+/// Botón principal: bloque sólido, esquinas rectas, sin brillo.
 class NeonButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -22,36 +23,16 @@ class NeonButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: width,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: onPressed != null && !isLoading
-            ? [
-                BoxShadow(
-                  color: color.withValues(alpha: 0.25),
-                  blurRadius: 12,
-                  spreadRadius: 0,
-                ),
-              ]
-            : null,
-      ),
+      height: 50,
       child: ElevatedButton(
-        onPressed: onPressed,
+        onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: color,
-          disabledBackgroundColor: color.withValues(alpha: 0.4),
+          disabledBackgroundColor: isLoading ? color : AppTheme.surfaceAlt,
           foregroundColor: Colors.white,
-          disabledForegroundColor: Colors.white.withValues(alpha: 0.6),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          elevation: 0,
-          textStyle: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
+          disabledForegroundColor: AppTheme.darkGrey,
         ),
         child: isLoading
             ? const InlineSpinner()
@@ -61,11 +42,9 @@ class NeonButton extends StatelessWidget {
                 children: [
                   if (icon != null) ...[
                     Icon(icon, size: 18),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                   ],
-                  Flexible(
-                    child: Text(label, overflow: TextOverflow.ellipsis),
-                  ),
+                  Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
                 ],
               ),
       ),

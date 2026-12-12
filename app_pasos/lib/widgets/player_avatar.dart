@@ -16,7 +16,7 @@ class PlayerAvatar extends StatelessWidget {
     this.avatarType,
     this.displayName,
     this.isLeading = false,
-    this.showGlow = true,
+    this.showGlow = false,
     this.glowColor,
     this.subtitle,
   });

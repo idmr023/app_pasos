@@ -76,7 +76,7 @@ class _AutoStepsCardState extends State<AutoStepsCard> {
         padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
         decoration: BoxDecoration(
           color: AppTheme.surface,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(color: AppTheme.border),
         ),
         child: ValueListenableBuilder<int?>(

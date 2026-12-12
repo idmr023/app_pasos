@@ -84,13 +84,13 @@ class RfCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         onTap: onTap,
         child: Ink(
           decoration: BoxDecoration(
             color: gradient == null ? (color ?? AppTheme.surface) : null,
             gradient: gradient,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(4),
             border: Border.all(color: AppTheme.border),
           ),
           child: Padding(padding: padding, child: child),
@@ -215,7 +215,7 @@ class RfProgressBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(2),
       child: LinearProgressIndicator(
         value: (percent / 100).clamp(0, 1).toDouble(),
         minHeight: 10,

@@ -313,7 +313,7 @@ class _CheerToastState extends State<_CheerToast>
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
             color: const Color(0xEE12172B),
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(4),
             border: Border.all(color: widget.data.color, width: 1.5),
             boxShadow: [
               BoxShadow(

@@ -156,7 +156,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         builder: (context, setDialogState) {
           return AlertDialog(
             backgroundColor: AppTheme.surface,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
             title: const Text('Cambiar contraseña', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
             content: SingleChildScrollView(
               child: Column(
@@ -246,7 +246,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.primary,
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                 ),
                 child: saving
                     ? const InlineSpinner(size: 18)
@@ -328,7 +328,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 label: const Text('Desconectar Strava', style: TextStyle(color: AppTheme.error)),
                 style: OutlinedButton.styleFrom(
                   side: BorderSide(color: AppTheme.error.withValues(alpha: 0.5)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
               ),
@@ -344,7 +344,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 label: const Text('Conectar Strava', style: TextStyle(color: Colors.white)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFFC4C02),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
               ),
@@ -379,7 +379,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text('PERFIL', style: AppTheme.titleLarge.copyWith(letterSpacing: 2)),
+        Text('PERFIL', style: AppTheme.titleLarge.copyWith(letterSpacing: 0.4)),
         Row(
           children: [
             IconButton(
@@ -420,7 +420,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   backgroundColor: AppTheme.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                 ),
               ),
             ],
@@ -467,7 +467,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 16),
           ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
               value: needed > 0 ? (earned / needed).clamp(0.0, 1.0) : 1.0,
               backgroundColor: Colors.white.withValues(alpha: 0.08),
@@ -493,7 +493,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: AppTheme.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
         title: const Text('Sistema de Experiencia', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -556,7 +556,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 color: (unlocked && !claimed)
                     ? AppTheme.primary.withValues(alpha: 0.1)
                     : Colors.white.withValues(alpha: 0.03),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(
                   color: (unlocked && !claimed)
                       ? AppTheme.primary.withValues(alpha: 0.3)
@@ -592,7 +592,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.primary,
                           padding: const EdgeInsets.symmetric(horizontal: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                         ),
                         child: const Text('RECLAMAR', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
                       ),
@@ -638,7 +638,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 color: unlocked
                     ? AppTheme.gold.withValues(alpha: 0.1)
                     : Colors.white.withValues(alpha: 0.03),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(
                   color: unlocked
                       ? AppTheme.gold.withValues(alpha: 0.3)
@@ -703,11 +703,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     filled: true,
                     fillColor: Colors.white.withValues(alpha: 0.06),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(4),
                       borderSide: BorderSide.none,
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(4),
                       borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
                     ),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -738,7 +738,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         filled: true,
                         fillColor: Colors.white.withValues(alpha: 0.06),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(4),
                           borderSide: BorderSide.none,
                         ),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -765,7 +765,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         filled: true,
                         fillColor: Colors.white.withValues(alpha: 0.06),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(4),
                           borderSide: BorderSide.none,
                         ),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -783,7 +783,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(4),
             ),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<String>(
@@ -829,7 +829,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: isSelected ? AppTheme.primary.withValues(alpha: 0.2) : Colors.transparent,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(4),
                     border: isSelected ? Border.all(color: AppTheme.primary, width: 2) : null,
                   ),
                   child: Column(
@@ -859,11 +859,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           backgroundColor: AppTheme.primary,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
         ),
         child: _isSaving
             ? const InlineSpinner()
-            : const Text('GUARDAR', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1)),
+            : const Text('GUARDAR', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 0.4)),
       ),
     );
   }

@@ -233,7 +233,7 @@ Future<void> showCoachReminderSettings(BuildContext context, {String coachName =
     context: context,
     isScrollControlled: true,
     backgroundColor: const Color(0xFF141A28),
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(4))),
     builder: (_) => _ReminderSettingsSheet(coachName: coachName),
   );
 }

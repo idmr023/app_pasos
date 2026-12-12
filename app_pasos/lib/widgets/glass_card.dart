@@ -1,7 +1,9 @@
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../config/theme.dart';
 
+/// Panel plano del sistema de diseño: superficie sólida, borde de 1 px y
+/// esquinas rectas (el nombre se conserva por compatibilidad; ya no hay
+/// desenfoque ni transparencias).
 class GlassCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? margin;
@@ -17,7 +19,7 @@ class GlassCard extends StatelessWidget {
     required this.child,
     this.margin,
     this.padding,
-    this.borderRadius = 20,
+    this.borderRadius = AppTheme.radius,
     this.width,
     this.height,
     this.onTap,
@@ -26,45 +28,39 @@ class GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final card = ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4),
-        child: Container(
-          width: width,
-          height: height,
-          padding: padding ?? const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppTheme.surface.withValues(alpha: 0.82),
-            borderRadius: BorderRadius.circular(borderRadius),
-            border: Border.all(
-              color: borderColor?.withValues(alpha: 0.5) ??
-                  AppTheme.border.withValues(alpha: 0.8),
-              width: 1,
-            ),
-          ),
-          child: child,
-        ),
-      ),
+    final r = BorderRadius.circular(borderRadius > AppTheme.radius ? AppTheme.radius : borderRadius);
+    // Un color de borde "de marca" se muestra como filo izquierdo de acento.
+    final accent = borderColor;
+    final decoration = BoxDecoration(
+      color: AppTheme.surface,
+      borderRadius: r,
+      border: Border.all(color: AppTheme.border),
     );
-
-    if (onTap != null) {
-      return Padding(
-        padding: margin ?? EdgeInsets.zero,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(borderRadius),
-            child: card,
-          ),
+    Widget card = Container(
+      width: width,
+      height: height,
+      padding: padding ?? const EdgeInsets.all(16),
+      decoration: decoration,
+      child: child,
+    );
+    if (accent != null) {
+      card = Container(
+        decoration: BoxDecoration(borderRadius: r),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            card,
+            Positioned(left: 0, top: 0, bottom: 0, child: Container(width: 2, color: accent)),
+          ],
         ),
       );
     }
-
-    return Padding(
-      padding: margin ?? EdgeInsets.zero,
-      child: card,
-    );
+    if (onTap != null) {
+      card = Material(
+        color: Colors.transparent,
+        child: InkWell(onTap: onTap, borderRadius: r, child: card),
+      );
+    }
+    return Padding(padding: margin ?? EdgeInsets.zero, child: card);
   }
 }

@@ -101,7 +101,7 @@ class _GameHubScreenState extends State<GameHubScreen> {
 
   Widget _hero() {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(4),
       child: SizedBox(
         height: 190,
         child: Stack(
@@ -115,11 +115,7 @@ class _GameHubScreenState extends State<GameHubScreen> {
             ),
             DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.black.withValues(alpha: 0.55), Colors.transparent, Colors.black.withValues(alpha: 0.5)],
-                ),
+                color: Colors.black.withValues(alpha: 0.55),
               ),
             ),
             Padding(
@@ -127,7 +123,7 @@ class _GameHubScreenState extends State<GameHubScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('SPRINT', style: AppTheme.displayMedium.copyWith(color: Colors.white, letterSpacing: 3)),
+                  Text('SPRINT', style: AppTheme.displayMedium.copyWith(color: Colors.white, letterSpacing: 0.4)),
                   Text('Esquiva vallas, conos y rivales',
                       style: AppTheme.bodyMedium.copyWith(color: Colors.white70)),
                 ],
@@ -144,7 +140,7 @@ class _GameHubScreenState extends State<GameHubScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: borderColor ?? AppTheme.border),
       ),
       child: child,
@@ -200,7 +196,7 @@ class _GameHubScreenState extends State<GameHubScreen> {
                 child: Container(
                   height: 10,
                   margin: EdgeInsets.only(right: i == game.maxAttemptsPerDay - 1 ? 0 : 6),
-                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(5)),
+                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
                 ),
               );
             }),
@@ -294,7 +290,7 @@ class _GameHubScreenState extends State<GameHubScreen> {
             backgroundColor: AppTheme.secondary,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
           ),
           onPressed: canPlay ? () => _play(official: true) : null,
           icon: const Icon(Icons.directions_run_rounded),
@@ -304,7 +300,7 @@ class _GameHubScreenState extends State<GameHubScreen> {
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
           ),
           onPressed: () => _play(official: false),
           icon: const Icon(Icons.school_rounded),

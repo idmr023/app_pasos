@@ -126,19 +126,15 @@ class _WalletScreenState extends State<WalletScreen> {
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-          colors: [AppTheme.gold.withValues(alpha: 0.22), AppTheme.surface],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        borderRadius: BorderRadius.circular(4),
+        color: AppTheme.gold.withValues(alpha: 0.22),
         border: Border.all(color: AppTheme.gold.withValues(alpha: 0.4)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const Icon(Icons.directions_walk_rounded, color: AppTheme.gold),
           const SizedBox(width: 6),
-          Text('SALDO DE PASOS', style: AppTheme.labelLarge.copyWith(color: AppTheme.gold, letterSpacing: 2)),
+          Text('SALDO DE PASOS', style: AppTheme.labelLarge.copyWith(color: AppTheme.gold, letterSpacing: 0.4)),
           const Spacer(),
           if (wallet.isLoading) const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
         ]),
@@ -295,14 +291,14 @@ class _WalletScreenState extends State<WalletScreen> {
             : AppTheme.border;
     return Material(
       color: AppTheme.surface,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(4),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         onTap: busy ? null : () => _onItemTap(item),
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(4),
             border: Border.all(color: borderColor, width: item.equipped ? 2 : 1),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -356,8 +352,9 @@ class _WalletScreenState extends State<WalletScreen> {
         width: 44,
         height: 14,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(7),
-          gradient: LinearGradient(colors: colors.length > 1 ? colors : [colors.first, colors.first]),
+          borderRadius: BorderRadius.circular(2),
+          // Vista previa del producto: la estela se ve con sus colores reales.
+          gradient: LinearGradient(colors: colors),
         ),
       );
     }

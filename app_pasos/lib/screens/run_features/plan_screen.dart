@@ -293,7 +293,7 @@ class _PlanView extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
         RfCard(
-          gradient: const LinearGradient(colors: [Color(0xFF3B82F6), Color(0xFF7F00FF)]),
+          color: Color(0xFF3B82F6),
           child: Row(
             children: [
               Expanded(

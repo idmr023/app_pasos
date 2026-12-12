@@ -53,11 +53,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppTheme.background, Color(0xFF1A0A00), AppTheme.background],
-          ),
+          color: AppTheme.background,
         ),
         child: SafeArea(
           child: Center(
@@ -70,7 +66,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                   children: [
                     const PlayerAvatar(radius: 40, avatarType: 'runner', showGlow: true),
                     const SizedBox(height: 16),
-                    Text('APP PASOS', style: AppTheme.headlineLarge.copyWith(letterSpacing: 8)),
+                    Text('APP PASOS', style: AppTheme.headlineLarge.copyWith(letterSpacing: 0.4)),
                     const SizedBox(height: 4),
                     Text('Inicia sesión para competir', style: AppTheme.bodyMedium),
                     const SizedBox(height: 40),
@@ -143,7 +139,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                     Consumer<AuthProvider>(
                       builder:
                           (context, auth, _) =>
-                              NeonButton(label: 'INICIAR SESIÓN', icon: Icons.login, onPressed: auth.isLoading ? null : _login, isLoading: auth.isLoading),
+                              NeonButton(label: 'Iniciar sesión', icon: Icons.login, onPressed: auth.isLoading ? null : _login, isLoading: auth.isLoading),
                     ),
                     const SizedBox(height: 16),
                     TextButton(

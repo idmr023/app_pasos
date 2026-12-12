@@ -439,7 +439,7 @@ class _ExplodedRouteViewState extends State<ExplodedRouteView> with TickerProvid
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: AppTheme.surfaceAlt,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(4),
               border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
             ),
           ),
@@ -454,10 +454,8 @@ class _ExplodedRouteViewState extends State<ExplodedRouteView> with TickerProvid
           IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.45 * t), blurRadius: 24 * t),
-                ],
+                borderRadius: BorderRadius.circular(4),
+                
               ),
             ),
           ),
@@ -477,7 +475,7 @@ class _ExplodedRouteViewState extends State<ExplodedRouteView> with TickerProvid
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: AppTheme.surface,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
               ),
             ),
@@ -609,9 +607,9 @@ class _ExplodedRouteViewState extends State<ExplodedRouteView> with TickerProvid
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
                     color: scrub ? AppTheme.secondary : Colors.white,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                     border: highlighted ? Border.all(color: AppTheme.secondary, width: 2) : null,
-                    boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 6)],
+                    
                   ),
                   child: Text(
                     label,
@@ -756,7 +754,7 @@ class _ExplodedRouteViewState extends State<ExplodedRouteView> with TickerProvid
 
   Widget _liveBadge() => Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: BoxDecoration(color: AppTheme.error, borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: AppTheme.error, borderRadius: BorderRadius.circular(4)),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -820,7 +818,7 @@ class _ExplodedRouteViewState extends State<ExplodedRouteView> with TickerProvid
           for (var j = 0; j < pins.length; j++)
             Expanded(
               child: InkWell(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(4),
                 onTap: () => setState(() {
                   _scrub = pins[j].index;
                   _highlight = j;
@@ -828,7 +826,7 @@ class _ExplodedRouteViewState extends State<ExplodedRouteView> with TickerProvid
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(4),
                     color: _highlight == j ? AppTheme.secondary.withValues(alpha: 0.15) : null,
                   ),
                   child: Row(
@@ -884,9 +882,9 @@ class _ExplodedRouteViewState extends State<ExplodedRouteView> with TickerProvid
 
   Widget _smallButton(String label, IconData icon, VoidCallback onTap) => Material(
         color: AppTheme.surface.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(4),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
@@ -910,7 +908,7 @@ class _ExplodedRouteViewState extends State<ExplodedRouteView> with TickerProvid
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
         decoration: const BoxDecoration(
           color: AppTheme.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -955,7 +953,7 @@ class _Notice extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(10)),
+        decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(4)),
         child: Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 11)),
       );
 }
@@ -973,7 +971,7 @@ class _BandPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final square = RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, _s, _s), const Radius.circular(6));
+    final square = RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, _s, _s), const Radius.circular(2));
     canvas.save();
     canvas.clipRRect(square);
     final p = path;

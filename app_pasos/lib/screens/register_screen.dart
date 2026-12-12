@@ -61,11 +61,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppTheme.background, Color(0xFF00101A), AppTheme.background],
-          ),
+          color: AppTheme.background,
         ),
         child: SafeArea(
           child: SingleChildScrollView(
@@ -97,7 +93,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 border: Border.all(color: isSelected ? AppTheme.primary : Colors.transparent, width: 2),
-                                boxShadow: isSelected ? [BoxShadow(color: AppTheme.primary.withValues(alpha: 0.3), blurRadius: 8)] : null,
+                                
                               ),
                               child: CircleAvatar(
                                 radius: 24,
@@ -192,7 +188,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   Consumer<AuthProvider>(
                     builder:
                         (context, auth, _) =>
-                            NeonButton(label: 'CREAR CUENTA', icon: Icons.person_add, onPressed: auth.isLoading ? null : _register, isLoading: auth.isLoading),
+                            NeonButton(label: 'Crear cuenta', icon: Icons.person_add, onPressed: auth.isLoading ? null : _register, isLoading: auth.isLoading),
                   ),
                   const SizedBox(height: 16),
                   TextButton(

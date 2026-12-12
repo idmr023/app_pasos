@@ -20,6 +20,12 @@ import '../services/coach_reminders.dart';
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
+  static const tabHome = 0;
+  static const tabRun = 1;
+  static const tabGym = 2;
+  static const tabCoach = 3;
+  static const tabProfile = 4;
+
   @override
   State<MainShell> createState() => _MainShellState();
 }
@@ -75,10 +81,12 @@ class _MainShellState extends State<MainShell>
     super.dispose();
   }
 
+  // Orden de las pestañas (ver MainShell.tab*): Inicio · Correr · Gimnasio ·
+  // Coach · Perfil. Cada dominio tiene su pestaña; lo secundario vive dentro.
   final List<Widget> _screens = const [
     HomeScreen(),
-    GymScreen(),
     LiveHubScreen(),
+    GymScreen(),
     ChatScreen(),
     MenuScreen(),
   ];
@@ -99,7 +107,7 @@ class _MainShellState extends State<MainShell>
     final payload = CoachReminders.instance.tapped.value;
     if (payload == null || !mounted) return;
     CoachReminders.instance.tapped.value = null;
-    _goToTab(0);
+    _goToTab(MainShell.tabHome);
     if (payload == 'weekly') {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeeklyCheckinScreen()));
     }
@@ -130,100 +138,53 @@ class _MainShellState extends State<MainShell>
     return MainShellScope(
       goToTab: _goToTab,
       child: Scaffold(
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                AppTheme.background,
-                Color(0xFF0A0A1A),
-                AppTheme.background,
+        backgroundColor: AppTheme.background,
+        body: SafeArea(
+          child: FadeTransition(
+            opacity: CurvedAnimation(parent: _fade, curve: Curves.easeOut),
+            child: IndexedStack(
+              index: _currentIndex,
+              children: [
+                for (var i = 0; i < _screens.length; i++)
+                  _visited.contains(i) ? _screens[i] : const SizedBox.shrink(),
               ],
-            ),
-          ),
-          child: SafeArea(
-            child: FadeTransition(
-              opacity: CurvedAnimation(parent: _fade, curve: Curves.easeOut),
-              child: IndexedStack(
-                index: _currentIndex,
-                children: [
-                  for (var i = 0; i < _screens.length; i++)
-                    _visited.contains(i) ? _screens[i] : const SizedBox.shrink(),
-                ],
-              ),
             ),
           ),
         ),
-        bottomNavigationBar: Container(
-          decoration: BoxDecoration(
-            border: Border(
-              top: BorderSide(
-                color: Colors.white.withValues(alpha: 0.06),
-                width: 1,
+        bottomNavigationBar: DecoratedBox(
+          decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppTheme.border))),
+          child: NavigationBar(
+            selectedIndex: _currentIndex,
+            onDestinationSelected: _goToTab,
+            animationDuration: const Duration(milliseconds: 200),
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home),
+                label: 'Inicio',
               ),
-            ),
-          ),
-          child: NavigationBarTheme(
-            data: NavigationBarThemeData(
-              backgroundColor: AppTheme.surface.withValues(alpha: 0.97),
-              indicatorColor: AppTheme.primary.withValues(alpha: 0.22),
-              height: 66,
-              labelTextStyle: WidgetStateProperty.resolveWith(
-                (states) => TextStyle(
-                  fontSize: 11,
-                  fontWeight:
-                      states.contains(WidgetState.selected)
-                          ? FontWeight.w800
-                          : FontWeight.w500,
-                  color:
-                      states.contains(WidgetState.selected)
-                          ? AppTheme.primary
-                          : AppTheme.darkGrey,
-                ),
+              NavigationDestination(
+                key: ValueKey('bottomNavTracking'),
+                icon: Icon(Icons.directions_run_outlined),
+                selectedIcon: Icon(Icons.directions_run),
+                label: 'Correr',
               ),
-              iconTheme: WidgetStateProperty.resolveWith(
-                (states) => IconThemeData(
-                  color:
-                      states.contains(WidgetState.selected)
-                          ? AppTheme.primary
-                          : AppTheme.darkGrey,
-                ),
+              NavigationDestination(
+                icon: Icon(Icons.fitness_center_outlined),
+                selectedIcon: Icon(Icons.fitness_center),
+                label: 'Gimnasio',
               ),
-            ),
-            child: NavigationBar(
-              selectedIndex: _currentIndex,
-              onDestinationSelected: _goToTab,
-              animationDuration: const Duration(milliseconds: 400),
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.directions_run_outlined),
-                  selectedIcon: Icon(Icons.directions_run),
-                  label: 'Pasos',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.fitness_center_outlined),
-                  selectedIcon: Icon(Icons.fitness_center),
-                  label: 'Gimnasio',
-                ),
-                NavigationDestination(
-                  key: ValueKey('bottomNavTracking'),
-                  icon: Icon(Icons.live_tv_outlined),
-                  selectedIcon: Icon(Icons.live_tv),
-                  label: 'Tracking',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.chat_bubble_outline),
-                  selectedIcon: Icon(Icons.chat_bubble),
-                  label: 'Coach',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.explore_outlined),
-                  selectedIcon: Icon(Icons.explore),
-                  label: 'Explorar',
-                ),
-              ],
-            ),
+              NavigationDestination(
+                icon: Icon(Icons.chat_bubble_outline),
+                selectedIcon: Icon(Icons.chat_bubble),
+                label: 'Coach',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.person_outline),
+                selectedIcon: Icon(Icons.person),
+                label: 'Perfil',
+              ),
+            ],
           ),
         ),
       ),

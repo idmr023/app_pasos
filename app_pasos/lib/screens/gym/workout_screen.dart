@@ -240,7 +240,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     final rir = await showModalBottomSheet<int>(
       context: context,
       backgroundColor: AppTheme.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(4))),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20),
@@ -261,7 +261,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                       foregroundColor: Colors.white,
                       side: BorderSide(color: AppTheme.primary.withValues(alpha: 0.4)),
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                     ),
                     child: Text(opt.$1, style: const TextStyle(fontWeight: FontWeight.w700)),
                   ),
@@ -372,11 +372,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppTheme.background, Color(0xFF0A0A1A), AppTheme.background],
-          ),
+          color: AppTheme.background,
         ),
         child: SafeArea(
           child: Column(
@@ -484,12 +480,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       width: double.infinity,
       height: 200,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(4),
         color: AppTheme.surface.withValues(alpha: 0.3),
       ),
       child: imageUrl.isNotEmpty
           ? ClipRRect(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(4),
               child: CachedNetworkImage(
                 imageUrl: imageUrl,
                 fit: BoxFit.contain,
@@ -598,7 +594,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: color.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(4),
             border: Border.all(color: color.withValues(alpha: 0.25)),
           ),
           child: Row(
@@ -610,7 +606,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('OBJETIVO DE HOY', style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+                    Text('OBJETIVO DE HOY', style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.4)),
                     const SizedBox(height: 2),
                     Text(title, style: AppTheme.titleMedium),
                     if (subtitle != null) ...[
@@ -719,7 +715,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   child: Row(
                     children: [
@@ -790,7 +786,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                       color: AppTheme.gold,
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      letterSpacing: 1,
+                      letterSpacing: 0.4,
                     ),
                   ),
                 ],
@@ -867,7 +863,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 color: AppTheme.primary,
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                letterSpacing: 2,
+                letterSpacing: 0.4,
               ),
             ),
           ],
@@ -879,12 +875,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           child: ElevatedButton.icon(
             onPressed: alreadyDone ? null : _markSetComplete,
             icon: Icon(alreadyDone ? Icons.check_circle : Icons.check, size: 24),
-            label: Text(alreadyDone ? 'COMPLETADA' : 'COMPLETAR SERIE', style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1)),
+            label: Text(alreadyDone ? 'COMPLETADA' : 'COMPLETAR SERIE', style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.4)),
             style: ElevatedButton.styleFrom(
               backgroundColor: alreadyDone ? AppTheme.tertiary : AppTheme.primary,
               disabledBackgroundColor: AppTheme.tertiary.withValues(alpha: 0.6),
               disabledForegroundColor: Colors.white70,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
             ),
           ),
         ),
@@ -908,7 +904,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 color: AppTheme.tertiary,
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                letterSpacing: 2,
+                letterSpacing: 0.4,
               ),
             ),
           ],
@@ -943,7 +939,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                     foregroundColor: AppTheme.darkGrey,
                     side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                   ),
                 ),
               ),
@@ -968,7 +964,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.primary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                 ),
               ),
             ),
@@ -985,11 +981,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppTheme.background, Color(0xFF0A0A1A), AppTheme.background],
-          ),
+          color: AppTheme.background,
         ),
         child: AnimatedBuilder(
           animation: _confettiAnimation,
@@ -1017,7 +1009,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                           padding: const EdgeInsets.all(24),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.06),
-                            borderRadius: BorderRadius.circular(20),
+                            borderRadius: BorderRadius.circular(4),
                           ),
                           child: Column(
                             children: [
@@ -1046,10 +1038,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppTheme.primary,
                               padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                             ),
                             child: const Text('FINALIZAR',
-                              style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1)),
+                              style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.4)),
                           ),
                         ),
                       ],
@@ -1100,12 +1092,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Colors.white.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(4),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('PRÓXIMA SESIÓN', style: AppTheme.labelLarge.copyWith(color: AppTheme.secondary, letterSpacing: 1.2)),
+              Text('PRÓXIMA SESIÓN', style: AppTheme.labelLarge.copyWith(color: AppTheme.secondary, letterSpacing: 0.4)),
               const SizedBox(height: 8),
               for (final item in items)
                 Padding(

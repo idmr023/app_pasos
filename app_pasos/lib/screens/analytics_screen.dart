@@ -68,15 +68,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              AppTheme.background,
-              Color(0xFF0A0A2A),
-              AppTheme.background,
-            ],
-          ),
+          color: AppTheme.background,
         ),
         child: SafeArea(
           child: Consumer<ChallengeProvider>(
@@ -128,14 +120,14 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               decoration: BoxDecoration(
                 color: Colors.black.withValues(alpha: 0.7),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(color: AppTheme.primary.withValues(alpha: 0.3), width: 1),
               ),
               child: Text(
                 challenge?['code'] ?? 'Estadísticas',
                 textAlign: TextAlign.center,
                 style: AppTheme.titleLarge.copyWith(
-                  letterSpacing: 4,
+                  letterSpacing: 0.4,
                   color: Colors.white,
                 ),
               ),
@@ -165,7 +157,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   decoration: BoxDecoration(
                     color: isSelected ? AppTheme.primary.withValues(alpha: 0.2) : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
                     _periods[i],
@@ -174,7 +166,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       color: isSelected ? AppTheme.primary : AppTheme.darkGrey,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      letterSpacing: 1,
+                      letterSpacing: 0.4,
                     ),
                   ),
                 ),
@@ -376,15 +368,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(4),
                         border: Border.all(color: AppTheme.primary.withValues(alpha: 0.3), width: 1),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.primary.withValues(alpha: 0.2),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
+                        
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -400,7 +386,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                   color: AppTheme.darkGrey,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w600,
-                                  letterSpacing: 1,
+                                  letterSpacing: 0.4,
                                 ),
                               ),
                             ],
@@ -426,15 +412,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(4),
                         border: Border.all(color: AppTheme.tertiary.withValues(alpha: 0.3), width: 1),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.tertiary.withValues(alpha: 0.2),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
+                        
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -450,7 +430,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                   color: AppTheme.darkGrey,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w600,
-                                  letterSpacing: 1,
+                                  letterSpacing: 0.4,
                                 ),
                               ),
                             ],
@@ -476,15 +456,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(4),
                         border: Border.all(color: AppTheme.secondary.withValues(alpha: 0.3), width: 1),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.secondary.withValues(alpha: 0.2),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
+                        
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -500,7 +474,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                   color: AppTheme.darkGrey,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w600,
-                                  letterSpacing: 1,
+                                  letterSpacing: 0.4,
                                 ),
                               ),
                             ],

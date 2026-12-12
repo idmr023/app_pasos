@@ -125,9 +125,9 @@ class _LeagueSummaryCardState extends State<LeagueSummaryCard> {
 
     return Material(
       color: AppTheme.surface,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(4),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         onTap: () async {
           if (!league.hasLoaded && !league.isLoading) {
             await _load();
@@ -138,7 +138,7 @@ class _LeagueSummaryCardState extends State<LeagueSummaryCard> {
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(4),
             border: Border.all(color: league.hasLoaded ? league.division.color.withValues(alpha: 0.4) : AppTheme.border),
           ),
           child: content,

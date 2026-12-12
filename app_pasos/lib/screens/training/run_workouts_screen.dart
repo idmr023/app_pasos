@@ -454,7 +454,7 @@ class _RunWorkoutEditorScreenState extends State<RunWorkoutEditorScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: AppTheme.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(4))),
       builder: (_) => _StepSheet(initial: index == null ? null : _steps[index]),
     );
     if (step == null) return;

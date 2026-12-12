@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../config/theme.dart';
 
+/// Cabecera de pantalla: título grande alineado a la izquierda y una línea
+/// fina debajo.
 class ScreenTopBar extends StatelessWidget {
   final String title;
   final List<Widget>? actions;
@@ -17,22 +19,18 @@ class ScreenTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+    return Container(
+      padding: EdgeInsets.fromLTRB(showBack ? 4 : 16, 10, 8, 10),
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.border))),
       child: Row(
         children: [
           if (showBack)
             IconButton(
-              icon: const Icon(Icons.arrow_back, color: Colors.white70),
+              icon: const Icon(Icons.arrow_back),
               onPressed: onBack ?? () => Navigator.pop(context),
             ),
-          if (showBack) const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              title,
-              style: AppTheme.titleLarge.copyWith(letterSpacing: 1.5),
-              overflow: TextOverflow.ellipsis,
-            ),
+            child: Text(title, style: AppTheme.headlineMedium, overflow: TextOverflow.ellipsis),
           ),
           if (actions != null) ...actions!,
         ],

@@ -90,7 +90,7 @@ class GameLeaderboardTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: entry.isMe ? AppTheme.primary.withValues(alpha: 0.15) : AppTheme.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: entry.isMe ? AppTheme.primary : AppTheme.border),
       ),
       child: Row(

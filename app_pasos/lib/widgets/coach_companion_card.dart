@@ -141,7 +141,7 @@ class CoachCompanionCardState extends State<CoachCompanionCard> with WidgetsBind
         if (mounted) setState(() => _busy = false);
         await reload();
       case 'chat':
-        MainShellScope.of(context)?.goToTab(3);
+        MainShellScope.of(context)?.goToTab(MainShell.tabCoach);
       case 'remind':
         await _openReminders();
       case 'profile':
@@ -219,9 +219,9 @@ class CoachCompanionCardState extends State<CoachCompanionCard> with WidgetsBind
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
         child: Material(
           color: AppTheme.surface,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(4),
           child: InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(4),
             onTap: () => setState(() => _snoozed = false),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -245,18 +245,14 @@ class CoachCompanionCardState extends State<CoachCompanionCard> with WidgetsBind
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 14, 14, 12),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [_style.color.withValues(alpha: 0.22), AppTheme.surface],
-          ),
+          borderRadius: BorderRadius.circular(4),
+          color: _style.color.withValues(alpha: 0.22),
           border: Border.all(color: _style.color.withValues(alpha: 0.35)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             GestureDetector(
-              onTap: () => MainShellScope.of(context)?.goToTab(3),
+              onTap: () => MainShellScope.of(context)?.goToTab(MainShell.tabCoach),
               onLongPress: _customize,
               child: Column(children: [
                 CoachAvatar(size: 76, mood: mood, style: _style),
@@ -492,7 +488,7 @@ class _BubblePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final p = Paint()..color = color;
-    final r = RRect.fromRectAndRadius(Rect.fromLTWH(6, 0, size.width - 6, size.height), const Radius.circular(16));
+    final r = RRect.fromRectAndRadius(Rect.fromLTWH(6, 0, size.width - 6, size.height), const Radius.circular(4));
     canvas.drawRRect(r, p);
     final tail = Path()
       ..moveTo(6, 14)

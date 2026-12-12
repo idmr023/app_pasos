@@ -83,7 +83,7 @@ class _RunnerRouteMapState extends State<RunnerRouteMap> {
     final start = runner ?? (planned.isNotEmpty ? planned.first : null);
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(4),
       child: Stack(
         children: [
           FlutterMap(
@@ -254,9 +254,7 @@ class _RunnerDot extends StatelessWidget {
           shape: BoxShape.circle,
           color: color,
           border: Border.all(color: Colors.white, width: 3),
-          boxShadow: [
-            BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 10),
-          ],
+          
         ),
         child: const Icon(Icons.navigation, color: Colors.white, size: 20),
       ),
@@ -306,7 +304,7 @@ class _Pill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

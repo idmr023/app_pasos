@@ -295,7 +295,7 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppTheme.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(4))),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -507,7 +507,7 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: Colors.black54,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(4),
               ),
               child: const Text(
                 'Sin conexión al mapa de relieve: el desnivel se muestra con la altitud del GPS.',
@@ -535,7 +535,7 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: Colors.black.withValues(alpha: 0.45),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(color: Colors.white12),
         ),
         child: Row(
@@ -555,7 +555,7 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
         decoration: const BoxDecoration(
           color: AppTheme.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -639,7 +639,7 @@ class _ShareOption extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: AppTheme.surfaceAlt, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: AppTheme.surfaceAlt, borderRadius: BorderRadius.circular(4)),
       child: Row(
         children: [
           Icon(icon, color: AppTheme.secondary, size: 30),

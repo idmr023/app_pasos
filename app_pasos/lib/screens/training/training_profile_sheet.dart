@@ -14,7 +14,7 @@ class TrainingProfileSheet extends StatefulWidget {
         context: context,
         isScrollControlled: true,
         backgroundColor: AppTheme.surface,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(4))),
         builder: (_) => const TrainingProfileSheet(),
       );
 

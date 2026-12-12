@@ -227,11 +227,11 @@ class JournalHeader extends StatelessWidget {
     final longTarget = (j['longTargetKm'] as num?)?.toDouble() ?? 0;
 
     return RfCard(
-      gradient: const LinearGradient(colors: [Color(0xFF3B82F6), Color(0xFF7F00FF)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+      color: Color(0xFF3B82F6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('🎯 META', style: AppTheme.bodySmall.copyWith(letterSpacing: 1.5, fontWeight: FontWeight.w800)),
+          Text('🎯 META', style: AppTheme.bodySmall.copyWith(letterSpacing: 0.4, fontWeight: FontWeight.w800)),
           Text(raceName, style: AppTheme.headlineMedium),
           Text(
             '${goal['label']} · ${raceDate != null ? '${fmtDay(raceDate)} ${raceDate.year}' : goal['raceDate']}',
@@ -259,7 +259,7 @@ class JournalHeader extends StatelessWidget {
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(20)),
+            decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(4)),
             child: Text(
               '$statusText · ${(km['done'] as num).toStringAsFixed(1)} de ${(km['plannedToDate'] as num).toStringAsFixed(1)} km previstos a hoy',
               style: AppTheme.bodySmall.copyWith(fontWeight: FontWeight.w700),
@@ -294,7 +294,7 @@ class _Bar extends StatelessWidget {
         Row(children: [Text(label, style: AppTheme.bodySmall), const Spacer(), Text(trailing, style: AppTheme.bodySmall.copyWith(fontWeight: FontWeight.w700))]),
         const SizedBox(height: 4),
         ClipRRect(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(2),
           child: LinearProgressIndicator(value: value.clamp(0.0, 1.0), minHeight: 8, color: color, backgroundColor: Colors.white12),
         ),
       ],
@@ -480,7 +480,7 @@ class _WeekRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: current ? AppTheme.secondary.withValues(alpha: 0.12) : AppTheme.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: current ? AppTheme.secondary : AppTheme.border),
       ),
       child: Row(
@@ -499,7 +499,7 @@ class _WeekRow extends StatelessWidget {
             child: future
                 ? Text('Meta ${target.toStringAsFixed(0)} km', style: AppTheme.bodySmall.copyWith(color: AppTheme.grey))
                 : ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(2),
                     child: LinearProgressIndicator(value: pct, minHeight: 10, color: color, backgroundColor: Colors.white10),
                   ),
           ),

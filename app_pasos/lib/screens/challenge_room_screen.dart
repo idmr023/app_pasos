@@ -73,15 +73,7 @@ class _ChallengeRoomScreenState extends State<ChallengeRoomScreen> {
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              AppTheme.background,
-              Color(0xFF0A0A1A),
-              AppTheme.background,
-            ],
-          ),
+          color: AppTheme.background,
         ),
         child: SafeArea(
           child: Consumer2<ChallengeProvider, StepProvider>(
@@ -224,7 +216,7 @@ class _ChallengeRoomScreenState extends State<ChallengeRoomScreen> {
       width: double.infinity,
       child: Column(
         children: [
-          Text(challenge?['code'] ?? '', style: AppTheme.labelLarge.copyWith(letterSpacing: 6)),
+          Text(challenge?['code'] ?? '', style: AppTheme.labelLarge.copyWith(letterSpacing: 0.4)),
           const SizedBox(height: 8),
           Text('$duration días • ${status == 'finished' ? 'FINALIZADO' : remaining > 0 ? '$remaining días restantes' : 'Último día'}',
               style: TextStyle(color: status == 'finished' ? AppTheme.gold : AppTheme.darkGrey, fontSize: 11, fontWeight: FontWeight.w600)),
@@ -399,7 +391,7 @@ class _ChallengeRoomScreenState extends State<ChallengeRoomScreen> {
                     height: 64,
                     decoration: BoxDecoration(
                       color: isToday ? AppTheme.primary.withValues(alpha: 0.08) : null,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(4),
                       border: isToday ? Border.all(color: AppTheme.primary.withValues(alpha: 0.2)) : null,
                     ),
                     child: Column(

@@ -39,14 +39,14 @@ class _StepInputDialogState extends State<StepInputDialog>
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(4),
         child: BackdropFilter(
           filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
           child: Container(
             padding: const EdgeInsets.all(28),
             decoration: BoxDecoration(
               color: const Color(0xFF1A1A2E).withValues(alpha: 0.7),
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(4),
               border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
             ),
             child: Column(
@@ -74,7 +74,7 @@ class _StepInputDialogState extends State<StepInputDialog>
                     filled: true,
                     fillColor: Colors.white.withValues(alpha: 0.04),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(4),
                       borderSide: BorderSide.none,
                     ),
                   ),
@@ -103,7 +103,7 @@ class _StepInputDialogState extends State<StepInputDialog>
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                         decoration: BoxDecoration(
                           color: isSelected ? AppTheme.primary : Colors.white.withValues(alpha: 0.04),
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(4),
                           border: Border.all(
                             color: isSelected
                                 ? AppTheme.primary
@@ -143,10 +143,10 @@ class _StepInputDialogState extends State<StepInputDialog>
                       backgroundColor: AppTheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                       elevation: 0,
                     ),
-                    child: const Text('GUARDAR PASOS', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1)),
+                    child: const Text('GUARDAR PASOS', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.4)),
                   ),
                 ),
               ],

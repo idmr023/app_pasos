@@ -70,15 +70,7 @@ class _ChallengeJoinScreenState extends State<ChallengeJoinScreen> {
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              AppTheme.background,
-              Color(0xFF00101A),
-              AppTheme.background,
-            ],
-          ),
+          color: AppTheme.background,
         ),
         child: SafeArea(
           child: Consumer<ChallengeProvider>(
@@ -112,14 +104,14 @@ class _ChallengeJoinScreenState extends State<ChallengeJoinScreen> {
                           maxLength: 6,
                           style: AppTheme.displayMedium.copyWith(
                             color: AppTheme.tertiary,
-                            letterSpacing: 16,
+                            letterSpacing: 0.4,
                           ),
                           decoration: InputDecoration(
                             counterText: '',
                             hintText: '------',
                             hintStyle: AppTheme.displayMedium.copyWith(
                               color: Colors.white.withValues(alpha: 0.06),
-                              letterSpacing: 16,
+                              letterSpacing: 0.4,
                             ),
                             filled: false,
                             border: InputBorder.none,
@@ -137,7 +129,7 @@ class _ChallengeJoinScreenState extends State<ChallengeJoinScreen> {
                       ),
                       const SizedBox(height: 24),
                       NeonButton(
-                        label: 'UNIRSE AL RETO',
+                        label: 'Unirse al reto',
                         icon: Icons.login,
                         color: AppTheme.tertiary,
                         onPressed: challengeProvider.isLoading ? null : _join,

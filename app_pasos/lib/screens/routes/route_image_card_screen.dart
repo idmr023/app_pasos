@@ -134,7 +134,7 @@ class _RouteImageCardScreenState extends State<RouteImageCardScreen> {
         backgroundColor: Colors.transparent,
         title: const Text(
           'Card con Imagen',
-          style: TextStyle(fontWeight: FontWeight.w600, letterSpacing: 1),
+          style: TextStyle(fontWeight: FontWeight.w600, letterSpacing: 0.4),
         ),
       ),
       body: SafeArea(
@@ -167,7 +167,7 @@ class _RouteImageCardScreenState extends State<RouteImageCardScreen> {
                         foregroundColor: Colors.white70,
                         side: const BorderSide(color: Colors.white24),
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                       ),
                     ),
                   ),
@@ -181,7 +181,7 @@ class _RouteImageCardScreenState extends State<RouteImageCardScreen> {
                         foregroundColor: Colors.white70,
                         side: const BorderSide(color: Colors.white24),
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                       ),
                     ),
                   ),
@@ -202,7 +202,7 @@ class _RouteImageCardScreenState extends State<RouteImageCardScreen> {
                         backgroundColor: AppTheme.primary,
                         foregroundColor: Colors.black,
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                       ),
                     ),
                   ),
@@ -217,23 +217,14 @@ class _RouteImageCardScreenState extends State<RouteImageCardScreen> {
 
   Widget _buildCardPreview() {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(4),
       child: Stack(
         fit: StackFit.expand,
         children: [
           _buildBackground(),
           const DecoratedBox(
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.transparent,
-                  Colors.transparent,
-                  Colors.black54,
-                ],
-                stops: [0.0, 0.45, 1.0],
-              ),
+              color: Colors.transparent,
             ),
           ),
           _buildDataPanel(),
@@ -249,11 +240,7 @@ class _RouteImageCardScreenState extends State<RouteImageCardScreen> {
     }
     return const DecoratedBox(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF12172B), Color(0xFF1E2235)],
-        ),
+        color: Color(0xFF12172B),
       ),
       child: Center(
         child: Column(
@@ -283,7 +270,7 @@ class _RouteImageCardScreenState extends State<RouteImageCardScreen> {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(4),
           child: BackdropFilter(
             filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
             child: Container(
@@ -291,7 +278,7 @@ class _RouteImageCardScreenState extends State<RouteImageCardScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               decoration: BoxDecoration(
                 color: Colors.black.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
               ),
               child: Column(
@@ -306,7 +293,7 @@ class _RouteImageCardScreenState extends State<RouteImageCardScreen> {
                       color: Colors.white,
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 1.2,
+                      letterSpacing: 0.4,
                     ),
                   ),
                   const SizedBox(height: 14),

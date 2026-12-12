@@ -115,11 +115,7 @@ class _RouteDesignEditorScreenState extends State<RouteDesignEditorScreen> {
       ),
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppTheme.background, Color(0xFF0A0A1A), AppTheme.background],
-          ),
+          color: AppTheme.background,
         ),
         child: SafeArea(
           child: SingleChildScrollView(
@@ -146,7 +142,7 @@ class _RouteDesignEditorScreenState extends State<RouteDesignEditorScreen> {
                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                                  decoration: BoxDecoration(
                                    color: _parseHex(_backgroundColor, fallback: const Color(0xFF0F172A)).withValues(alpha: 0.7),
-                                   borderRadius: BorderRadius.circular(16),
+                                   borderRadius: BorderRadius.circular(4),
                                  ),
                                  child: Column(
                                    mainAxisSize: MainAxisSize.min,
@@ -187,7 +183,7 @@ class _RouteDesignEditorScreenState extends State<RouteDesignEditorScreen> {
                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                              decoration: BoxDecoration(
                                color: _parseHex(_routeColor),
-                               borderRadius: BorderRadius.circular(8),
+                               borderRadius: BorderRadius.circular(4),
                              ),
                              child: Text(
                                widget.route.activityType.toUpperCase(),
@@ -222,7 +218,6 @@ class _RouteDesignEditorScreenState extends State<RouteDesignEditorScreen> {
                             color: isSelected ? Colors.white : Colors.transparent,
                             width: 3,
                           ),
-                          boxShadow: isSelected ? [BoxShadow(color: color.withValues(alpha: 0.6), blurRadius: 8, spreadRadius: 2)] : [],
                         ),
                         child: isSelected ? const Icon(Icons.check, color: Colors.black54, size: 20) : null,
                       ),
@@ -295,7 +290,7 @@ class _RouteDesignEditorScreenState extends State<RouteDesignEditorScreen> {
                             decoration: InputDecoration(
                               filled: true,
                               fillColor: Colors.white.withValues(alpha: 0.05),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(4), borderSide: BorderSide.none),
                               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             ),
                             items: _lineStyles.map((s) => DropdownMenuItem(value: s, child: Text(s.toUpperCase()))).toList(),
@@ -320,7 +315,7 @@ class _RouteDesignEditorScreenState extends State<RouteDesignEditorScreen> {
                             decoration: InputDecoration(
                               filled: true,
                               fillColor: Colors.white.withValues(alpha: 0.05),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(4), borderSide: BorderSide.none),
                               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             ),
                             items: _fonts.map((f) => DropdownMenuItem(value: f, child: Text(f))).toList(),

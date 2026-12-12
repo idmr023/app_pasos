@@ -440,7 +440,7 @@ class _SprintPlayScreenState extends State<SprintPlayScreen>
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: 14, color: color),
@@ -456,7 +456,7 @@ class _SprintPlayScreenState extends State<SprintPlayScreen>
       padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
       decoration: BoxDecoration(
         color: AppTheme.secondary.withValues(alpha: 0.85),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -484,7 +484,7 @@ class _SprintPlayScreenState extends State<SprintPlayScreen>
       padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
       decoration: BoxDecoration(
         color: const Color(0xFF0891B2).withValues(alpha: 0.85),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -514,11 +514,11 @@ class _SprintPlayScreenState extends State<SprintPlayScreen>
       padding: const EdgeInsets.fromLTRB(10, 5, 10, 7),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Column(children: [
         Text('NIVEL ${g.level}',
-            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1)),
+            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 0.4)),
         const SizedBox(height: 4),
         ClipRRect(
           borderRadius: BorderRadius.circular(2),
@@ -578,7 +578,7 @@ class _SprintPlayScreenState extends State<SprintPlayScreen>
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: Colors.black.withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(4),
         ),
         child: const Text(
           'Toca izquierda/derecha o desliza para cambiar de carril.\nDesliza hacia arriba para saltar las vallas.',
@@ -655,7 +655,7 @@ class _SprintPlayScreenState extends State<SprintPlayScreen>
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             color: AppTheme.surface,
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(4),
             border: Border.all(color: AppTheme.border),
           ),
           child: Column(
@@ -675,7 +675,7 @@ class _SprintPlayScreenState extends State<SprintPlayScreen>
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   decoration: BoxDecoration(
                     color: AppTheme.gold.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   child: const Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(Icons.emoji_events_rounded, color: AppTheme.gold, size: 16),
@@ -757,7 +757,7 @@ class _SprintPlayScreenState extends State<SprintPlayScreen>
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppTheme.surfaceAlt,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Column(children: [
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -783,7 +783,7 @@ class _SprintPlayScreenState extends State<SprintPlayScreen>
     return Container(
       decoration: BoxDecoration(
         color: AppTheme.surfaceAlt,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
       ),
       alignment: Alignment.center,
       child: Column(mainAxisSize: MainAxisSize.min, children: [

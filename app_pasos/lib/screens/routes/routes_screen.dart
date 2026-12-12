@@ -53,7 +53,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Expanded(child: Text('Rutas y GPS', style: AppTheme.titleLarge.copyWith(letterSpacing: 1.5))),
+                        Expanded(child: Text('Rutas y GPS', style: AppTheme.titleLarge.copyWith(letterSpacing: 0.4))),
                         IconButton(
                           tooltip: 'Abrir archivo GPX',
                           icon: const Icon(Icons.route, color: AppTheme.secondary),
@@ -162,7 +162,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: route.source == 'strava' ? const Color(0xFFFC4C02).withValues(alpha: 0.15) : AppTheme.primary.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(4),
             ),
             child: Icon(
               route.source == 'strava' ? Icons.bolt : Icons.directions_run,

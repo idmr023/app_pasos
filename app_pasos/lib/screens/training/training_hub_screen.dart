@@ -53,7 +53,7 @@ class _TrainingHubScreenState extends State<TrainingHubScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: AppTheme.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(4))),
       builder: (sheet) {
         void go(Widget screen) {
           Navigator.pop(sheet);
@@ -235,7 +235,7 @@ class _TrainingHubScreenState extends State<TrainingHubScreen> {
                 Expanded(child: Text('Próxima semana', style: AppTheme.titleMedium)),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: color.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(color: color.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(4)),
                   child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
                 ),
               ],
@@ -614,7 +614,7 @@ class _TrainingHubScreenState extends State<TrainingHubScreen> {
             if (i != null) ...[
               const SizedBox(height: 12),
               ClipRRect(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(2),
                 child: Row(
                   children: [
                     Expanded(flex: (i['low'] as num).toInt().clamp(1, 100), child: Container(height: 14, color: AppTheme.tertiary)),

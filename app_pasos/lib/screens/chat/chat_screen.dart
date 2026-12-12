@@ -7,6 +7,8 @@ import '../../models/chat_message.dart';
 import '../../widgets/coach_avatar.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/loading_states.dart';
+import '../../widgets/ui_kit.dart';
+import '../coach/marathon_coach_screen.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
@@ -84,14 +86,14 @@ class _ChatScreenState extends State<ChatScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(_avatar.name == 'Coach' ? 'COACH IA' : '${_avatar.name.toUpperCase()} · COACH IA', style: AppTheme.titleLarge.copyWith(letterSpacing: 2), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(_avatar.name == 'Coach' ? 'Coach' : _avatar.name, style: AppTheme.headlineLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
                       const SizedBox(height: 4),
                       Consumer<ChatProvider>(
                         builder: (_, chat, __) => Text(
                           chat.offlineMode
-                              ? '📚 Modo sin IA: base de conocimiento y tus datos'
-                              : '🤖 IA + base de conocimiento (RAG)',
-                          style: AppTheme.bodyMedium,
+                              ? 'Sin IA · base de conocimiento y tus datos'
+                              : 'IA + base de conocimiento',
+                          style: AppTheme.bodySmall.copyWith(color: AppTheme.grey),
                         ),
                       ),
                     ],
@@ -107,7 +109,6 @@ class _ChatScreenState extends State<ChatScreen> {
                         Switch(
                           key: const ValueKey('coachOfflineSwitch'),
                           value: chat.offlineMode,
-                          activeThumbColor: AppTheme.secondary,
                           onChanged: (v) => chat.setOfflineMode(v),
                         ),
                       ],
@@ -125,7 +126,24 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
+            // El coach de maratón (perfil, check-in del domingo y bitácora)
+            // vive aquí, junto al chat que usa esos mismos datos.
+            Container(
+              decoration: AppTheme.panel(),
+              clipBehavior: Clip.antiAlias,
+              child: Material(
+                color: Colors.transparent,
+                child: NavRow(
+                  key: const ValueKey('coachMarathonEntry'),
+                  icon: Icons.event_available_outlined,
+                  title: 'Coach de maratón',
+                  subtitle: 'Perfil de corredor, check-in del domingo y bitácora',
+                  onTap: () => pushScreen(context, const MarathonCoachScreen()),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             Expanded(
               child: Consumer<ChatProvider>(
                 builder: (_, chat, __) {
@@ -258,7 +276,7 @@ class _ChatScreenState extends State<ChatScreen> {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppTheme.surface.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
         ),
         child: Text(text, style: AppTheme.bodyLarge),
@@ -280,7 +298,7 @@ class _ChatScreenState extends State<ChatScreen> {
           color: isUser
               ? AppTheme.primary.withValues(alpha: 0.2)
               : AppTheme.surface.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(20).copyWith(
+          borderRadius: BorderRadius.circular(4).copyWith(
             bottomRight: isUser ? const Radius.circular(4) : null,
             bottomLeft: !isUser ? const Radius.circular(4) : null,
           ),
@@ -344,7 +362,7 @@ class _ChatScreenState extends State<ChatScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         decoration: BoxDecoration(
           color: AppTheme.surface.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(20).copyWith(
+          borderRadius: BorderRadius.circular(4).copyWith(
             bottomLeft: const Radius.circular(4),
           ),
           border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
@@ -368,7 +386,7 @@ class _ChatScreenState extends State<ChatScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       decoration: BoxDecoration(
         color: AppTheme.surface.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),
       child: Row(

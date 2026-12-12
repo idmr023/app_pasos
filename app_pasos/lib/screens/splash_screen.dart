@@ -107,15 +107,7 @@ class _SplashScreenState extends State<SplashScreen>
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              AppTheme.background,
-              Color(0xFF1A0A00),
-              AppTheme.background,
-            ],
-          ),
+          color: AppTheme.background,
         ),
         child: AnimatedBuilder(
           animation: _pulseAnimation,
@@ -130,13 +122,7 @@ class _SplashScreenState extends State<SplashScreen>
                     height: 300,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppTheme.primary.withValues(alpha: 0.08 + _pulseAnimation.value * 0.06),
-                          blurRadius: 80,
-                          spreadRadius: 20,
-                        ),
-                      ],
+                      
                     ),
                   ),
                 ),
@@ -148,13 +134,7 @@ class _SplashScreenState extends State<SplashScreen>
                     height: 200,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppTheme.tertiary.withValues(alpha: 0.04 + _pulseAnimation.value * 0.04),
-                          blurRadius: 60,
-                          spreadRadius: 10,
-                        ),
-                      ],
+                      
                     ),
                   ),
                 ),
@@ -172,13 +152,7 @@ class _SplashScreenState extends State<SplashScreen>
                               height: 120,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: AppTheme.primary.withValues(alpha: 0.2 + _pulseAnimation.value * 0.2),
-                                    blurRadius: 30 + _pulseAnimation.value * 20,
-                                    spreadRadius: 5,
-                                  ),
-                                ],
+                                
                               ),
                               child: Icon(
                                 Icons.directions_run,
@@ -191,7 +165,7 @@ class _SplashScreenState extends State<SplashScreen>
                               'APP PASOS',
                               style: AppTheme.displayLarge.copyWith(
                                 fontSize: 42,
-                                letterSpacing: 12,
+                                letterSpacing: 0.4,
                               ),
                             ),
                             const SizedBox(height: 8),
@@ -199,7 +173,7 @@ class _SplashScreenState extends State<SplashScreen>
                               'COMPITE CON AMIGOS',
                               style: AppTheme.labelLarge.copyWith(
                                 color: AppTheme.darkGrey,
-                                letterSpacing: 4,
+                                letterSpacing: 0.4,
                               ),
                             ),
                             const SizedBox(height: 64),

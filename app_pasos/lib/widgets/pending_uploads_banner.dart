@@ -33,7 +33,7 @@ class _PendingUploadsBannerState extends State<PendingUploadsBanner> {
       padding: const EdgeInsets.only(top: 12),
       child: Material(
         color: AppTheme.gold.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
         child: ListTile(
           leading: const Icon(Icons.cloud_upload_outlined, color: AppTheme.gold),
           title: Text('$_count puntos GPS pendientes de subir'),

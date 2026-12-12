@@ -87,7 +87,7 @@ Future<Uint8List> renderMedalImage({
     final tp = TextPainter(
       text: TextSpan(
         text: s,
-        style: TextStyle(fontSize: size, color: color, fontWeight: weight, letterSpacing: 1),
+        style: TextStyle(fontSize: size, color: color, fontWeight: weight, letterSpacing: 0.4),
       ),
       textAlign: TextAlign.center,
       textDirection: TextDirection.ltr,

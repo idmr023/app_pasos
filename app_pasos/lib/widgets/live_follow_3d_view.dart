@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:app_pasos/widgets/ui_kit.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'package:app_pasos/config/theme.dart';
@@ -328,8 +329,8 @@ class _LiveFollow3DViewState extends State<LiveFollow3DView> with TickerProvider
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: AppTheme.secondary,
-                    borderRadius: BorderRadius.circular(8),
-                    boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 6)],
+                    borderRadius: BorderRadius.circular(4),
+                    
                   ),
                   child: Text(
                     snap.nowLabel,
@@ -386,7 +387,7 @@ class _LiveFollow3DViewState extends State<LiveFollow3DView> with TickerProvider
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: Colors.black.withValues(alpha: 0.45),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(color: Colors.white12),
         ),
         child: Row(
@@ -399,25 +400,10 @@ class _LiveFollow3DViewState extends State<LiveFollow3DView> with TickerProvider
         ),
       );
 
-  Widget _smallButton(String label, IconData icon, VoidCallback onTap) => Material(
-        color: AppTheme.surface.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 15, color: Colors.white),
-                const SizedBox(width: 4),
-                Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
-              ],
-            ),
-          ),
-        ),
-      );
+  // Botón compacto del sistema de diseño (tamaño de letra fijo: antes, con
+  // el texto del sistema agrandado, "Seguir"/"Repetir" se veían deformes).
+  Widget _smallButton(String label, IconData icon, VoidCallback onTap) =>
+      MapPillButton(label: label, icon: icon, onTap: onTap, accent: label == 'Seguir' || label == 'Repetir');
 }
 
 class _Notice extends StatelessWidget {
@@ -427,7 +413,7 @@ class _Notice extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(10)),
+        decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(4)),
         child: Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 11)),
       );
 }

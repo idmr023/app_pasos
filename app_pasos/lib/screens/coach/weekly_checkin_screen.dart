@@ -350,7 +350,7 @@ class _Pill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: (color ?? AppTheme.surfaceAlt).withValues(alpha: color == null ? 1 : 0.18),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(color: color ?? AppTheme.border),
         ),
         child: Column(children: [
@@ -374,7 +374,7 @@ class CoachReplyCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: color),
       ),
       child: Column(

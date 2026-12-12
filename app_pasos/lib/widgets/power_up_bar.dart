@@ -275,7 +275,7 @@ class CrowdEnergyChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           color: AppTheme.primary.withValues(alpha: total > 0 ? 0.16 : 0.06),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(
             color: AppTheme.primary.withValues(alpha: total > 0 ? 0.5 : 0.15),
           ),

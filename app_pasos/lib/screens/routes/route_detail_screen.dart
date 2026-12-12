@@ -64,11 +64,7 @@ class RouteDetailScreen extends StatelessWidget {
       ),
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppTheme.background, Color(0xFF0A0A1A), AppTheme.background],
-          ),
+          color: AppTheme.background,
         ),
         child: SafeArea(
           child: SingleChildScrollView(
@@ -143,11 +139,11 @@ class RouteDetailScreen extends StatelessWidget {
                       );
                     },
                     icon: const Icon(Icons.auto_awesome, color: Colors.white),
-                    label: const Text('✨ Share Aura', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, letterSpacing: 1)),
+                    label: const Text('✨ Share Aura', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, letterSpacing: 0.4)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF00D4FF),
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                     ),
                   ),
                 ),

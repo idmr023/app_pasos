@@ -163,7 +163,7 @@ class _StravaImportScreenState extends State<StravaImportScreen> {
       color: selected ? stravaOrange.withValues(alpha: 0.12) : AppTheme.surface,
       margin: const EdgeInsets.symmetric(vertical: 4),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         side: BorderSide(color: selected ? stravaOrange : AppTheme.border),
       ),
       child: CheckboxListTile(

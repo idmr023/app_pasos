@@ -167,7 +167,7 @@ class _WorkoutTimerState extends State<WorkoutTimer> {
                               : AppTheme.primary,
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
-                      letterSpacing: 2,
+                      letterSpacing: 0.4,
                     ),
                   ),
                 ],
@@ -187,7 +187,7 @@ class _WorkoutTimerState extends State<WorkoutTimer> {
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                     decoration: BoxDecoration(
                       color: AppTheme.primary.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(4),
                       border: Border.all(color: AppTheme.primary.withValues(alpha: 0.3)),
                     ),
                     child: Row(
@@ -207,7 +207,7 @@ class _WorkoutTimerState extends State<WorkoutTimer> {
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                     decoration: BoxDecoration(
                       color: AppTheme.secondary.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(4),
                       border: Border.all(color: AppTheme.secondary.withValues(alpha: 0.3)),
                     ),
                     child: Row(
@@ -227,7 +227,7 @@ class _WorkoutTimerState extends State<WorkoutTimer> {
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,

@@ -226,7 +226,7 @@ class _GpxUploadScreenState extends State<GpxUploadScreen> {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       RfCard(
-        gradient: LinearGradient(colors: [AppTheme.primary.withValues(alpha: 0.25), AppTheme.tertiary.withValues(alpha: 0.12)]),
+        color: AppTheme.primary.withValues(alpha: 0.25),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             const Icon(Icons.check_circle, color: AppTheme.tertiary),

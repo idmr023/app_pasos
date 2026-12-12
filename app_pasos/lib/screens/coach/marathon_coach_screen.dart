@@ -169,7 +169,7 @@ class GoalHeader extends StatelessWidget {
     final raceDate = DateTime.tryParse((g['raceDate'] ?? plan?['raceDate'] ?? '').toString());
     if (raceName.isEmpty && raceDate == null) {
       return RfCard(
-        gradient: const LinearGradient(colors: [Color(0xFFFF6B35), Color(0xFFEF4444)]),
+        color: Color(0xFFFF6B35),
         child: Text('Cuéntale a tu coach quién eres y a qué carrera vas: completa tu perfil 👇', style: AppTheme.titleMedium),
       );
     }
@@ -177,11 +177,11 @@ class GoalHeader extends StatelessWidget {
     final days = raceDate == null ? null : DateTime(raceDate.year, raceDate.month, raceDate.day).difference(DateTime(today.year, today.month, today.day)).inDays;
     final target = g['targetMin'] != null ? '${g['targetMin']}${g['targetMax'] != null ? '–${g['targetMax']}' : ''}' : null;
     return RfCard(
-      gradient: const LinearGradient(colors: [Color(0xFFFF6B35), Color(0xFFEF4444)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+      color: Color(0xFFFF6B35),
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('🎯 OBJETIVO', style: AppTheme.bodySmall.copyWith(letterSpacing: 1.5, fontWeight: FontWeight.w800)),
+            Text('🎯 OBJETIVO', style: AppTheme.bodySmall.copyWith(letterSpacing: 0.4, fontWeight: FontWeight.w800)),
             Text(raceName.isEmpty ? 'Mi carrera' : raceName, style: AppTheme.headlineMedium),
             if (raceDate != null) Text('${weekdayShort[raceDate.weekday - 1]} ${fmtDay(raceDate)} ${raceDate.year}', style: AppTheme.bodyMedium),
             if (target != null) Text('Meta: $target${(g['priority'] ?? '').toString().isNotEmpty ? ' · ${g['priority']}' : ''}', style: AppTheme.bodySmall),
@@ -394,7 +394,7 @@ class DiaryStrip extends StatelessWidget {
           final pain = (d['pain'] as Map?)?['level'] as num?;
           final km = (d['actual'] as Map?)?['km'] as num?;
           return InkWell(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(4),
             onTap: () => showModalBottomSheet(
               context: context,
               backgroundColor: AppTheme.surface,
@@ -413,7 +413,7 @@ class DiaryStrip extends StatelessWidget {
             child: Container(
               width: 58,
               padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(color: AppTheme.surface, borderRadius: BorderRadius.circular(14)),
+              decoration: BoxDecoration(color: AppTheme.surface, borderRadius: BorderRadius.circular(4)),
               child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 Text(date == null ? '' : weekdayShort[date.weekday - 1], style: AppTheme.bodySmall.copyWith(fontSize: 10, color: AppTheme.grey)),
                 Text(faceOf(d), style: const TextStyle(fontSize: 22)),

@@ -52,7 +52,7 @@ class _LeagueScreenState extends State<LeagueScreen> {
       context: context,
       backgroundColor: AppTheme.surface,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(4))),
       builder: (_) => const _HistorySheet(),
     );
   }
@@ -61,7 +61,7 @@ class _LeagueScreenState extends State<LeagueScreen> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppTheme.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(4))),
       builder: (_) => _BreakdownSheet(standing: s, rules: context.read<LeagueProvider>().pointsRules),
     );
   }
@@ -130,12 +130,8 @@ class _LeagueScreenState extends State<LeagueScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [d.color.withValues(alpha: 0.35), AppTheme.surface],
-        ),
+        borderRadius: BorderRadius.circular(4),
+        color: d.color.withValues(alpha: 0.35),
         border: Border.all(color: d.color.withValues(alpha: 0.5)),
       ),
       child: Row(
@@ -213,7 +209,7 @@ class _LeagueScreenState extends State<LeagueScreen> {
         foregroundColor: AppTheme.white,
         side: const BorderSide(color: AppTheme.border),
         padding: const EdgeInsets.symmetric(vertical: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
       ),
     );
   }
@@ -245,7 +241,7 @@ class _LeagueScreenState extends State<LeagueScreen> {
         children: [
           Icon(icon, size: 14, color: color),
           const SizedBox(width: 6),
-          Text(label, style: AppTheme.bodySmall.copyWith(color: color, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+          Text(label, style: AppTheme.bodySmall.copyWith(color: color, fontWeight: FontWeight.w700, letterSpacing: 0.4)),
           const SizedBox(width: 8),
           Expanded(child: Divider(color: color.withValues(alpha: 0.4), height: 1)),
         ],
@@ -271,14 +267,14 @@ class _LeagueScreenState extends State<LeagueScreen> {
       padding: const EdgeInsets.only(bottom: 6),
       child: Material(
         color: s.isMe ? AppTheme.primary.withValues(alpha: 0.16) : zc.withValues(alpha: s.zone == 'stay' ? 0.05 : 0.10),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(4),
           onTap: () => _openBreakdown(s),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(4),
               border: Border.all(color: s.isMe ? AppTheme.primary : Colors.transparent, width: 1.5),
             ),
             child: Row(
@@ -571,7 +567,7 @@ class _ResultDialogState extends State<_ResultDialog> with SingleTickerProviderS
             padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
             decoration: BoxDecoration(
               color: AppTheme.surface,
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(4),
               border: Border.all(color: newDiv.color.withValues(alpha: 0.6), width: 1.5),
             ),
             child: Column(
@@ -594,7 +590,7 @@ class _ResultDialogState extends State<_ResultDialog> with SingleTickerProviderS
                       backgroundColor: newDiv.color,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                     ),
                     child: Text(_promoted ? '¡Genial!' : 'Vamos'),
                   ),

@@ -65,9 +65,9 @@ class _WeatherCardState extends State<WeatherCard> {
         .toList();
     return Material(
       color: AppTheme.surface,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(4),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         onTap: () => setState(() => _expanded = !_expanded),
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -92,7 +92,7 @@ class _WeatherCardState extends State<WeatherCard> {
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(color: _scoreColor(a.nowScore).withValues(alpha: 0.2), borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(color: _scoreColor(a.nowScore).withValues(alpha: 0.2), borderRadius: BorderRadius.circular(4)),
                     child: Text('${a.nowScore}/100', style: TextStyle(color: _scoreColor(a.nowScore), fontWeight: FontWeight.w700)),
                   ),
                 ],
@@ -114,7 +114,7 @@ class _WeatherCardState extends State<WeatherCard> {
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           decoration: BoxDecoration(
                             color: _scoreColor(scoreHour(h)).withValues(alpha: identical(h, a.best) ? 0.35 : 0.12),
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(4),
                           ),
                           child: Column(
                             children: [

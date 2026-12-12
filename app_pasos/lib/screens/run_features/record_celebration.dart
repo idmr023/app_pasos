@@ -115,7 +115,7 @@ class _CelebrationDialogState extends State<_CelebrationDialog> with SingleTicke
         Center(
           child: Material(
             color: AppTheme.surface,
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(4),
             child: Container(
               width: 340,
               padding: const EdgeInsets.all(22),
@@ -137,7 +137,7 @@ class _CelebrationDialogState extends State<_CelebrationDialog> with SingleTicke
                           Container(
                             width: 56,
                             padding: const EdgeInsets.symmetric(vertical: 6),
-                            decoration: BoxDecoration(color: AppTheme.gold, borderRadius: BorderRadius.circular(10)),
+                            decoration: BoxDecoration(color: AppTheme.gold, borderRadius: BorderRadius.circular(4)),
                             child: Text(r.label, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.black)),
                           ),
                           const SizedBox(width: 12),

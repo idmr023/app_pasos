@@ -112,9 +112,15 @@ class _GymScreenState extends State<GymScreen> {
 
   Widget _buildHeader(GymProvider gym) {
     return Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 16),
-      child: Row(children: [
-        Expanded(child: Text('GIMNASIO', style: AppTheme.titleLarge.copyWith(letterSpacing: 2))),
+      padding: const EdgeInsets.only(top: 4, bottom: 12),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Gimnasio', style: AppTheme.displayMedium),
+            const SizedBox(height: 4),
+            Text('Rutinas, racha y progresión de carga', style: AppTheme.bodyMedium),
+          ]),
+        ),
         IconButton(
           tooltip: 'Importar / exportar rutinas (.csv)',
           icon: const Icon(Icons.import_export, color: AppTheme.white),
@@ -137,16 +143,9 @@ class _GymScreenState extends State<GymScreen> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            color.withValues(alpha: 0.2),
-            color.withValues(alpha: 0.05),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.4), width: 1.5),
+        // Borde de colores distintos: sin radio (Flutter no los combina).
+        color: AppTheme.surface,
+        border: Border(left: BorderSide(color: color, width: 3), top: const BorderSide(color: AppTheme.border), right: const BorderSide(color: AppTheme.border), bottom: const BorderSide(color: AppTheme.border)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -155,7 +154,7 @@ class _GymScreenState extends State<GymScreen> {
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(4),
             ),
             child: Icon(icon, color: color, size: 28),
           ),
@@ -170,7 +169,7 @@ class _GymScreenState extends State<GymScreen> {
                     color: color,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 2,
+                    letterSpacing: 0.4,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -232,20 +231,22 @@ class _GymScreenState extends State<GymScreen> {
         children: [
           Expanded(
             child: NeonButton(
-              label: 'NUEVA RUTINA',
+              label: 'Nueva rutina',
               icon: Icons.add,
               onPressed: _createRoutineFlow,
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: NeonButton(
-              label: 'EJERCICIOS',
-              icon: Icons.search,
-              color: AppTheme.tertiary,
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ExerciseLibraryScreen()),
+            child: SizedBox(
+              height: 50,
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.search, size: 18),
+                label: const Text('Ejercicios'),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ExerciseLibraryScreen()),
+                ),
               ),
             ),
           ),
@@ -265,7 +266,7 @@ class _GymScreenState extends State<GymScreen> {
     return const EmptyStateCard(
       icon: Icons.fitness_center_outlined,
       title: 'No tienes rutinas',
-      subtitle: 'Crea tu primera rutina o importa un .csv (botón ⇅ arriba)',
+      subtitle: 'Crea tu primera rutina o importa un .csv desde el botón de arriba a la derecha',
     );
   }
 
@@ -294,7 +295,7 @@ class _GymScreenState extends State<GymScreen> {
               color: routine.isWarmup
                   ? AppTheme.tertiary.withValues(alpha: 0.1)
                   : AppTheme.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(4),
             ),
             child: Icon(
               routine.isWarmup ? Icons.whatshot : Icons.fitness_center,

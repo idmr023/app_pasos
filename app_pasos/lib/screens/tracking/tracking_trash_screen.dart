@@ -151,7 +151,7 @@ class _TrackingTrashScreenState extends State<TrackingTrashScreen> {
           padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
           decoration: BoxDecoration(
             color: AppTheme.surface,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(4),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
           child: Row(

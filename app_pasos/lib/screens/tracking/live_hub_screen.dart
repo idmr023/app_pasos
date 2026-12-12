@@ -13,6 +13,13 @@ import 'package:app_pasos/widgets/battery_optimization_prompt.dart';
 import 'package:app_pasos/providers/tracking_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:app_pasos/utils/gps_simulator.dart';
+import 'package:app_pasos/widgets/ui_kit.dart';
+import 'package:app_pasos/widgets/today_plan_card.dart';
+import 'package:app_pasos/screens/training/training_hub_screen.dart';
+import 'package:app_pasos/screens/run_features/plan_screen.dart';
+import 'package:app_pasos/screens/run_features/segments_screen.dart';
+import 'package:app_pasos/screens/run_features/shoes_screen.dart';
+import 'package:app_pasos/screens/run_features/safety_screen.dart';
 import 'tracking_runner_screen.dart';
 import 'tracking_spectator_screen.dart';
 import 'tracking_trash_screen.dart';
@@ -484,253 +491,90 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
       backgroundColor: AppTheme.background,
       body: Stack(
         children: [
-          Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(32.0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.live_tv,
-                    size: 120,
-                    color: AppTheme.primary.withValues(alpha: 0.5),
-                  ),
-                  const SizedBox(height: 32),
-                  Text(
-                    'Live Track & Support',
-                    style: AppTheme.headlineLarge,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Comparte tu carrera en tiempo real con amigos y familiares',
-                    style: AppTheme.bodyMedium.copyWith(color: AppTheme.grey),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  // Clima, UV y aire antes de salir + puntos sin subir.
-                  const WeatherCard(),
-                  const PendingUploadsBanner(),
-                  const SizedBox(height: 24),
-                  ElevatedButton.icon(
-                    onPressed: _isLoading ? null : () => _startAsRunner(),
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 56),
-                      backgroundColor: AppTheme.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      elevation: 2,
-                    ),
-                    icon: const Icon(Icons.play_arrow_rounded, size: 24),
-                    label: const Text(
-                      'Iniciar mi seguimiento',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+          ListView(
+            padding: const EdgeInsets.only(bottom: 32),
+            children: [
+              const PageHeader(title: 'Correr', subtitle: 'En vivo, plan y entrenamiento'),
+              // Clima, UV y aire antes de salir + puntos sin subir.
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Column(children: [WeatherCard(), PendingUploadsBanner()]),
+              ),
+              const TodayPlanCard(),
+              const SectionLabel('En vivo'),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      height: 54,
+                      child: ElevatedButton.icon(
+                        onPressed: _isLoading ? null : () => _startAsRunner(),
+                        icon: const Icon(Icons.play_arrow, size: 22),
+                        label: const Text('Iniciar carrera en vivo', style: TextStyle(fontSize: 16)),
                       ),
                     ),
-                  ),
-                  if (GpsSimulator.isAvailable) ...[
                     const SizedBox(height: 8),
-                    TextButton.icon(
-                      key: const ValueKey('startSimulatedRun'),
-                      onPressed: _isLoading ? null : _startSimulated,
-                      icon: const Icon(Icons.science_outlined, size: 18),
-                      label: const Text('Probar con recorrido simulado (modo desarrollo)'),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  OutlinedButton.icon(
-                    onPressed: _isLoading ? null : _joinAsSpectator,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 56),
-                      foregroundColor: AppTheme.primary,
-                      side: const BorderSide(color: AppTheme.primary, width: 2),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      elevation: 2,
-                    ),
-                    icon: const Icon(Icons.person_search, size: 24),
-                    label: const Text(
-                      'Unirme como espectador',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                    SizedBox(
+                      height: 50,
+                      child: OutlinedButton.icon(
+                        onPressed: _isLoading ? null : _joinAsSpectator,
+                        icon: const Icon(Icons.visibility_outlined, size: 20),
+                        label: const Text('Seguir a un corredor'),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 48),
-                  Text(
-                    'O ingresa un código de 6 caracteres',
-                    style: AppTheme.bodySmall.copyWith(
-                      color: AppTheme.darkGrey,
+                    const SizedBox(height: 6),
+                    Text(
+                      'Comparte tu GPS con un enlace o entra con un código de 6 caracteres.',
+                      style: AppTheme.bodySmall,
                     ),
-                    textAlign: TextAlign.center,
-                  ),
-                  // --- Historial de carreras del usuario ---
-                  if (_loadingSessions && _pastSessions.isEmpty) ...[
-                    const SizedBox(height: 32),
-                    const CircularProgressIndicator(),
-                  ],
-                  if (_pastSessions.isNotEmpty || _trashCount > 0) ...[
-                    const SizedBox(height: 32),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Mis carreras',
-                            style: AppTheme.titleMedium.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        TextButton.icon(
-                          onPressed: _openTrash,
-                          icon: const Icon(Icons.delete_outline, size: 18),
-                          label: Text(
-                            _trashCount > 0
-                                ? 'Papelera ($_trashCount)'
-                                : 'Papelera',
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (_pastSessions.isNotEmpty)
+                    if (GpsSimulator.isAvailable)
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: Text(
-                          'Toca para ver el detalle · desliza a la izquierda para eliminar',
-                          style: AppTheme.bodySmall.copyWith(
-                            color: AppTheme.darkGrey,
-                          ),
+                        child: TextButton.icon(
+                          key: const ValueKey('startSimulatedRun'),
+                          onPressed: _isLoading ? null : _startSimulated,
+                          icon: const Icon(Icons.science_outlined, size: 18),
+                          label: const Text('Probar con recorrido simulado (modo desarrollo)'),
                         ),
                       ),
-                    const SizedBox(height: 8),
-                    ..._pastSessions.take(10).map((session) {
-                      final distance =
-                          (session['totalDistance'] as num?)?.toDouble() ?? 0;
-                      final status = session['status'] ?? '';
-                      final endedAt = session['endedAt'];
-                      final card = Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color:
-                                status == 'active'
-                                    ? AppTheme.primary.withValues(alpha: 0.4)
-                                    : Colors.white.withValues(alpha: 0.06),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              status == 'active'
-                                  ? Icons.live_tv
-                                  : Icons.check_circle_outline,
-                              size: 20,
-                              color:
-                                  status == 'active'
-                                      ? AppTheme.primary
-                                      : AppTheme.grey,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    session['title'] ?? 'Carrera en Vivo',
-                                    style: AppTheme.bodyMedium.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  Text(
-                                    _formatSessionDate(
-                                      endedAt ?? session['startedAt'],
-                                    ),
-                                    style: AppTheme.bodySmall.copyWith(
-                                      color: AppTheme.darkGrey,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  '${distance.toStringAsFixed(2)} km',
-                                  style: AppTheme.bodyMedium.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: AppTheme.primary,
-                                  ),
-                                ),
-                                if (((session['cheersCount'] as num?) ?? 0) > 0)
-                                  Text(
-                                    '🔥 ${session['cheersCount']} ánimos',
-                                    style: AppTheme.bodySmall.copyWith(
-                                      color: Colors.white70,
-                                    ),
-                                  ),
-                                Text(
-                                  status == 'active'
-                                      ? 'En curso'
-                                      : 'Finalizada',
-                                  style: AppTheme.bodySmall.copyWith(
-                                    color:
-                                        status == 'active'
-                                            ? AppTheme.primary
-                                            : AppTheme.darkGrey,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      );
-                      // Una carrera en curso no se elimina (el servidor da 409).
-                      if (status == 'active') return card;
-                      final tappable = GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _openRunDetail(session),
-                        child: card,
-                      );
-                      return Dismissible(
-                        key: ValueKey('run-${session['code']}'),
-                        direction: DismissDirection.endToStart,
-                        background: Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.only(right: 20),
-                          alignment: Alignment.centerRight,
-                          decoration: BoxDecoration(
-                            color: Colors.redAccent.withValues(alpha: 0.85),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.delete_outline,
-                            color: Colors.white,
-                          ),
-                        ),
-                        onDismissed: (_) => _moveToTrash(session),
-                        child: tappable,
-                      );
-                    }),
                   ],
-                ],
+                ),
               ),
-            ),
+              const SectionLabel('Entrenar'),
+              RowGroup(children: [
+                NavRow(icon: Icons.event_note_outlined, title: 'Plan de carrera', subtitle: '5K a maratón, día a día', onTap: () => pushScreen(context, const PlanScreen())),
+                NavRow(icon: Icons.monitor_heart_outlined, title: 'Entrenamiento', subtitle: 'Carga, ritmos, rutinas de correr y .gpx', onTap: () => pushScreen(context, const TrainingHubScreen())),
+                NavRow(icon: Icons.terrain_outlined, title: 'Segmentos', subtitle: 'Rey de la montaña', onTap: () => pushScreen(context, const SegmentsScreen())),
+                NavRow(icon: Icons.do_not_step, title: 'Zapatillas', subtitle: 'Km y cuándo cambiarlas', onTap: () => pushScreen(context, const ShoesScreen())),
+                NavRow(icon: Icons.health_and_safety_outlined, title: 'Seguridad SOS', subtitle: 'Contactos y detección de caídas', onTap: () => pushScreen(context, const SafetyScreen())),
+              ]),
+              if (_loadingSessions && _pastSessions.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (_pastSessions.isNotEmpty || _trashCount > 0) ...[
+                SectionLabel(
+                  'Mis carreras',
+                  trailing: TextButton.icon(
+                    onPressed: _openTrash,
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    label: Text(_trashCount > 0 ? 'Papelera ($_trashCount)' : 'Papelera'),
+                  ),
+                ),
+                if (_pastSessions.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                    child: Text('Toca para ver el detalle · desliza a la izquierda para eliminar', style: AppTheme.bodySmall),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(children: [for (final session in _pastSessions.take(10)) _sessionRow(session)]),
+                ),
+              ],
+            ],
           ),
           if (_isLoading)
             Container(
@@ -738,6 +582,69 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
               child: const Center(child: CircularProgressIndicator()),
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _sessionRow(Map<String, dynamic> session) {
+    final distance = (session['totalDistance'] as num?)?.toDouble() ?? 0;
+    final status = session['status'] ?? '';
+    final active = status == 'active';
+    final endedAt = session['endedAt'];
+    final cheers = (session['cheersCount'] as num?) ?? 0;
+    final card = Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: active ? AppTheme.accentPanel() : AppTheme.panel(),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  session['title'] ?? 'Carrera en vivo',
+                  style: AppTheme.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    _formatSessionDate(endedAt ?? session['startedAt']),
+                    if (active) 'EN CURSO',
+                    if (cheers > 0) '$cheers ánimos',
+                  ].join(' · '),
+                  style: AppTheme.bodySmall.copyWith(color: active ? AppTheme.primary : AppTheme.darkGrey),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text.rich(TextSpan(children: [
+            TextSpan(text: distance.toStringAsFixed(2), style: AppTheme.counterMedium.copyWith(fontSize: 20)),
+            TextSpan(text: ' km', style: AppTheme.mono(size: 11, color: AppTheme.grey)),
+          ])),
+        ],
+      ),
+    );
+    // Una carrera en curso no se elimina (el servidor da 409).
+    if (active) return card;
+    return Dismissible(
+      key: ValueKey('run-${session['code']}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.only(right: 20),
+        alignment: Alignment.centerRight,
+        color: AppTheme.error,
+        child: const Icon(Icons.delete_outline, color: Colors.white),
+      ),
+      onDismissed: (_) => _moveToTrash(session),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _openRunDetail(session),
+        child: card,
       ),
     );
   }

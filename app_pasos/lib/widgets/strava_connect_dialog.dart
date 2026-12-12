@@ -145,7 +145,7 @@ class _StravaDialogState extends State<_StravaDialog> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _stravaOrange,
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                   ),
                 ),
               )

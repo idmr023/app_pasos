@@ -753,12 +753,8 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF1E2235), Color(0xFF12172B)],
-              ),
-              borderRadius: BorderRadius.circular(20),
+              color: Color(0xFF1E2235),
+              borderRadius: BorderRadius.circular(4),
               border: Border.all(
                 color: AppTheme.primary.withValues(alpha: 0.25),
               ),
@@ -771,7 +767,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
                     color: Colors.white,
                     fontSize: 46,
                     fontWeight: FontWeight.bold,
-                    letterSpacing: 2,
+                    letterSpacing: 0.4,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -780,7 +776,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
                   style: TextStyle(
                     color: Colors.white54,
                     fontSize: 11,
-                    letterSpacing: 2,
+                    letterSpacing: 0.4,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -881,7 +877,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
                 style: AppTheme.bodyMedium.copyWith(
                   color: AppTheme.primary,
                   fontWeight: FontWeight.bold,
-                  letterSpacing: 1.5,
+                  letterSpacing: 0.4,
                 ),
               ),
               IconButton(
@@ -910,7 +906,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
             margin: const EdgeInsets.only(top: 4),
             decoration: const BoxDecoration(
               color: AppTheme.surface,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
             ),
             child: Column(
               children: [
@@ -929,7 +925,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
                             decoration: InputDecoration(
                               hintText: 'Escribe un mensaje...',
                               border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(20),
+                                borderRadius: BorderRadius.circular(4),
                               ),
                             ),
                           ),
@@ -1116,7 +1112,7 @@ class _CheersRecap extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppTheme.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: AppTheme.primary.withValues(alpha: 0.35)),
       ),
       child: Column(

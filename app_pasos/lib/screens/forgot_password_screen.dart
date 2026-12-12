@@ -146,11 +146,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppTheme.background, Color(0xFF0A0A1A), AppTheme.background],
-          ),
+          color: AppTheme.background,
         ),
         child: SafeArea(
           child: SingleChildScrollView(
@@ -163,7 +159,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   onPressed: () => Navigator.pop(context),
                 ),
                 const SizedBox(height: 24),
-                Text('RECUPERAR CONTRASEÑA', style: AppTheme.titleLarge.copyWith(letterSpacing: 2)),
+                Text('RECUPERAR CONTRASEÑA', style: AppTheme.titleLarge.copyWith(letterSpacing: 0.4)),
                 const SizedBox(height: 8),
                 Text('Responde tu pregunta de seguridad para restablecer tu contraseña',
                   style: AppTheme.bodyMedium),
@@ -180,11 +176,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.primary,
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                       ),
                       child: _isLoading
                           ? const InlineSpinner()
-                          : const Text('OBTENER PREGUNTA', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1)),
+                          : const Text('OBTENER PREGUNTA', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.4)),
                     ),
                   ),
                 ],
@@ -195,7 +191,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: AppTheme.surface.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(4),
                       border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
                     ),
                     child: Text(_question ?? '', style: AppTheme.bodyLarge),
@@ -211,11 +207,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.primary,
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                       ),
                       child: _isLoading
                           ? const InlineSpinner()
-                          : const Text('VERIFICAR', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1)),
+                          : const Text('VERIFICAR', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.4)),
                     ),
                   ),
                 ],
@@ -233,11 +229,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.primary,
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                       ),
                       child: _isLoading
                           ? const InlineSpinner()
-                          : const Text('RESTABLECER', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1)),
+                          : const Text('RESTABLECER', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.4)),
                     ),
                   ),
                 ],
@@ -254,7 +250,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: TextField(
         controller: controller,

@@ -1,6 +1,6 @@
+import 'dart:ui' show FontFeature;
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../config/theme.dart';
 
 class StepRing extends StatelessWidget {
@@ -133,7 +133,7 @@ class DualStepRing extends StatelessWidget {
               userProgress: userProgress.clamp(0.0, 1.0),
               opponentProgress: opponentProgress.clamp(0.0, 1.0),
               userColor: AppTheme.primary,
-              opponentColor: AppTheme.secondary,
+              opponentColor: AppTheme.grey,
               strokeWidth: 8,
             ),
           ),
@@ -142,7 +142,7 @@ class DualStepRing extends StatelessWidget {
             children: [
               Text(
                 _formatSteps(userSteps.toInt()),
-                style: GoogleFonts.sora(
+                style: TextStyle(fontFamily: AppTheme.fontFamily, fontFeatures: const [FontFeature.tabularFigures()], 
                   fontSize: size * 0.12,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.primary,
@@ -160,10 +160,10 @@ class DualStepRing extends StatelessWidget {
               SizedBox(height: size * 0.02),
               Text(
                 _formatSteps(opponentSteps.toInt()),
-                style: GoogleFonts.sora(
+                style: TextStyle(fontFamily: AppTheme.fontFamily, fontFeatures: const [FontFeature.tabularFigures()], 
                   fontSize: size * 0.12,
                   fontWeight: FontWeight.w700,
-                  color: AppTheme.secondary,
+                  color: AppTheme.grey,
                 ),
               ),
             ],

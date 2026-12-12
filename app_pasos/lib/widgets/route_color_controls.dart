@@ -19,10 +19,10 @@ class RouteColorChip extends StatelessWidget {
       message: 'Color de la ruta',
       child: Material(
         color: AppTheme.surface.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         child: InkWell(
           key: const ValueKey('route-color-chip'),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(4),
           onTap: () => onChanged(mode.next(hasPace: hasPace)),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -58,7 +58,7 @@ class RouteColorLegend extends StatelessWidget {
     if (items.isEmpty) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(4)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

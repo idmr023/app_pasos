@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../config/theme.dart';
 
 class AnimatedCounter extends StatefulWidget {
   final int value;
@@ -63,12 +63,7 @@ class _AnimatedCounterState extends State<AnimatedCounter>
         return Text(
           formatNumber(current) + widget.suffix,
           style: widget.style ??
-              GoogleFonts.montserrat(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                fontStyle: FontStyle.italic,
-                color: Colors.white,
-              ),
+              AppTheme.counterMedium,
         );
       },
     );

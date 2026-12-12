@@ -52,11 +52,7 @@ class _RoutineConfigScreenState extends State<RoutineConfigScreen> {
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppTheme.background, Color(0xFF0A0A1A), AppTheme.background],
-          ),
+          color: AppTheme.background,
         ),
         child: SafeArea(
           child: Column(
@@ -225,7 +221,7 @@ class _RoutineConfigScreenState extends State<RoutineConfigScreen> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Column(
         children: [
@@ -240,7 +236,7 @@ class _RoutineConfigScreenState extends State<RoutineConfigScreen> {
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
                     color: AppTheme.primary.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   child: const Icon(Icons.remove, size: 16, color: AppTheme.primary),
                 ),
@@ -264,7 +260,7 @@ class _RoutineConfigScreenState extends State<RoutineConfigScreen> {
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
                     color: AppTheme.primary.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   child: const Icon(Icons.add, size: 16, color: AppTheme.primary),
                 ),
@@ -281,7 +277,7 @@ class _RoutineConfigScreenState extends State<RoutineConfigScreen> {
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Column(
         children: [
@@ -377,11 +373,11 @@ class _RoutineConfigScreenState extends State<RoutineConfigScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.primary,
               padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
             ),
             child: const Text(
               'CONTINUAR',
-              style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 2, fontSize: 16),
+              style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.4, fontSize: 16),
             ),
           ),
         ),

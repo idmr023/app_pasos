@@ -35,7 +35,7 @@ Future<void> showRoutineCsvMenu(BuildContext context) {
   return showModalBottomSheet(
     context: context,
     backgroundColor: AppTheme.surface,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(4))),
     builder: (sheet) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         const SizedBox(height: 8),
@@ -197,7 +197,7 @@ class _RoutineImportScreenState extends State<RoutineImportScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: AppTheme.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(4))),
       builder: (_) => _ExercisePicker(
         query: row['input']?.toString() ?? '',
         suggestions: (row['suggestions'] as List? ?? []).cast<Map<String, dynamic>>(),
@@ -376,7 +376,7 @@ class _RoutineImportScreenState extends State<RoutineImportScreen> {
       opacity: skip ? 0.4 : 1,
       child: ListTile(
         leading: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(4),
           child: SizedBox(
             width: 52,
             height: 52,
@@ -435,7 +435,7 @@ class _ConfidenceChip extends StatelessWidget {
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4)),
       child: Text(label, style: TextStyle(fontSize: 11, color: color)),
     );
   }
@@ -480,7 +480,7 @@ class _ExercisePickerState extends State<_ExercisePicker> {
     final img = resolveApiUrl(imageUrl);
     return ListTile(
       leading: ClipRRect(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(2),
         child: SizedBox(
           width: 44,
           height: 44,

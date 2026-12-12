@@ -97,12 +97,8 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
 
     return Container(
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF1E293B), AppTheme.background],
-        ),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        color: Color(0xFF1E293B),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
       ),
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.85,
@@ -192,7 +188,7 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.primary,
                     side: BorderSide(color: AppTheme.primary.withValues(alpha: 0.4)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                   ),
                 ),
               ),
@@ -276,12 +272,12 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
       width: double.infinity,
       height: 220,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(4),
         color: AppTheme.surface.withValues(alpha: 0.3),
       ),
       child: ex.imageUrl.isNotEmpty
           ? ClipRRect(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(4),
               child: CachedNetworkImage(
                 imageUrl: ex.imageUrl,
                 fit: BoxFit.contain,
@@ -336,7 +332,7 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Text(
@@ -345,7 +341,7 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
           color: color,
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          letterSpacing: 1,
+          letterSpacing: 0.4,
         ),
       ),
     );
@@ -374,7 +370,7 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -421,7 +417,7 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
           ),
           const SizedBox(height: 12),
           ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(4),
             child: YoutubePlayerBuilder(
               player: YoutubePlayer(
                 controller: _youtubeController!,

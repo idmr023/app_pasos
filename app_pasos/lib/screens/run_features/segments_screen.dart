@@ -136,7 +136,7 @@ List<LatLng> _latLngs(dynamic pts) =>
 Widget _segmentMap(List<LatLng> pts, {List<LatLng> around = const []}) {
   final all = [...pts, ...around];
   return ClipRRect(
-    borderRadius: BorderRadius.circular(16),
+    borderRadius: BorderRadius.circular(4),
     child: SizedBox(
       height: 200,
       child: FlutterMap(

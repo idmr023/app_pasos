@@ -75,7 +75,7 @@ class LockedPriceBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: AppTheme.gold.withValues(alpha: 0.6)),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -99,7 +99,7 @@ Future<bool> showWalletPurchaseSheet(
   final bought = await showModalBottomSheet<bool>(
     context: context,
     backgroundColor: AppTheme.surface,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(4))),
     builder: (_) => _PurchaseSheet(itemId: itemId, title: title, subtitle: subtitle, icon: icon),
   );
   return bought == true;
@@ -174,7 +174,7 @@ class _PurchaseSheetState extends State<_PurchaseSheet> {
               backgroundColor: AppTheme.gold,
               foregroundColor: Colors.black,
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
             ),
             onPressed: owned
                 ? () => Navigator.of(context).pop(true)

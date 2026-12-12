@@ -79,11 +79,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppTheme.background, Color(0xFF0A0A1A), AppTheme.background],
-          ),
+          color: AppTheme.background,
         ),
         child: SafeArea(
           child: Column(
@@ -179,7 +175,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
                     color: cat['key'] == _selectedCategory ? AppTheme.primary.withValues(alpha: 0.2) : Colors.white.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(4),
                     border: Border.all(
                       color: cat['key'] == _selectedCategory ? AppTheme.primary.withValues(alpha: 0.5) : Colors.white.withValues(alpha: 0.06),
                     ),
@@ -305,7 +301,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                         backgroundColor: const Color(0xFFE94560),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                       ),
                     ),
                   ),
@@ -325,7 +321,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                         backgroundColor: const Color(0xFF00BFA5),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                       ),
                     ),
                   ),
@@ -342,11 +338,11 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.primary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                 ),
                 child: Text(
                   'SELECCIONAR (${_selected.length})',
-                  style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1),
+                  style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.4),
                 ),
               ),
             ),
@@ -384,7 +380,7 @@ class _ExerciseCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
                     child: ex.imageUrl.isNotEmpty
                         ? CachedNetworkImage(
                             imageUrl: ex.imageUrl,

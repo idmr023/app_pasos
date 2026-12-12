@@ -150,11 +150,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppTheme.background, Color(0xFF0A0A1A), AppTheme.background],
-          ),
+          color: AppTheme.background,
         ),
         child: SafeArea(
           child: Column(
@@ -249,7 +245,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: AppTheme.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(4),
             ),
             child: const Icon(Icons.add, color: AppTheme.primary, size: 24),
           ),
@@ -359,7 +355,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
             color: AppTheme.primary.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(4),
           ),
           child: Column(
             children: [
@@ -412,7 +408,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Column(
         children: [
@@ -460,7 +456,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Column(
         children: [
@@ -503,7 +499,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                       foregroundColor: AppTheme.secondary,
                       side: BorderSide(color: AppTheme.secondary.withValues(alpha: 0.5)),
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                     ),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -512,7 +508,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                         children: [
                           const Icon(Icons.play_arrow, size: 20),
                           const SizedBox(width: 6),
-                          const Text('INICIAR', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1)),
+                          const Text('INICIAR', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.4)),
                         ],
                       ),
                     ),
@@ -525,13 +521,13 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.primary,
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                   ),
                   child: _isSaving
                       ? const InlineSpinner()
                       : const FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text('GUARDAR', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1)),
+                          child: Text('GUARDAR', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.4)),
                         ),
                 ),
               ),

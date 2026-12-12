@@ -27,11 +27,7 @@ class RoutineConfirmScreen extends StatelessWidget {
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppTheme.background, Color(0xFF0A0A1A), AppTheme.background],
-          ),
+          color: AppTheme.background,
         ),
         child: SafeArea(
           child: Column(
@@ -185,7 +181,7 @@ class RoutineConfirmScreen extends StatelessWidget {
                     width: 28, height: 28,
                     decoration: BoxDecoration(
                       color: AppTheme.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                     child: Center(child: Text('${i + 1}', style: const TextStyle(fontSize: 12, color: AppTheme.primary, fontWeight: FontWeight.w700))),
                   ),
@@ -220,11 +216,11 @@ class RoutineConfirmScreen extends StatelessWidget {
           child: ElevatedButton.icon(
             onPressed: () => _save(context),
             icon: const Icon(Icons.save),
-            label: const Text('GUARDAR RUTINA', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 2, fontSize: 16)),
+            label: const Text('GUARDAR RUTINA', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.4, fontSize: 16)),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.primary,
               padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
             ),
           ),
         ),
