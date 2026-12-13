@@ -5,6 +5,8 @@ const RunRecord = require('../models/RunRecord');
 const { EFFORT_DISTANCES, labelFor } = require('../utils/bestEfforts');
 const { buildRunStats } = require('../utils/runStats');
 const { friendIds } = require('../utils/friends');
+const TrackingLocation = require('../models/TrackingLocation');
+const { analyzeTrack, gapSeries } = require('../utils/runCompare');
 const { POWER_UP_TYPES } = require('../utils/powerUps');
 
 // Récords personales, dashboard de progreso y feed de amigos con reacciones.
@@ -46,6 +48,57 @@ router.get('/stats', auth, async (req, res) => {
       runner: req.user._id, status: 'completed', deletedAt: null, startedAt: { $gte: since },
     }).select('startedAt endedAt totalDistance avgPace').lean();
     res.json({ success: true, stats: buildRunStats(runs, { weeks, tzOffsetMin: tzFrom(req) }) });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+const MAX_COMPARE = 3;
+
+// GET /api/runs/compare?codes=ABC123,DEF456 → hasta 3 carreras (mías o
+// públicas de compañeros de club/retos) con ruta, parciales, ritmo y altitud
+// por distancia, y la diferencia de tiempo de cada una frente a la primera.
+router.get('/compare', auth, async (req, res) => {
+  try {
+    const codes = [...new Set(String(req.query.codes || '').toUpperCase().split(',').map((c) => c.trim()).filter(Boolean))];
+    if (!codes.length) return res.status(400).json({ error: 'Elige al menos una carrera' });
+    if (codes.length > MAX_COMPARE) return res.status(400).json({ error: `Máximo ${MAX_COMPARE} carreras` });
+    const sessions = await TrackingSession.find({ code: { $in: codes }, deletedAt: null })
+      .select('code title startedAt endedAt runner isPublic totalDistance status')
+      .populate('runner', 'displayName username avatar').lean();
+    const me = String(req.user._id);
+    const friends = new Set((await friendIds(req.user._id)).map(String));
+    const byCode = new Map(sessions.map((s) => [s.code, s]));
+    for (const c of codes) {
+      const s = byCode.get(c);
+      const allowed = s && (String(s.runner?._id) === me || (s.isPublic && friends.has(String(s.runner?._id))));
+      if (!allowed) return res.status(404).json({ error: `No encontramos la carrera ${c}` });
+    }
+    const analyses = await Promise.all(codes.map(async (c) => {
+      const points = await TrackingLocation.find({ roomCode: c }).sort({ timestamp: 1 })
+        .select('latitude longitude altitude accuracy timestamp -_id').lean();
+      return analyzeTrack(points);
+    }));
+    const runs = codes.map((c, i) => {
+      const s = byCode.get(c);
+      const a = analyses[i];
+      const { _track, ...rest } = a || {};
+      return {
+        code: c,
+        title: s.title,
+        startedAt: s.startedAt,
+        status: s.status,
+        isMine: String(s.runner?._id) === me,
+        runner: { _id: s.runner?._id, name: s.runner?.displayName || s.runner?.username, avatar: s.runner?.avatar },
+        hasTrack: Boolean(a),
+        ...(a ? rest : { distanceKm: s.totalDistance || 0, route: [], splits: [], pace: [], elevation: [] }),
+      };
+    });
+    const base = analyses[0];
+    const gaps = base
+      ? codes.slice(1).map((c, i) => ({ code: c, points: analyses[i + 1] ? gapSeries(base._track, analyses[i + 1]._track) : [] }))
+      : [];
+    res.json({ success: true, runs, gaps });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

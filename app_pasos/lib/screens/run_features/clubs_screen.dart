@@ -6,6 +6,8 @@ import 'package:share_plus/share_plus.dart';
 import '../../config/theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/run_features_api.dart';
+import '../panel/club_dashboard_screen.dart';
+import '../panel/club_live_map_screen.dart';
 import '../tracking/tracking_spectator_screen.dart';
 import '../../widgets/ui_kit.dart';
 import 'club_members_screen.dart';
@@ -473,6 +475,26 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => pushScreen(context, ClubLiveMapScreen(clubId: widget.clubId, clubName: club['name'].toString())),
+                      icon: Icon(Icons.map_outlined, color: live.isNotEmpty ? AppTheme.error : null),
+                      label: Text(live.isNotEmpty ? 'En vivo (${live.length})' : 'Mapa en vivo'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => pushScreen(context, ClubDashboardScreen(clubId: widget.clubId, clubName: club['name'].toString())),
+                      icon: const Icon(Icons.insights),
+                      label: const Text('Dashboard'),
+                    ),
+                  ),
+                ],
+              ),
               if (cause != null && (cause['title'] as String?)?.isNotEmpty == true) ...[
                 const SizedBox(height: 10),
                 RfCard(
@@ -513,7 +535,14 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                 ),
               ],
               if (live.isNotEmpty) ...[
-                const RfSectionTitle('🔴 Corriendo ahora'),
+                RfSectionTitle(
+                  '🔴 Corriendo ahora',
+                  trailing: TextButton.icon(
+                    onPressed: () => pushScreen(context, ClubLiveMapScreen(clubId: widget.clubId, clubName: club['name'].toString())),
+                    icon: const Icon(Icons.map_outlined),
+                    label: const Text('Ver en el mapa'),
+                  ),
+                ),
                 for (final l in live)
                   ListTile(
                     contentPadding: EdgeInsets.zero,

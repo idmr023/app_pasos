@@ -18,6 +18,7 @@ import 'chat/chat_screen.dart';
 import 'tracking/live_hub_screen.dart';
 import 'coach/weekly_checkin_screen.dart';
 import 'panel/club_panel_screen.dart';
+import 'tracking/run_compare_screen.dart';
 import '../services/coach_reminders.dart';
 
 class MainShell extends StatefulWidget {
@@ -32,6 +33,10 @@ class MainShell extends StatefulWidget {
   /// Solo en el layout de escritorio (Panel): gestión de clubes a dos
   /// columnas. En móvil los clubes siguen en Perfil → Comunidad.
   static const tabClubs = 5;
+
+  /// Solo en escritorio: comparar carreras (en móvil se abre desde el
+  /// detalle de una carrera).
+  static const tabAnalysis = 6;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -97,11 +102,12 @@ class _MainShellState extends State<MainShell>
     ChatScreen(),
     MenuScreen(),
     ClubPanelScreen(),
+    RunCompareScreen(embedded: true),
   ];
 
   /// Pestañas que se ven a pantalla completa en escritorio (las demás están
   /// diseñadas para móvil y se centran con un ancho máximo).
-  static const Set<int> _fullWidthTabs = {MainShell.tabClubs};
+  static const Set<int> _fullWidthTabs = {MainShell.tabClubs, MainShell.tabAnalysis};
 
   static const List<SideNavItem> _sideNavItems = [
     SideNavItem(icon: Icons.home_outlined, selectedIcon: Icons.home, label: 'Inicio'),
@@ -110,6 +116,7 @@ class _MainShellState extends State<MainShell>
     SideNavItem(icon: Icons.chat_bubble_outline, selectedIcon: Icons.chat_bubble, label: 'Coach'),
     SideNavItem(icon: Icons.person_outline, selectedIcon: Icons.person, label: 'Perfil'),
     SideNavItem(icon: Icons.groups_outlined, selectedIcon: Icons.groups, label: 'Clubes', section: 'Panel'),
+    SideNavItem(icon: Icons.insights_outlined, selectedIcon: Icons.insights, label: 'Comparar carreras'),
   ];
 
   @override

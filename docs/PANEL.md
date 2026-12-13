@@ -166,6 +166,47 @@ página pública (con su inscripción si ya tiene una).
 
 Tests: `backend/tests/eventRegistration.test.js`, `app_pasos/test/club_events_test.dart`.
 
+## Tracking avanzado (fase 3)
+
+Tres vistas pensadas para escritorio (también funcionan en el celular):
+
+- **Mapa en vivo del club** (`lib/screens/panel/club_live_map_screen.dart`,
+  botón *Mapa en vivo / En vivo (N)* en el detalle del club): todos los
+  miembros con una carrera pública activa, cada uno con su color, recorrido,
+  km, ritmo de los últimos 5 min y tiempo; "Sin señal" si no llegan puntos
+  hace 2 min. Tocar un corredor lo sigue en el mapa; *Ver* abre su sala de
+  espectador. Consulta cada 15 s: la primera vez recibe el recorrido completo
+  (muestreado a ≤ 400 puntos) y luego solo los puntos nuevos (`since` +
+  `known`); `mergeLiveRunners` los une en el cliente (≤ 2000 por corredor).
+- **Dashboard del club** (`lib/screens/panel/club_dashboard_screen.dart`,
+  botón *Dashboard*): últimos 28 días vs los 28 anteriores (km, carreras,
+  corredores activos, ritmo medio), km por semana (8 semanas a 1 año), mapa
+  de calor día × hora de inicio (para programar salidas), distancias típicas,
+  tabla de miembros ordenable (km, carreras, constancia = semanas con al
+  menos una carrera, ritmo, más larga, última, tendencia) y, solo para
+  organizadores, quién no corre hace 21 días o más.
+- **Comparar carreras** (`lib/screens/tracking/run_compare_screen.dart`;
+  en escritorio es la pestaña *Comparar carreras* del menú; en el celular, el
+  botón ⇄ del detalle de una carrera): hasta 3 carreras propias o públicas de
+  compañeros de club/retos. Resumen (tiempo total y en movimiento, ritmo, km
+  más rápido, desnivel), rutas superpuestas, ritmo por km, **fantasma**
+  (segundos adelante/atrás de la primera carrera en cada punto), altitud y
+  parciales lado a lado con la diferencia por km.
+
+Lógica pura en `backend/utils/runCompare.js` (`analyzeTrack`, `gapSeries`;
+usa `cumulativeTrack`, que ahora conserva la altitud), `backend/utils/clubLive.js`
+(`liveRunner`) y `backend/utils/clubDashboard.js` (`clubDashboard`); rutas en
+`backend/routes/clubInsights.js` (montadas en `/api/clubs/:id`) y
+`GET /api/runs/compare` en `backend/routes/runs.js`.
+
+| Endpoint | Qué hace |
+|---|---|
+| `GET /api/clubs/:id/live?since=&known=` | Miembros corriendo ahora; completo para los que el cliente no conoce, incremental para los demás |
+| `GET /api/clubs/:id/dashboard?weeks=12&tz=-300` | Agregados del club (`inactive` solo para organizadores) |
+| `GET /api/runs/compare?codes=A,B,C` | Análisis de 1–3 carreras + `gaps` frente a la primera |
+
+Tests: `backend/tests/clubInsights.test.js`, `app_pasos/test/club_insights_test.dart`.
+
 ## Publicar la versión web (PWA)
 
 ```bash
@@ -188,7 +229,7 @@ flutter build web --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onr
 | 0 | Layout de escritorio, PWA, Panel de clubes, roles de club | ✅ |
 | 1 | Salidas recurrentes (martes/jueves 6am), punto de encuentro en mapa, ruta GPX, grupos por ritmo, cupo, check-in de asistencia, historial de asistencia | ✅ (falta: recordatorio push antes de la salida) |
 | 2 | Eventos con inscripción: formulario configurable, link público sin app, comprobante Yape/Plin, inscritos exportables, dorsales, check-in por código/QR | ✅ (falta: lector QR con cámara, resultados/tiempos, correo de confirmación) |
-| 3 | Tracking avanzado en escritorio: mapa multi-corredor en vivo, comparar carreras, dashboard del club | Pendiente |
+| 3 | Tracking avanzado en escritorio: mapa multi-corredor en vivo, comparar carreras (fantasma), dashboard del club | ✅ (falta: mapa en vivo de un evento con dorsales, comparar con carreras de Strava/GPX) |
 | 4 | Panel del coach: carga y cumplimiento por alumno, planes por grupo | Pendiente |
 | 5 | Nutrición y peso | Pendiente |
 

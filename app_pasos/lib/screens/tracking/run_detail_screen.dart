@@ -12,6 +12,7 @@ import 'package:app_pasos/config/theme.dart';
 import 'package:app_pasos/screens/share_aura/cover_editor_screen.dart';
 import 'package:app_pasos/screens/run_features/segments_screen.dart';
 import 'package:app_pasos/screens/tracking/route_3d_screen.dart';
+import 'package:app_pasos/screens/tracking/run_compare_screen.dart';
 import 'package:app_pasos/services/map_tile_cache.dart';
 import 'package:app_pasos/services/tracking_trash_api.dart';
 import 'package:app_pasos/utils/run_analysis.dart';
@@ -138,6 +139,7 @@ class _RunDetailScreenState extends State<RunDetailScreen> {
       appBar: AppBar(
         title: Text(_title, overflow: TextOverflow.ellipsis),
         actions: [
+          if (widget.session['code'] != null) CompareRunButton(code: widget.session['code'].toString()),
           IconButton(
             tooltip: 'Ver en 3D',
             icon: const Icon(Icons.view_in_ar),

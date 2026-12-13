@@ -243,5 +243,7 @@ router.put('/:id/admins/:userId', auth, async (req, res) => {
 router.use('/:id', require('./clubOutings'));
 // Eventos con inscripción pública, pagos, dorsales y check-in.
 router.use('/:id', require('./clubEvents'));
+// Mapa en vivo de los miembros y dashboard del club (fase 3).
+router.use('/:id', require('./clubInsights'));
 
 module.exports = router;

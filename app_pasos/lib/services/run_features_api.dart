@@ -139,6 +139,14 @@ class RunFeaturesApi {
   Future<Map<String, dynamic>> eventCheckin(String id, String eid, String codeOrBib, {bool undo = false}) =>
       post('/clubs/$id/events/$eid/checkin', eventCheckinBody(codeOrBib, undo: undo));
 
+  // Tracking avanzado (ver docs/PANEL.md, fase 3).
+  Future<Map<String, dynamic>> clubLive(String id, {String? since, Iterable<String> known = const []}) =>
+      get('/clubs/$id/live', {if (since != null) 'since': since, if (known.isNotEmpty) 'known': known.join(',')});
+  Future<Map<String, dynamic>> clubDashboard(String id, {int weeks = 12}) =>
+      get('/clubs/$id/dashboard', {'weeks': '$weeks', 'tz': '$tzOffsetMin'});
+  Future<Map<String, dynamic>> compareRuns(List<String> codes) => get('/runs/compare', {'codes': codes.join(',')});
+  Future<Map<String, dynamic>> mySessions({int limit = 50}) => get('/tracking/sessions', {'limit': '$limit'});
+
   Future<Map<String, dynamic>> contacts() => get('/safety/contacts');
 }
 
