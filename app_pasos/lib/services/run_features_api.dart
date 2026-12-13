@@ -96,5 +96,67 @@ class RunFeaturesApi {
   Future<Map<String, dynamic>> shoes() => get('/shoes');
   Future<Map<String, dynamic>> clubs() => get('/clubs', {'tz': '$tzOffsetMin'});
   Future<Map<String, dynamic>> club(String id) => get('/clubs/$id', {'tz': '$tzOffsetMin'});
+  Future<Map<String, dynamic>> clubMembers(String id) => get('/clubs/$id/members');
+  Future<Map<String, dynamic>> setClubAdmin(String id, String userId, bool admin) =>
+      put('/clubs/$id/admins/$userId', {'admin': admin});
+
+  // Salidas grupales del club (ver docs/PANEL.md, fase 1).
+  Future<Map<String, dynamic>> clubOutings(String id, {bool past = false}) =>
+      get('/clubs/$id/outings', past ? {'past': 'true'} : null);
+  Future<Map<String, dynamic>> clubOuting(String id, String oid) => get('/clubs/$id/outings/$oid');
+  Future<Map<String, dynamic>> createOuting(String id, Map<String, dynamic> body) => post('/clubs/$id/outings', body);
+  Future<Map<String, dynamic>> updateOuting(String id, String oid, Map<String, dynamic> body) =>
+      put('/clubs/$id/outings/$oid', body);
+  Future<Map<String, dynamic>> cancelOuting(String id, String oid) => delete('/clubs/$id/outings/$oid');
+  Future<Map<String, dynamic>> outingRsvp(String id, String oid, {required bool going, String? paceGroup}) =>
+      post('/clubs/$id/outings/$oid/rsvp', {'going': going, if (paceGroup != null) 'paceGroup': paceGroup});
+  Future<Map<String, dynamic>> outingCheckin(String id, String oid, {double? lat, double? lng}) =>
+      post('/clubs/$id/outings/$oid/checkin', {if (lat != null) 'lat': lat, if (lng != null) 'lng': lng});
+  Future<Map<String, dynamic>> outingMark(String id, String oid, String userId, bool present) =>
+      post('/clubs/$id/outings/$oid/checkin', {'userId': userId, 'present': present});
+  Future<Map<String, dynamic>> clubSeries(String id) => get('/clubs/$id/series');
+  Future<Map<String, dynamic>> stopSeries(String id, String sid) => delete('/clubs/$id/series/$sid');
+  Future<Map<String, dynamic>> clubAttendance(String id, {int weeks = 8}) =>
+      get('/clubs/$id/attendance', {'weeks': '$weeks'});
+  // Eventos con inscripción pública (ver docs/PANEL.md, fase 2).
+  Future<Map<String, dynamic>> clubEvents(String id) => get('/clubs/$id/events');
+  Future<Map<String, dynamic>> clubEvent(String id, String eid) => get('/clubs/$id/events/$eid');
+  Future<Map<String, dynamic>> createEvent(String id, Map<String, dynamic> body) => post('/clubs/$id/events', body);
+  Future<Map<String, dynamic>> updateEvent(String id, String eid, Map<String, dynamic> body) =>
+      put('/clubs/$id/events/$eid', body);
+  Future<Map<String, dynamic>> cancelEvent(String id, String eid) => delete('/clubs/$id/events/$eid');
+  Future<Map<String, dynamic>> eventRegistrations(String id, String eid, {String? status, String? q}) =>
+      get('/clubs/$id/events/$eid/registrations', {
+        if (status != null && status.isNotEmpty) 'status': status,
+        if (q != null && q.isNotEmpty) 'q': q,
+      });
+  Future<Map<String, dynamic>> updateRegistration(String id, String eid, String rid, Map<String, dynamic> body) =>
+      patch('/clubs/$id/events/$eid/registrations/$rid', body);
+  Future<Map<String, dynamic>> registrationProof(String id, String eid, String rid) =>
+      get('/clubs/$id/events/$eid/registrations/$rid/proof');
+  Future<Map<String, dynamic>> assignBibs(String id, String eid) => post('/clubs/$id/events/$eid/bibs');
+  Future<Map<String, dynamic>> exportRegistrations(String id, String eid) => get('/clubs/$id/events/$eid/export');
+  Future<Map<String, dynamic>> eventCheckin(String id, String eid, String codeOrBib, {bool undo = false}) =>
+      post('/clubs/$id/events/$eid/checkin', eventCheckinBody(codeOrBib, undo: undo));
+
+  // Tracking avanzado (ver docs/PANEL.md, fase 3).
+  Future<Map<String, dynamic>> clubLive(String id, {String? since, Iterable<String> known = const []}) =>
+      get('/clubs/$id/live', {if (since != null) 'since': since, if (known.isNotEmpty) 'known': known.join(',')});
+  Future<Map<String, dynamic>> clubDashboard(String id, {int weeks = 12}) =>
+      get('/clubs/$id/dashboard', {'weeks': '$weeks', 'tz': '$tzOffsetMin'});
+  Future<Map<String, dynamic>> compareRuns(List<String> codes) => get('/runs/compare', {'codes': codes.join(',')});
+  Future<Map<String, dynamic>> mySessions({int limit = 50}) => get('/tracking/sessions', {'limit': '$limit'});
+
   Future<Map<String, dynamic>> contacts() => get('/safety/contacts');
+}
+
+/// Check-in de evento: solo dígitos (hasta 6) es un dorsal; lo demás, el
+/// código de 8 caracteres o el enlace completo que trae el QR.
+Map<String, dynamic> eventCheckinBody(String codeOrBib, {bool undo = false}) {
+  final v = codeOrBib.trim();
+  final isBib = RegExp(r'^\d{1,6}$').hasMatch(v);
+  return {
+    if (isBib) 'bib': int.parse(v) else 'code': v,
+    if (undo) 'undo': true,
+  };
 }

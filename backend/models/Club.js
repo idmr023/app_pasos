@@ -7,6 +7,9 @@ const clubSchema = new mongoose.Schema({
   description: { type: String, default: '', trim: true, maxlength: 280 },
   code: { type: String, required: true, unique: true, uppercase: true },
   owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  // Co-organizadores (coach, capitanes): pueden editar el club y gestionar
+  // salidas y eventos. Ver utils/clubRoles.js y docs/PANEL.md.
+  admins: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   members: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   monthlyGoalKm: { type: Number, default: 100, min: 1, max: 100000 },
   cause: {

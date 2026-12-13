@@ -63,7 +63,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
         decoration: const BoxDecoration(
           color: AppTheme.background,
         ),
-        child: SafeArea(
+        child: Center(
+          // En escritorio el formulario no se estira de lado a lado.
+          child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Form(
@@ -202,6 +206,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             ),
           ),
+        )),
         ),
       ),
     );

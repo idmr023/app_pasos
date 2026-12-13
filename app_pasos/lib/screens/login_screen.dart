@@ -55,7 +55,11 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
         decoration: const BoxDecoration(
           color: AppTheme.background,
         ),
-        child: SafeArea(
+        child: Center(
+          // En escritorio el formulario no se estira de lado a lado.
+          child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
@@ -154,6 +158,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
               ),
             ),
           ),
+        )),
         ),
       ),
     );

@@ -6,7 +6,15 @@ import 'package:share_plus/share_plus.dart';
 import '../../config/theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/run_features_api.dart';
+import '../panel/club_dashboard_screen.dart';
+import '../panel/club_live_map_screen.dart';
 import '../tracking/tracking_spectator_screen.dart';
+import '../../widgets/ui_kit.dart';
+import 'club_members_screen.dart';
+import 'events/event_common.dart';
+import 'outings/club_attendance_screen.dart';
+import 'outings/club_outings_screen.dart';
+import 'outings/outing_form_screen.dart';
 import 'rf_common.dart';
 
 /// Mis clubes de running: crear, unirse por código y abrir el detalle.
@@ -27,82 +35,11 @@ class _ClubsScreenState extends State<ClubsScreen> {
   }
 
   Future<void> _join() async {
-    final code = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: const Text('Unirme a un club'),
-            content: TextField(
-              controller: code,
-              textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(labelText: 'Código del club'),
-              maxLength: 6,
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Unirme')),
-            ],
-          ),
-    );
-    if (ok != true) return;
-    try {
-      final d = await _api.post('/clubs/join', {'code': code.text.trim()});
-      if (!mounted) return;
-      rfSnack(context, d['already'] == true ? 'Ya eres miembro' : '¡Bienvenida/o a ${d['club']['name']}! 🎉');
-      await _key.currentState?.reload();
-    } catch (e) {
-      if (mounted) rfSnack(context, rfError(e));
-    }
+    if (await showJoinClubDialog(context)) await _key.currentState?.reload();
   }
 
   Future<void> _create() async {
-    final name = TextEditingController();
-    final desc = TextEditingController();
-    final goal = TextEditingController(text: '200');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: const Text('Crear club'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(controller: name, decoration: const InputDecoration(labelText: 'Nombre'), maxLength: 50),
-                  TextField(
-                    controller: desc,
-                    decoration: const InputDecoration(labelText: 'Descripción (opcional)'),
-                    maxLength: 280,
-                    maxLines: 2,
-                  ),
-                  TextField(
-                    controller: goal,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Meta colectiva del mes (km)'),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Crear')),
-            ],
-          ),
-    );
-    if (ok != true) return;
-    try {
-      final d = await _api.post('/clubs', {
-        'name': name.text.trim(),
-        'description': desc.text.trim(),
-        'monthlyGoalKm': double.tryParse(goal.text) ?? 100,
-      });
-      if (!mounted) return;
-      rfSnack(context, 'Club creado. Código: ${d['club']['code']}');
-      await _key.currentState?.reload();
-    } catch (e) {
-      if (mounted) rfSnack(context, rfError(e));
-    }
+    if (await showCreateClubDialog(context)) await _key.currentState?.reload();
   }
 
   @override
@@ -198,11 +135,115 @@ class _ClubsScreenState extends State<ClubsScreen> {
   }
 }
 
+/// Diálogo "Unirme a un club". Devuelve true si se unió (o ya era miembro).
+Future<bool> showJoinClubDialog(BuildContext context) async {
+  final code = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder:
+        (ctx) => AlertDialog(
+          title: const Text('Unirme a un club'),
+          content: TextField(
+            controller: code,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(labelText: 'Código del club'),
+            maxLength: 6,
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Unirme')),
+          ],
+        ),
+  );
+  if (ok != true || !context.mounted) return false;
+  try {
+    final d = await RunFeaturesApi.instance.post('/clubs/join', {'code': code.text.trim()});
+    if (!context.mounted) return true;
+    rfSnack(context, d['already'] == true ? 'Ya eres miembro' : '¡Bienvenida/o a ${d['club']['name']}! 🎉');
+    return true;
+  } catch (e) {
+    if (context.mounted) rfSnack(context, rfError(e));
+    return false;
+  }
+}
+
+/// Diálogo "Crear club". Devuelve true si lo creó.
+Future<bool> showCreateClubDialog(BuildContext context) async {
+  final name = TextEditingController();
+  final desc = TextEditingController();
+  final goal = TextEditingController(text: '200');
+  final ok = await showDialog<bool>(
+    context: context,
+    builder:
+        (ctx) => AlertDialog(
+          title: const Text('Crear club'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: name, decoration: const InputDecoration(labelText: 'Nombre'), maxLength: 50),
+                TextField(
+                  controller: desc,
+                  decoration: const InputDecoration(labelText: 'Descripción (opcional)'),
+                  maxLength: 280,
+                  maxLines: 2,
+                ),
+                TextField(
+                  controller: goal,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Meta colectiva del mes (km)'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Crear')),
+          ],
+        ),
+  );
+  if (ok != true || !context.mounted) return false;
+  try {
+    final d = await RunFeaturesApi.instance.post('/clubs', {
+      'name': name.text.trim(),
+      'description': desc.text.trim(),
+      'monthlyGoalKm': double.tryParse(goal.text) ?? 100,
+    });
+    if (!context.mounted) return true;
+    rfSnack(context, 'Club creado. Código: ${d['club']['code']}');
+    return true;
+  } catch (e) {
+    if (context.mounted) rfSnack(context, rfError(e));
+    return false;
+  }
+}
+
 /// Detalle del club: meta del mes, reto solidario, quién corre en vivo,
 /// salidas grupales y ranking interno.
 class ClubDetailScreen extends StatefulWidget {
   final String clubId;
-  const ClubDetailScreen({super.key, required this.clubId});
+
+  /// Dentro del Panel de escritorio: sin flecha de volver.
+  final bool embedded;
+
+  /// Se llama tras salir del club (por defecto, cierra la pantalla).
+  final VoidCallback? onLeft;
+
+  /// Se llama cuando cambia algo del club (para refrescar listas vecinas).
+  final VoidCallback? onChanged;
+
+  /// Mostrar "Miembros y organizadores" en el menú (el Panel ancho ya los
+  /// muestra en su propia columna).
+  final bool showMembersMenu;
+
+  const ClubDetailScreen({
+    super.key,
+    required this.clubId,
+    this.embedded = false,
+    this.onLeft,
+    this.onChanged,
+    this.showMembersMenu = true,
+  });
 
   @override
   State<ClubDetailScreen> createState() => _ClubDetailScreenState();
@@ -217,6 +258,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
       await f();
       if (done != null && mounted) rfSnack(context, done);
       await _key.currentState?.reload();
+      widget.onChanged?.call();
     } catch (e) {
       if (mounted) rfSnack(context, rfError(e));
     }
@@ -312,68 +354,21 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
     );
   }
 
-  Future<void> _newOuting() async {
-    final title = TextEditingController(text: 'Salida grupal');
-    final place = TextEditingController();
-    var date = DateTime.now().add(const Duration(days: 1));
-    date = DateTime(date.year, date.month, date.day, 6, 30);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder:
-          (ctx) => StatefulBuilder(
-            builder:
-                (ctx, setD) => AlertDialog(
-                  title: const Text('Programar salida'),
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextField(
-                        controller: title,
-                        decoration: const InputDecoration(labelText: 'Título'),
-                        maxLength: 60,
-                      ),
-                      TextField(
-                        controller: place,
-                        decoration: const InputDecoration(labelText: 'Punto de encuentro'),
-                        maxLength: 120,
-                      ),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(fmtDayTime(date)),
-                        trailing: const Icon(Icons.schedule),
-                        onTap: () async {
-                          final d = await showDatePicker(
-                            context: ctx,
-                            initialDate: date,
-                            firstDate: DateTime.now(),
-                            lastDate: DateTime.now().add(const Duration(days: 120)),
-                          );
-                          if (d == null || !ctx.mounted) return;
-                          final t = await showTimePicker(context: ctx, initialTime: TimeOfDay.fromDateTime(date));
-                          setD(
-                            () =>
-                                date = DateTime(d.year, d.month, d.day, t?.hour ?? date.hour, t?.minute ?? date.minute),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                  actions: [
-                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-                    FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Programar')),
-                  ],
-                ),
-          ),
-    );
-    if (ok != true) return;
-    await _act(
-      () => _api.post('/clubs/${widget.clubId}/outings', {
-        'title': title.text.trim(),
-        'meetingPoint': place.text.trim(),
-        'date': date.toUtc().toIso8601String(),
-      }),
-      'Salida programada 🏃‍♀️🏃',
-    );
+  Future<void> _newOuting(bool canManage) async {
+    final ok = await pushScreen<bool>(context, OutingFormScreen(clubId: widget.clubId, canManage: canManage));
+    if (ok == true) {
+      await _key.currentState?.reload();
+      widget.onChanged?.call();
+    }
+  }
+
+  Future<void> _openOuting(Map o) async {
+    if (await openOuting(context, widget.clubId, o)) await _key.currentState?.reload();
+  }
+
+  Future<void> _allOutings(bool canManage) async {
+    await pushScreen(context, ClubOutingsScreen(clubId: widget.clubId, canManage: canManage));
+    await _key.currentState?.reload();
   }
 
   void _watchLive(Map live) {
@@ -390,7 +385,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Club')),
+      // En el Panel el club ya tiene su título grande: sin barra superior.
+      appBar: widget.embedded ? null : AppBar(title: const Text('Club')),
       body: LoadBuilder<Map<String, dynamic>>(
         key: _key,
         load: () => _api.club(widget.clubId),
@@ -401,9 +397,10 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
           final live = (d['live'] as List).cast<Map>();
           final outings = (d['outings'] as List).cast<Map>();
           final ranking = (d['ranking'] as List).cast<Map>();
-          final isOwner = club['isOwner'] == true;
+          // Dueño o co-admin: editan metas y reto solidario.
+          final canManage = club['canManage'] == true || club['isOwner'] == true;
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            padding: EdgeInsets.fromLTRB(16, widget.embedded ? 20 : 8, 16, 32),
             children: [
               Row(
                 children: [
@@ -418,14 +415,29 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                   PopupMenuButton<String>(
                     onSelected: (v) async {
                       if (v == 'edit') await _editCause(club, cause);
+                      if (v == 'attendance' && context.mounted) {
+                        await pushScreen(context, ClubAttendanceScreen(clubId: widget.clubId));
+                      }
+                      if (v == 'members' && context.mounted) {
+                        await pushScreen(context, ClubMembersScreen(clubId: widget.clubId));
+                        await _key.currentState?.reload();
+                      }
                       if (v == 'leave') {
                         await _act(() => _api.post('/clubs/${widget.clubId}/leave'));
-                        if (context.mounted) Navigator.pop(context);
+                        if (widget.onLeft != null) {
+                          widget.onLeft!();
+                        } else if (context.mounted) {
+                          Navigator.pop(context);
+                        }
                       }
                     },
                     itemBuilder:
                         (_) => [
-                          if (isOwner) const PopupMenuItem(value: 'edit', child: Text('Metas y reto solidario')),
+                          if (canManage) const PopupMenuItem(value: 'edit', child: Text('Metas y reto solidario')),
+                          if (widget.showMembersMenu)
+                            const PopupMenuItem(value: 'members', child: Text('Miembros y organizadores')),
+                          if (canManage && widget.showMembersMenu)
+                            const PopupMenuItem(value: 'attendance', child: Text('Asistencia')),
                           const PopupMenuItem(value: 'leave', child: Text('Salir del club')),
                         ],
                   ),
@@ -463,6 +475,26 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => pushScreen(context, ClubLiveMapScreen(clubId: widget.clubId, clubName: club['name'].toString())),
+                      icon: Icon(Icons.map_outlined, color: live.isNotEmpty ? AppTheme.error : null),
+                      label: Text(live.isNotEmpty ? 'En vivo (${live.length})' : 'Mapa en vivo'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => pushScreen(context, ClubDashboardScreen(clubId: widget.clubId, clubName: club['name'].toString())),
+                      icon: const Icon(Icons.insights),
+                      label: const Text('Dashboard'),
+                    ),
+                  ),
+                ],
+              ),
               if (cause != null && (cause['title'] as String?)?.isNotEmpty == true) ...[
                 const SizedBox(height: 10),
                 RfCard(
@@ -494,7 +526,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                     ],
                   ),
                 ),
-              ] else if (isOwner) ...[
+              ] else if (canManage) ...[
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: () => _editCause(club, null),
@@ -503,7 +535,14 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                 ),
               ],
               if (live.isNotEmpty) ...[
-                const RfSectionTitle('🔴 Corriendo ahora'),
+                RfSectionTitle(
+                  '🔴 Corriendo ahora',
+                  trailing: TextButton.icon(
+                    onPressed: () => pushScreen(context, ClubLiveMapScreen(clubId: widget.clubId, clubName: club['name'].toString())),
+                    icon: const Icon(Icons.map_outlined),
+                    label: const Text('Ver en el mapa'),
+                  ),
+                ),
                 for (final l in live)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -518,51 +557,28 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
               ],
               RfSectionTitle(
                 'Salidas grupales',
-                trailing: TextButton.icon(
-                  onPressed: _newOuting,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Programar'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton(onPressed: () => _allOutings(canManage), child: const Text('Ver todas')),
+                    TextButton.icon(
+                      onPressed: () => _newOuting(canManage),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Programar'),
+                    ),
+                  ],
                 ),
               ),
               if (outings.isEmpty)
                 Text(
-                  'No hay salidas programadas. ¡Organiza una!',
+                  canManage
+                      ? 'No hay salidas programadas. Crea una recurrente (ej. martes y jueves 6:00) y se programan solas.'
+                      : 'No hay salidas programadas. ¡Organiza una!',
                   style: AppTheme.bodySmall.copyWith(color: AppTheme.grey),
                 )
               else
-                for (final o in outings)
-                  RfCard(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      children: [
-                        const Text('📍', style: TextStyle(fontSize: 24)),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(o['title'].toString(), style: AppTheme.titleMedium),
-                              Text(fmtDayTime(o['date']), style: AppTheme.bodySmall),
-                              if ((o['meetingPoint'] as String?)?.isNotEmpty == true)
-                                Text(o['meetingPoint'], style: AppTheme.bodySmall.copyWith(color: AppTheme.grey)),
-                              Text('${o['attendees']} van', style: AppTheme.bodySmall.copyWith(color: AppTheme.grey)),
-                            ],
-                          ),
-                        ),
-                        o['going'] == true
-                            ? OutlinedButton(
-                              onPressed:
-                                  () => _act(() => _api.post('/clubs/${widget.clubId}/outings/${o['_id']}/rsvp')),
-                              child: const Text('Voy ✓'),
-                            )
-                            : FilledButton(
-                              onPressed:
-                                  () => _act(() => _api.post('/clubs/${widget.clubId}/outings/${o['_id']}/rsvp')),
-                              child: const Text('Me apunto'),
-                            ),
-                      ],
-                    ),
-                  ),
+                for (final o in outings) OutingTile(o: o, onTap: () => _openOuting(o)),
+              ClubEventsSection(clubId: widget.clubId),
               const RfSectionTitle('🏆 Ranking del mes'),
               for (final r in ranking)
                 ListTile(
@@ -581,7 +597,15 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                       style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.black),
                     ),
                   ),
-                  title: Text((r['user'] as Map)['name']?.toString() ?? ''),
+                  title: Row(
+                    children: [
+                      Flexible(child: Text((r['user'] as Map)['name']?.toString() ?? '', overflow: TextOverflow.ellipsis)),
+                      if (r['role'] == 'owner' || r['role'] == 'admin') ...[
+                        const SizedBox(width: 6),
+                        ClubRoleBadge(role: r['role'].toString()),
+                      ],
+                    ],
+                  ),
                   subtitle: Text('${r['runs']} carreras'),
                   trailing: Text(fmtKm(r['km'] as num), style: AppTheme.titleMedium),
                 ),

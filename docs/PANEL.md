@@ -1,0 +1,238 @@
+# Panel de escritorio (organizadores, coaches y clubes)
+
+App Pasos no tiene una app de escritorio aparte: es **la misma app Flutter**
+con un layout de escritorio que se activa en pantallas anchas. Se usa desde el
+navegador de la PC, se instala como **PWA** ("Instalar App Pasos" en Chrome o
+Edge) o se compila como `.exe` de Windows. Mismo backend, mismo login y mismos
+datos que el celular.
+
+## Layout
+
+| Ancho | Navegación | Contenido |
+|---|---|---|
+| < 900 px (`Breakpoints.wide`) | `NavigationBar` inferior, 5 pestañas | Como siempre |
+| ≥ 900 px | `DesktopSideNav` (menú lateral de 232 px) | Pestañas móviles centradas a 760 px (`Breakpoints.content`); las del Panel a pantalla completa |
+
+- `lib/config/breakpoints.dart`: puntos de corte.
+- `lib/widgets/desktop_side_nav.dart`: menú lateral (filo naranja e ícono en
+  acento en el destino activo, secciones en mono). Sigue `docs/DESIGN.md`.
+- `MainShell`: `MainShell.tabClubs = 5` existe **solo en escritorio** (sección
+  *Panel*). Si la ventana se achica estando ahí, vuelve a Perfil, donde los
+  clubes siguen en *Comunidad*. `_fullWidthTabs` define qué pestañas no se
+  centran.
+- Login, registro y recuperar contraseña se limitan a 480 px de ancho.
+
+## Panel de clubes (`lib/screens/panel/club_panel_screen.dart`)
+
+Tres columnas: mis clubes (con rol y avance del mes) · detalle del club
+(`ClubDetailScreen(embedded: true)`: meta, reto solidario, en vivo, salidas,
+ranking) · miembros y organizadores (`ClubMembersList`, solo si el área de
+contenido mide ≥ 1100 px; si no, el menú del club abre `ClubMembersScreen`).
+Los diálogos de crear/unirse son `showCreateClubDialog` / `showJoinClubDialog`
+(compartidos con la pantalla móvil).
+
+## Roles de club (`backend/utils/clubRoles.js`)
+
+| Rol | Quién | Puede |
+|---|---|---|
+| `owner` (Creador) | quien creó el club | todo + nombrar/quitar organizadores |
+| `admin` (Organizador) | coach, capitanes (máx. 10, `Club.admins`) | editar metas y reto solidario; luego, gestionar salidas, eventos e inscritos |
+| `member` (Miembro) | corredores | ver, apuntarse a salidas, programar salidas |
+
+- Si el creador sale del club, lo hereda el primer organizador (o el primer
+  miembro). Un organizador que sale deja de serlo.
+- API: `GET /api/clubs` y `GET /api/clubs/:id` devuelven `role` (y el detalle
+  `canManage`; el ranking trae `role` por persona). `GET /api/clubs/:id/members`
+  → `{ myRole, members: [{ _id, name, username, avatar, role }] }`.
+  `PUT /api/clubs/:id/admins/:userId { admin: true|false }` (solo el creador).
+  `PUT /api/clubs/:id` acepta dueño **o** co-admin.
+- Tests: `backend/tests/clubRoles.test.js`, `app_pasos/test/desktop_panel_test.dart`.
+
+## Salidas grupales (fase 1)
+
+Colecciones `OutingSeries` (salida recurrente: días, hora local, plantilla) y
+`ClubOuting` (cada salida concreta: punto de encuentro con coordenadas, ruta
+`[[lat, lng]]` ≤ 1500, grupos de ritmo, cupo, `rsvps` con grupo y `checkins`).
+Lógica pura en `backend/utils/outingSchedule.js`; base de datos en
+`backend/services/clubOutings.js`; rutas en `backend/routes/clubOutings.js`
+(montadas en `/api/clubs/:id`).
+
+- **Recurrentes** (solo organizadores, máx. 20 activas): `{ weekdays: [0-6]
+  (0 = domingo), time: "HH:MM", tzOffsetMin, until? }`. Al listar salidas se
+  generan las de los próximos 14 días (`syncClubOutings`, idempotente por el
+  índice único `{ series, date }`). "Dejar de repetir" desactiva la serie y
+  cancela las futuras; las pasadas y su asistencia quedan.
+- **Únicas**: cualquier miembro (máx. 30 programadas). Editar/cancelar: quien la
+  creó u organizadores. Editar una recurrente con `applyToSeries` cambia la
+  plantilla y las próximas sin inscritos.
+- **Inscripción**: `POST …/rsvp { going, paceGroup }` (sin `going` alterna, como
+  la APK anterior). Cupo lleno → 400. Cambiar de grupo no ocupa otro cupo.
+- **Asistencia**: el corredor marca "Llegué" de 1 h antes a 3 h después de la
+  hora, a ≤ 300 m del punto si tiene coordenadas (GPS). El organizador pasa
+  lista (`{ userId, present }`) hasta 7 días después. Quien llega sin
+  inscribirse queda inscrito.
+- **Resumen de asistencia** (`GET /attendance?weeks=8`, organizadores):
+  asistencias, inscripciones, faltas (solo en salidas donde se pasó lista: si
+  nadie marcó, no se sabe quién fue), % y última asistencia.
+- **Migración**: las salidas antiguas embebidas en `Club.outings` pasan a
+  `ClubOuting` la primera vez que se listan. `GET /clubs/:id` sigue devolviendo
+  `outings` con `meetingPoint` (texto), `attendees` y `going` para las APK
+  anteriores, más los campos nuevos.
+
+| Endpoint (`/api/clubs/:id/…`) | Qué hace |
+|---|---|
+| `GET outings[?past=true&weeks=8]` | Próximas (genera recurrentes) o pasadas |
+| `POST outings` | Crear única o recurrente (`recurrence`) |
+| `GET/PUT/DELETE outings/:oid` | Detalle con ruta e inscritos (`people`) / editar / cancelar |
+| `POST outings/:oid/rsvp` | Voy / ya no voy + grupo de ritmo |
+| `POST outings/:oid/checkin` | "Llegué" con GPS, o pasar lista (organizador) |
+| `GET series`, `DELETE series/:sid` | Recurrentes activas / dejar de repetir |
+| `GET attendance?weeks=` | Asistencia por miembro |
+
+App (`lib/screens/run_features/outings/`): `OutingFormScreen` (crear/editar,
+mapa para tocar el punto, "Mi ubicación", importar .gpx, días de la semana,
+grupos sugeridos, cupo; a dos columnas en escritorio), `OutingDetailScreen`
+(mapa, "Cómo llegar" en Google Maps, elegir grupo, "Llegué", lista por grupo
+con casillas para pasar lista), `ClubOutingsScreen` (Próximas · Pasadas ·
+Recurrentes), `OutingTile`, `ClubAttendanceList`. En el Panel, la columna
+derecha tiene pestañas *Miembros · Asistencia* para organizadores.
+
+Tests: `backend/tests/outingSchedule.test.js`, `app_pasos/test/club_outings_test.dart`.
+
+## Eventos con inscripción (fase 2)
+
+Reemplaza al formulario de Google: el club crea el evento en la app y comparte
+un enlace público (`https://<backend>/e/<slug>`) donde cualquiera se inscribe
+**sin cuenta ni app**. Colecciones `ClubEvent` (categorías con precio, cupo,
+edad mínima y dorsal inicial; datos de pago; preguntas extra; deslinde),
+`EventRegistration` (código de 8 caracteres, estado, datos, pago, dorsal,
+check-in) y `PaymentProof` (imagen del comprobante, ≤ 1,5 MB, aparte para no
+cargarla en las listas). Lógica pura en `backend/utils/eventRegistration.js`;
+base de datos en `backend/services/clubEvents.js`; rutas del organizador en
+`backend/routes/clubEvents.js` (montadas en `/api/clubs/:id`), públicas en
+`backend/routes/publicEvents.js` (`/api/public`); página en
+`backend/public/event.html` (HTML + JS sin dependencias, textos con
+`textContent`).
+
+- **Estados del evento**: `draft` (solo organizadores) → `published` →
+  `closed` (cerrar/reabrir) o `cancelled` (DELETE; las inscripciones quedan).
+  Las inscripciones cierran en `registrationClosesAt` o al empezar el evento.
+- **Inscripción**: valida DNI (8 dígitos), CE/pasaporte, correo, celular, edad
+  el día del evento ≥ `minAge`, contacto de emergencia distinto, talla,
+  preguntas obligatorias, deslinde y autorización de datos (Ley 29733, se
+  guarda `consentAt`). Un documento por evento (índice único parcial sobre las
+  inscripciones activas → 409). Cupo por categoría.
+- **Pago**: gratis → `confirmed`. Con precio → `pending_payment`; la persona
+  informa método + n.° de operación y/o foto (comprimida a JPEG en el
+  navegador) → `payment_review`; el organizador ve la foto y aprueba
+  (`confirmed`) o rechaza con motivo (`rejected`, puede reenviar). No hay
+  pasarela: el dinero va directo al Yape/Plin del club.
+- **Consulta**: código + documento (`/e/<slug>/r/<código>`; el navegador lo
+  recuerda). Solo con el código no se ven datos. QR (`qr.svg`) = el código.
+- **Dorsales**: `POST bibs` numera las confirmadas sin dorsal, por categoría
+  desde `bibStart` (o seguidos), por orden de confirmación; a mano con PATCH.
+  Índice único `{ event, bib }`.
+- **Check-in / entrega de kit**: el organizador escribe el código, el dorsal o
+  lo lee un lector de QR USB (escribe el código + Enter). Acepta también el
+  enlace completo. Solo confirmadas. No hay lector con cámara en la app (aún).
+- **Exportar**: CSV para Excel (BOM UTF-8, celdas que empiezan con `= + - @`
+  se escapan para evitar fórmulas).
+- **Límites**: 15 inscripciones por hora y 60 consultas cada 15 min por IP; 20
+  eventos abiertos por club; 10 categorías; 10 preguntas extra.
+
+| Endpoint | Qué hace |
+|---|---|
+| `GET/POST /api/clubs/:id/events` | Eventos del club (+ `mine` del usuario) / crear (organizadores) |
+| `GET/PUT/DELETE …/events/:eid` | Detalle (+ `stats` para organizadores) / editar o cambiar estado / cancelar |
+| `GET …/events/:eid/registrations?status=&category=&q=` | Inscritos (busca nombre, DNI, código, correo o dorsal) |
+| `PATCH …/registrations/:rid` | `{ status, note, bib }`: aprobar, rechazar, anular, reactivar, dorsal |
+| `GET …/registrations/:rid/proof` | Comprobante `{ contentType, data }` (base64) |
+| `POST …/events/:eid/bibs` | Asignar dorsales |
+| `POST …/events/:eid/checkin` | `{ code \| bib, undo? }` |
+| `GET …/events/:eid/export` | `{ csv, filename }` |
+| `GET /api/public/events/:slug` | Evento público (no borradores) con cupos |
+| `POST /api/public/events/:slug/register` | Inscribirse |
+| `GET /api/public/registrations/:code?doc=` | Mi inscripción |
+| `POST /api/public/registrations/:code/payment` | `{ doc, method, operationCode, proof? }` |
+| `GET /api/public/registrations/:code/qr.svg?doc=` | QR de la inscripción |
+
+App (`lib/screens/run_features/events/`): `ClubEventsSection` (en el detalle
+del club y en el Panel), `EventFormScreen` (categorías, pago, talla, preguntas,
+deslinde; publicar copia el enlace), `EventManageScreen` (resumen, check-in,
+cupos por categoría, inscritos con filtros y búsqueda, dorsales, exportar;
+dos columnas en escritorio) y `RegistrationDialog` (datos, comprobante,
+aprobar/rechazar/anular/dorsal). El corredor que toca un evento abre la
+página pública (con su inscripción si ya tiene una).
+
+Tests: `backend/tests/eventRegistration.test.js`, `app_pasos/test/club_events_test.dart`.
+
+## Tracking avanzado (fase 3)
+
+Tres vistas pensadas para escritorio (también funcionan en el celular):
+
+- **Mapa en vivo del club** (`lib/screens/panel/club_live_map_screen.dart`,
+  botón *Mapa en vivo / En vivo (N)* en el detalle del club): todos los
+  miembros con una carrera pública activa, cada uno con su color, recorrido,
+  km, ritmo de los últimos 5 min y tiempo; "Sin señal" si no llegan puntos
+  hace 2 min. Tocar un corredor lo sigue en el mapa; *Ver* abre su sala de
+  espectador. Consulta cada 15 s: la primera vez recibe el recorrido completo
+  (muestreado a ≤ 400 puntos) y luego solo los puntos nuevos (`since` +
+  `known`); `mergeLiveRunners` los une en el cliente (≤ 2000 por corredor).
+- **Dashboard del club** (`lib/screens/panel/club_dashboard_screen.dart`,
+  botón *Dashboard*): últimos 28 días vs los 28 anteriores (km, carreras,
+  corredores activos, ritmo medio), km por semana (8 semanas a 1 año), mapa
+  de calor día × hora de inicio (para programar salidas), distancias típicas,
+  tabla de miembros ordenable (km, carreras, constancia = semanas con al
+  menos una carrera, ritmo, más larga, última, tendencia) y, solo para
+  organizadores, quién no corre hace 21 días o más.
+- **Comparar carreras** (`lib/screens/tracking/run_compare_screen.dart`;
+  en escritorio es la pestaña *Comparar carreras* del menú; en el celular, el
+  botón ⇄ del detalle de una carrera): hasta 3 carreras propias o públicas de
+  compañeros de club/retos. Resumen (tiempo total y en movimiento, ritmo, km
+  más rápido, desnivel), rutas superpuestas, ritmo por km, **fantasma**
+  (segundos adelante/atrás de la primera carrera en cada punto), altitud y
+  parciales lado a lado con la diferencia por km.
+
+Lógica pura en `backend/utils/runCompare.js` (`analyzeTrack`, `gapSeries`;
+usa `cumulativeTrack`, que ahora conserva la altitud), `backend/utils/clubLive.js`
+(`liveRunner`) y `backend/utils/clubDashboard.js` (`clubDashboard`); rutas en
+`backend/routes/clubInsights.js` (montadas en `/api/clubs/:id`) y
+`GET /api/runs/compare` en `backend/routes/runs.js`.
+
+| Endpoint | Qué hace |
+|---|---|
+| `GET /api/clubs/:id/live?since=&known=` | Miembros corriendo ahora; completo para los que el cliente no conoce, incremental para los demás |
+| `GET /api/clubs/:id/dashboard?weeks=12&tz=-300` | Agregados del club (`inactive` solo para organizadores) |
+| `GET /api/runs/compare?codes=A,B,C` | Análisis de 1–3 carreras + `gaps` frente a la primera |
+
+Tests: `backend/tests/clubInsights.test.js`, `app_pasos/test/club_insights_test.dart`.
+
+## Publicar la versión web (PWA)
+
+```bash
+cd app_pasos
+flutter build web --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onrender.com/api
+# Resultado en build/web → súbelo a Firebase Hosting, Netlify, Vercel o GitHub Pages.
+# En GitHub Pages (https://<usuario>.github.io/app_pasos/) agrega --base-href /app_pasos/
+```
+
+- El dominio donde quede la web debe estar en `CORS_ORIGINS` del backend en
+  Render (si `CORS_ORIGINS` está vacío, el backend acepta cualquier origen).
+- `web/manifest.json` e `index.html` ya tienen nombre, colores (`#0B0B0C`),
+  idioma y los íconos generados del logo (`web/icons/`, `favicon.png`).
+- La instalación como app pide HTTPS (todos esos hostings lo dan).
+
+## Hoja de ruta
+
+| Fase | Contenido | Estado |
+|---|---|---|
+| 0 | Layout de escritorio, PWA, Panel de clubes, roles de club | ✅ |
+| 1 | Salidas recurrentes (martes/jueves 6am), punto de encuentro en mapa, ruta GPX, grupos por ritmo, cupo, check-in de asistencia, historial de asistencia | ✅ (falta: recordatorio push antes de la salida) |
+| 2 | Eventos con inscripción: formulario configurable, link público sin app, comprobante Yape/Plin, inscritos exportables, dorsales, check-in por código/QR | ✅ (falta: lector QR con cámara, resultados/tiempos, correo de confirmación) |
+| 3 | Tracking avanzado en escritorio: mapa multi-corredor en vivo, comparar carreras (fantasma), dashboard del club | ✅ (falta: mapa en vivo de un evento con dorsales, comparar con carreras de Strava/GPX) |
+| 4 | Panel del coach: carga y cumplimiento por alumno, planes por grupo | Pendiente |
+| 5 | Nutrición y peso | Pendiente |
+
+Datos personales en inscripciones (DNI, contacto de emergencia): la página
+pide consentimiento explícito (Ley 29733) y lo guarda (`consentAt`). Falta
+publicar una política de privacidad completa del club/app.

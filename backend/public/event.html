@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0b0c" />
+  <title>Inscripción · App Pasos</title>
+  <!-- Página pública de inscripción a eventos de clubes (docs/PANEL.md, fase 2).
+       Sin dependencias: todo el texto que viene del servidor se pone con
+       textContent (nunca innerHTML) para que nadie pueda inyectar HTML. -->
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Inter Tight', 'Inter', system-ui, sans-serif; background: #0b0b0c; color: #f2f2f2; line-height: 1.45; }
+    main { max-width: 640px; margin: 0 auto; padding: 20px 16px 64px; }
+    h1 { font-size: 30px; letter-spacing: -0.02em; margin: 6px 0 4px; line-height: 1.1; }
+    h2 { font-size: 13px; font-family: 'JetBrains Mono', ui-monospace, monospace; text-transform: uppercase; color: #a1a1a6; font-weight: 600; margin: 28px 0 10px; }
+    p { margin: 6px 0; }
+    .muted { color: #a1a1a6; font-size: 14px; }
+    .small { font-size: 12px; color: #a1a1a6; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; color: #a1a1a6; }
+    .brand i { width: 22px; height: 22px; background: #ff5a1f; border-radius: 4px; display: inline-block; }
+    .meta { display: flex; flex-wrap: wrap; gap: 6px 16px; color: #d0d0d4; font-size: 15px; margin: 8px 0; }
+    .panel { background: #141415; border: 1px solid #2a2a2d; border-radius: 4px; padding: 14px; }
+    .accent { border-left: 3px solid #ff5a1f; }
+    .banner { background: #141415; border: 1px solid #2a2a2d; border-left: 3px solid #e8b021; padding: 12px 14px; border-radius: 4px; font-weight: 600; margin: 14px 0; }
+    .banner.err { border-left-color: #e5484d; }
+    .banner.ok { border-left-color: #2fbf71; }
+    .cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+    .cat { position: relative; display: block; background: #141415; border: 1px solid #2a2a2d; border-radius: 4px; padding: 12px; cursor: pointer; }
+    .cat input { position: absolute; opacity: 0; }
+    .cat.on { border-color: #ff5a1f; background: #1f1410; }
+    .cat.full { opacity: .45; cursor: not-allowed; }
+    .cat b { display: block; font-size: 20px; }
+    .price { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; color: #ff8a4c; }
+    label.f { display: block; margin: 12px 0 4px; font-size: 13px; color: #d0d0d4; font-weight: 600; }
+    input, select, textarea { width: 100%; padding: 11px 12px; border-radius: 4px; border: 1px solid #2a2a2d; background: #141415; color: #f2f2f2; font: inherit; font-size: 16px; }
+    input:focus, select:focus { outline: none; border-color: #f2f2f2; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .row3 { display: grid; grid-template-columns: 120px 1fr; gap: 10px; }
+    .check { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; font-size: 14px; }
+    .check input { width: 20px; height: 20px; flex: none; margin-top: 2px; accent-color: #ff5a1f; }
+    .legal { max-height: 140px; overflow: auto; font-size: 13px; color: #a1a1a6; white-space: pre-wrap; }
+    button { width: 100%; padding: 14px; border: none; border-radius: 4px; background: #ff5a1f; color: #fff; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; margin-top: 16px; }
+    button:disabled { opacity: .5; cursor: wait; }
+    button.ghost { background: transparent; border: 1px solid #3a3a3e; color: #f2f2f2; }
+    .code { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 30px; font-weight: 700; letter-spacing: .04em; }
+    .qr { background: #fff; padding: 10px; border-radius: 4px; width: 200px; height: 200px; display: block; margin: 12px auto; }
+    .status { display: inline-block; padding: 4px 8px; border-radius: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 700; border: 1px solid; }
+    .s-confirmed { color: #2fbf71; } .s-payment_review { color: #e8b021; } .s-pending_payment { color: #ff8a4c; }
+    .s-rejected, .s-cancelled { color: #e5484d; }
+    .pay { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 22px; font-weight: 700; }
+    .hidden { display: none !important; }
+    a { color: #ff8a4c; }
+    @media (max-width: 480px) { .row { grid-template-columns: 1fr; } h1 { font-size: 26px; } }
+  </style>
+</head>
+<body>
+<main>
+  <div class="brand"><i></i><span>App Pasos · Inscripción</span></div>
+  <div id="loading" class="muted" style="margin-top:24px">Cargando evento…</div>
+  <div id="notfound" class="banner err hidden">No encontramos este evento. Revisa el enlace que te pasaron.</div>
+
+  <section id="event" class="hidden">
+    <h1 id="title"></h1>
+    <div class="meta"><span id="when"></span><span id="where"></span></div>
+    <p id="desc" class="muted" style="white-space:pre-wrap"></p>
+    <div id="blocker" class="banner hidden"></div>
+  </section>
+
+  <!-- Resultado / consulta de una inscripción -->
+  <section id="result" class="hidden">
+    <h2>Tu inscripción</h2>
+    <div class="panel accent">
+      <div class="small">Código de inscripción</div>
+      <div class="code" id="r-code"></div>
+      <p><span id="r-status" class="status"></span></p>
+      <p id="r-name"></p>
+      <p class="muted" id="r-cat"></p>
+      <p id="r-bib" class="hidden"></p>
+      <p id="r-note" class="banner err hidden"></p>
+      <img id="r-qr" class="qr hidden" alt="Código QR de tu inscripción" />
+      <p class="small" id="r-qr-help">Guarda este código o una captura del QR: lo mostrarás al recoger tu kit.</p>
+    </div>
+
+    <div id="paybox" class="hidden">
+      <h2>Paga tu inscripción</h2>
+      <div class="panel">
+        <div class="small">Monto</div>
+        <div class="pay" id="p-amount"></div>
+        <p id="p-to"></p>
+        <p class="muted" id="p-instr" style="white-space:pre-wrap"></p>
+      </div>
+      <form id="payform" novalidate>
+        <label class="f" for="p-method">¿Cómo pagaste?</label>
+        <select id="p-method"></select>
+        <label class="f" for="p-op">Número de operación</label>
+        <input id="p-op" maxlength="40" inputmode="numeric" placeholder="Ej. 12345678" />
+        <label class="f" for="p-proof">Foto o captura del comprobante (opcional si pusiste el número)</label>
+        <input id="p-proof" type="file" accept="image/*" />
+        <div id="p-err" class="banner err hidden"></div>
+        <button id="p-send" type="submit">Enviar comprobante</button>
+      </form>
+    </div>
+    <button class="ghost" id="r-new" type="button">Inscribir a otra persona</button>
+  </section>
+
+  <!-- Formulario -->
+  <form id="regform" class="hidden" novalidate>
+    <h2>Categoría</h2>
+    <div class="cats" id="cats"></div>
+
+    <h2>Tus datos</h2>
+    <label class="f" for="fullName">Nombre y apellidos</label>
+    <input id="fullName" autocomplete="name" maxlength="80" required />
+    <div class="row3">
+      <div><label class="f" for="docType">Documento</label>
+        <select id="docType"><option value="DNI">DNI</option><option value="CE">Carné ext.</option><option value="PASAPORTE">Pasaporte</option></select></div>
+      <div><label class="f" for="docNumber">Número</label><input id="docNumber" maxlength="12" inputmode="numeric" required /></div>
+    </div>
+    <div class="row">
+      <div><label class="f" for="email">Correo</label><input id="email" type="email" autocomplete="email" maxlength="120" required /></div>
+      <div><label class="f" for="phone">Celular</label><input id="phone" type="tel" autocomplete="tel" maxlength="15" placeholder="987654321" required /></div>
+    </div>
+    <div class="row">
+      <div><label class="f" for="birthDate">Fecha de nacimiento</label><input id="birthDate" type="date" required /></div>
+      <div><label class="f" for="gender">Sexo</label>
+        <select id="gender"><option value="">Elige…</option><option value="F">Femenino</option><option value="M">Masculino</option><option value="X">Prefiero no decir</option></select></div>
+    </div>
+    <div id="shirtWrap" class="hidden"><label class="f" for="shirtSize">Talla de polo</label><select id="shirtSize"></select></div>
+
+    <h2>Contacto de emergencia</h2>
+    <div class="row">
+      <div><label class="f" for="emergencyName">Nombre</label><input id="emergencyName" maxlength="80" required /></div>
+      <div><label class="f" for="emergencyPhone">Celular</label><input id="emergencyPhone" type="tel" maxlength="15" required /></div>
+    </div>
+
+    <div id="customWrap"></div>
+
+    <h2>Deslinde y datos personales</h2>
+    <div class="panel legal" id="waiver"></div>
+    <label class="check"><input type="checkbox" id="acceptWaiver" /> <span>Leí y acepto el deslinde de responsabilidad.</span></label>
+    <div class="panel legal" id="privacy"></div>
+    <label class="check"><input type="checkbox" id="acceptPrivacy" /> <span>Autorizo el tratamiento de mis datos para esta inscripción.</span></label>
+
+    <div id="f-err" class="banner err hidden"></div>
+    <button id="send" type="submit">Inscribirme</button>
+  </form>
+
+  <section id="lookup" class="hidden">
+    <h2>¿Ya te inscribiste?</h2>
+    <form id="lookform" class="panel" novalidate>
+      <div class="row">
+        <div><label class="f" for="l-code">Código</label><input id="l-code" maxlength="8" style="text-transform:uppercase" /></div>
+        <div><label class="f" for="l-doc">N.° de documento</label><input id="l-doc" maxlength="12" /></div>
+      </div>
+      <div id="l-err" class="banner err hidden"></div>
+      <button class="ghost" type="submit">Consultar mi inscripción</button>
+    </form>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const show = (el, on = true) => el.classList.toggle('hidden', !on);
+  const parts = location.pathname.split('/').filter(Boolean); // ['e', slug, 'r', code]
+  const slug = (parts[1] || '').toLowerCase();
+  const urlCode = parts[2] === 'r' ? (parts[3] || '').toUpperCase() : '';
+  const API = '/api/public';
+  const STORE = 'ap_reg_' + slug;
+  const METHOD_LABEL = { yape: 'Yape', plin: 'Plin', transferencia: 'Transferencia', efectivo: 'Efectivo' };
+  let event = null;
+  let current = null; // { code, doc }
+
+  const fmtDate = (d) => new Date(d).toLocaleString('es-PE', { timeZone: 'America/Lima', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const money = (n) => n > 0 ? 'S/ ' + Number(n).toFixed(2) : 'Gratis';
+
+  async function api(path, opts = {}) {
+    const r = await fetch(API + path, { ...opts, headers: { 'content-type': 'application/json' } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'No se pudo conectar. Intenta de nuevo.');
+    return j;
+  }
+
+  function el(tag, attrs = {}, text) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') e.className = v; else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+    }
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function renderEvent() {
+    document.title = event.title + ' · Inscripción';
+    $('title').textContent = event.title;
+    $('when').textContent = '📅 ' + fmtDate(event.date);
+    $('where').textContent = event.place ? '📍 ' + event.place : '';
+    $('desc').textContent = event.description || '';
+    if (event.blocker) { $('blocker').textContent = event.blocker; show($('blocker')); }
+    show($('event'));
+
+    const cats = $('cats');
+    event.categories.forEach((c, i) => {
+      const full = c.spotsLeft === 0;
+      const lab = el('label', { class: 'cat' + (full ? ' full' : '') });
+      const input = el('input', { type: 'radio', name: 'cat', value: c._id, disabled: full });
+      input.addEventListener('change', () => {
+        cats.querySelectorAll('.cat').forEach((x) => x.classList.remove('on'));
+        lab.classList.add('on');
+      });
+      lab.append(input, el('b', {}, c.name), el('span', { class: 'price' }, money(c.price)));
+      const info = [];
+      if (c.distanceKm) info.push(c.distanceKm + ' km');
+      if (c.minAge) info.push('desde ' + c.minAge + ' años');
+      if (c.spotsLeft != null) info.push(full ? 'Agotado' : c.spotsLeft + ' cupos');
+      if (info.length) lab.append(el('div', { class: 'small' }, info.join(' · ')));
+      cats.append(lab);
+      if (event.categories.length === 1 && !full) { input.checked = true; lab.classList.add('on'); }
+    });
+
+    if (event.askShirtSize) {
+      const sel = $('shirtSize');
+      sel.append(el('option', { value: '' }, 'Elige…'));
+      (event.shirtSizes || []).forEach((s) => sel.append(el('option', { value: s }, s)));
+      show($('shirtWrap'));
+    }
+
+    const cw = $('customWrap');
+    if ((event.customFields || []).length) cw.append(el('h2', {}, 'Preguntas del organizador'));
+    (event.customFields || []).forEach((f) => {
+      const id = 'cf_' + f.key;
+      if (f.type === 'checkbox') {
+        const lab = el('label', { class: 'check' });
+        lab.append(el('input', { type: 'checkbox', id }), el('span', {}, f.label + (f.required ? ' *' : '')));
+        cw.append(lab);
+        return;
+      }
+      cw.append(el('label', { class: 'f', for: id }, f.label + (f.required ? ' *' : '')));
+      if (f.type === 'select') {
+        const sel = el('select', { id });
+        sel.append(el('option', { value: '' }, 'Elige…'));
+        f.options.forEach((o) => sel.append(el('option', { value: o }, o)));
+        cw.append(sel);
+      } else {
+        cw.append(el('input', { id, type: f.type === 'number' ? 'number' : 'text', maxlength: 300 }));
+      }
+    });
+
+    $('waiver').textContent = event.waiver;
+    $('privacy').textContent = event.privacy;
+    if (!event.blocker) show($('regform'));
+    show($('lookup'));
+  }
+
+  function renderResult(reg, doc) {
+    current = { code: reg.code, doc };
+    try { localStorage.setItem(STORE, JSON.stringify(current)); } catch (_) {}
+    history.replaceState(null, '', '/e/' + slug + '/r/' + reg.code);
+    show($('regform'), false); show($('lookup'), false);
+    $('r-code').textContent = reg.code;
+    const st = $('r-status');
+    st.textContent = reg.statusLabel; st.className = 'status s-' + reg.status;
+    $('r-name').textContent = reg.fullName;
+    $('r-cat').textContent = reg.categoryName + ' · ' + money(reg.amount);
+    if (reg.bib) { $('r-bib').textContent = 'Dorsal: ' + reg.bib; show($('r-bib')); } else show($('r-bib'), false);
+    if (reg.note) { $('r-note').textContent = 'Motivo: ' + reg.note; show($('r-note')); } else show($('r-note'), false);
+    const active = ['pending_payment', 'payment_review', 'confirmed'].includes(reg.status);
+    const qr = $('r-qr');
+    if (active) { qr.src = API + '/registrations/' + reg.code + '/qr.svg?doc=' + encodeURIComponent(doc); show(qr); } else show(qr, false);
+    show($('r-qr-help'), active);
+
+    const needsPay = ['pending_payment', 'rejected'].includes(reg.status) && reg.amount > 0;
+    show($('paybox'), needsPay);
+    if (needsPay) {
+      const p = reg.event.payment || {};
+      $('p-amount').textContent = money(reg.amount);
+      $('p-to').textContent = p.phone ? `${(p.methods || []).map((m) => METHOD_LABEL[m]).join(' / ')} al ${p.phone}${p.holderName ? ' (' + p.holderName + ')' : ''}` : '';
+      $('p-instr').textContent = p.instructions || '';
+      const sel = $('p-method'); sel.textContent = '';
+      (p.methods && p.methods.length ? p.methods : ['yape']).forEach((m) => sel.append(el('option', { value: m }, METHOD_LABEL[m] || m)));
+    }
+    if (reg.status === 'payment_review') {
+      $('r-note').textContent = 'Recibimos tu comprobante. El club lo revisará y aquí verás tu inscripción confirmada.';
+      $('r-note').className = 'banner ok'; show($('r-note'));
+    } else {
+      $('r-note').className = 'banner err' + (reg.note ? '' : ' hidden');
+    }
+    show($('result'));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function value(id) { return ($(id).value || '').trim(); }
+
+  $('regform').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = $('f-err'); show(err, false);
+    const cat = document.querySelector('input[name=cat]:checked');
+    const answers = {};
+    (event.customFields || []).forEach((f) => {
+      const x = $('cf_' + f.key);
+      answers[f.key] = f.type === 'checkbox' ? x.checked : x.value;
+    });
+    const body = {
+      categoryId: cat ? cat.value : '', fullName: value('fullName'), docType: value('docType'), docNumber: value('docNumber'),
+      email: value('email'), phone: value('phone'), birthDate: value('birthDate'), gender: value('gender'),
+      shirtSize: value('shirtSize'), emergencyName: value('emergencyName'), emergencyPhone: value('emergencyPhone'),
+      answers, acceptWaiver: $('acceptWaiver').checked, acceptPrivacy: $('acceptPrivacy').checked,
+    };
+    const btn = $('send'); btn.disabled = true; btn.textContent = 'Enviando…';
+    try {
+      const r = await api('/events/' + slug + '/register', { method: 'POST', body: JSON.stringify(body) });
+      renderResult(r.registration, body.docNumber.toUpperCase().replace(/[\s.-]/g, ''));
+    } catch (ex) {
+      err.textContent = ex.message; show(err);
+    } finally {
+      btn.disabled = false; btn.textContent = 'Inscribirme';
+    }
+  });
+
+  // Comprime la foto del comprobante a JPEG (≤ 1280 px) antes de subirla.
+  function compress(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(img.src);
+        resolve(c.toDataURL('image/jpeg', 0.8));
+      };
+      img.onerror = () => reject(new Error('No se pudo leer la imagen'));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  $('payform').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = $('p-err'); show(err, false);
+    const btn = $('p-send'); btn.disabled = true; btn.textContent = 'Enviando…';
+    try {
+      const file = $('p-proof').files[0];
+      const proof = file ? await compress(file) : undefined;
+      const r = await api('/registrations/' + current.code + '/payment', {
+        method: 'POST',
+        body: JSON.stringify({ doc: current.doc, method: value('p-method'), operationCode: value('p-op'), proof }),
+      });
+      renderResult(r.registration, current.doc);
+    } catch (ex) {
+      err.textContent = ex.message; show(err);
+    } finally {
+      btn.disabled = false; btn.textContent = 'Enviar comprobante';
+    }
+  });
+
+  async function lookup(code, doc, quiet) {
+    try {
+      const r = await api('/registrations/' + code + '?doc=' + encodeURIComponent(doc));
+      renderResult(r.registration, doc);
+      return true;
+    } catch (ex) {
+      if (!quiet) { $('l-err').textContent = ex.message; show($('l-err')); }
+      return false;
+    }
+  }
+
+  $('lookform').addEventListener('submit', (e) => {
+    e.preventDefault(); show($('l-err'), false);
+    lookup(value('l-code').toUpperCase(), value('l-doc').toUpperCase().replace(/[\s.-]/g, ''));
+  });
+
+  $('r-new').addEventListener('click', () => {
+    try { localStorage.removeItem(STORE); } catch (_) {}
+    history.replaceState(null, '', '/e/' + slug);
+    show($('result'), false);
+    $('regform').reset();
+    document.querySelectorAll('.cat').forEach((x) => x.classList.remove('on'));
+    if (!event.blocker) show($('regform'));
+    show($('lookup'));
+  });
+
+  (async () => {
+    try {
+      event = (await api('/events/' + slug)).event;
+    } catch (_) {
+      show($('loading'), false); show($('notfound')); return;
+    }
+    show($('loading'), false);
+    renderEvent();
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (_) {}
+    if (saved && (!urlCode || urlCode === saved.code) && await lookup(saved.code, saved.doc, true)) return;
+    if (urlCode) $('l-code').value = urlCode;
+  })();
+})();
+</script>
+</body>
+</html>

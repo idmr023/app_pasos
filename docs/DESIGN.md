@@ -12,7 +12,7 @@ Todo sale de `lib/config/theme.dart` (`AppTheme`) y de las piezas de
 | Forma | Esquinas rectas: `AppTheme.radius` = 4 (2 en chips y segmentos). Sin sombras, sin degradados, sin desenfoque. Paneles: `AppTheme.panel()`; destacado: `AppTheme.accentPanel()` (filo izquierdo, sin radio). |
 | Tipografía | Empaquetada en `assets/fonts` (OFL): **Inter Tight** (texto, títulos con tracking negativo) y **JetBrains Mono** (etiquetas de sección y cifras de tabla, `AppTheme.mono()`). Cifras grandes con dígitos tabulares (`counterLarge/Medium`). Nada de `letterSpacing` ≥ 1: estira las letras. Botones en tipo oración ("Crear reto"), no en mayúsculas. |
 | Botones | Primario `ElevatedButton`/`NeonButton` (bloque naranja, 46–54 px de alto); secundario `OutlinedButton` (borde fino); terciario `TextButton`. Sobre mapas y 3D: `MapPillButton` (tamaño de letra fijo, sin escalado del sistema). |
-| Navegación | `NavigationBar` sin indicador; el ícono activo va en acento y la etiqueta en blanco. |
+| Navegación | `NavigationBar` sin indicador; el ícono activo va en acento y la etiqueta en blanco. En escritorio (≥ 900 px), `DesktopSideNav`: mismo criterio + filo naranja de 2 px a la izquierda del destino activo (ver `docs/PANEL.md`). |
 
 ## Piezas (`ui_kit.dart`)
 

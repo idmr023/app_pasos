@@ -41,6 +41,9 @@ function cumulativeTrack(points) {
       dist += step;
     }
     last = { t, d: dist, lat, lng };
+    // Altitud (m) si el GPS la dio: 0 = desconocida en TrackingLocation.
+    const ele = Number(p.altitude ?? p.ele);
+    if (Number.isFinite(ele) && ele !== 0) last.ele = ele;
     out.push(last);
   }
   return out;
