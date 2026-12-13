@@ -413,9 +413,25 @@ flutter build web --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onr
 | S7 | Coach 2 | Comentarios del coach por sesión, plantillas de plan reutilizables, ritmos por atleta, reporte del grupo (PDF/Excel), marcar sesiones con Strava/GPX de la bitácora | Siguiente |
 | S8 | Fase 5 (a) | Registro de peso y medidas, tendencia, objetivo; vista para el coach (opt-in) | |
 | S9 | Fase 5 (b) | Nutrición: comidas/hidratación por día, plan de carrera (carga de carbohidratos, geles), con el mismo flujo del prompt | |
-| S10 | Fase 6 (a) | Home pública: qué es, cómo funciona (atletas, coaches, clubes), planes y precios, preguntas frecuentes, política de privacidad; registro e inicio de sesión web | |
+| S10 | Fase 6 (a) | Home pública: qué es, cómo funciona (atletas, coaches, clubes), planes y precios, preguntas frecuentes, política de privacidad; **dos entradas directas**: "Soy atleta" y "Soy coach" (ver abajo) | |
 | S11 | Fase 6 (b) | Plan de pago para coaches: pasarela (Culqi / Mercado Pago / Stripe, por decidir), límites por plan, prueba gratis | |
 | S12 | Lanzamiento | Dominio, hosting web, SEO, analítica, onboarding de coaches | |
+
+**Entrada a la app (decisión de Jessica, para S10):** nada de gestión de
+roles avanzada al entrar. La home tiene dos botones, cada uno con su propio
+login, que lleva directo a su sitio (sin un login común que después redirija):
+
+- **Soy atleta** (gratis) → `/login` → la app del corredor (Inicio, Correr,
+  Gimnasio, Coach, Clubes).
+- **Soy coach** (de pago) → `/coach/login` → directo al Panel del coach (grupos,
+  atletas, planes, eventos). Registrarse como coach marca la cuenta como coach
+  y abre la prueba gratis / el pago (S11).
+
+Por dentro es la misma cuenta y el mismo backend: un coach puede entrar
+también por "Soy atleta" para correr con su cuenta. Los roles de club
+(creador/organizador) se quedan, pero solo como un permiso dentro del club,
+no como algo que se elige al entrar. Cambio de esquema previsto:
+`User.accountType` (`athlete` | `coach`).
 
 El cobro a coaches toca pagos y cuentas: antes de S11 hay que decidir la
 pasarela, los precios y qué incluye cada plan.
