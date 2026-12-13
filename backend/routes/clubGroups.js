@@ -9,6 +9,15 @@ const { canManage } = require('../utils/clubRoles');
 const { parseBundle, planFromBundle } = require('../services/bundleImport');
 const { localDateStr } = require('../services/planGenerator');
 const { athleteLoad, planCompliance, athleteAlerts, mergeGroupPlan, groupSummary } = require('../utils/coachPanel');
+const User = require('../models/User');
+const SessionComment = require('../models/SessionComment');
+const PlanTemplate = require('../models/PlanTemplate');
+const { freshenPlan } = require('../services/planSync');
+const {
+  suggestPaces, normalizePaces, pacesView, templateFromPlan, planFromTemplate, templateView,
+  athleteWindow, commentView, normalizeComment, groupReportCsv, addDays,
+} = require('../utils/coachTools');
+const { hasStrava } = require('../services/stravaClient');
 
 // Panel del coach (fase 4): grupos de entrenamiento del club con su plan,
 // y carga + cumplimiento de cada atleta. Montado en /api/clubs/:id.
@@ -114,6 +123,97 @@ function athletePlanDoc(group, userId, tz) {
     source: 'coach',
     group: group._id,
   };
+}
+
+/**
+ * Guarda `gen` ({raceName, goalKm, goalLabel, raceDate, startDate, sessions})
+ * como plan del grupo y lo sincroniza a quienes lo siguen. Devuelve cuántos.
+ */
+async function applyGroupPlan(group, g, tz) {
+  group.plan = {
+    raceName: g.raceName,
+    goalKm: g.goalKm,
+    goalLabel: g.goalLabel,
+    raceDate: g.raceDate,
+    startDate: g.startDate,
+    sessions: g.sessions.map(({ date, type, distanceKm, title, description, gymRoutine }) => ({ date, type, distanceKm, title, description, gymRoutine })),
+    updatedAt: new Date(),
+  };
+  await group.save();
+  const plans = await TrainingPlan.find({ group: group._id, active: true });
+  for (const p of plans) {
+    const fresh = athletePlanDoc(group, p.user, p.tzOffsetMin ?? tz);
+    const pToday = localDateStr(new Date(), p.tzOffsetMin ?? tz);
+    p.sessions = mergeGroupPlan(p.sessions.map((s) => s.toObject()), fresh.sessions, pToday);
+    Object.assign(p, { goalKm: fresh.goalKm, goalLabel: fresh.goalLabel, raceName: fresh.raceName, raceDate: fresh.raceDate, startDate: p.sessions[0]?.date || fresh.startDate, weeks: fresh.weeks, daysPerWeek: fresh.daysPerWeek });
+    await p.save();
+  }
+  return plans.length;
+}
+
+const pacesOf = (group, userId) => (group.paces || []).find((p) => same(p.user, userId)) || null;
+
+/** Filas del panel: carga, cumplimiento, avisos, ritmos y comentarios sin leer. */
+async function athleteRows(group, tz, now = new Date()) {
+  const ids = group.members.map((m) => m._id);
+  const today = localDateStr(now, tz);
+  const since = new Date(now.getTime() - 42 * 86400000);
+  const [runs, plans, unread] = await Promise.all([
+    TrackingSession.find({ runner: { $in: ids }, status: 'completed', deletedAt: null, startedAt: { $gte: since } })
+      .select('runner startedAt endedAt totalDistance avgPace').lean(),
+    TrainingPlan.find({ user: { $in: ids }, active: true }).select('user group source sessions raceName raceDate createdAt').lean(),
+    SessionComment.aggregate([
+      { $match: { group: group._id, fromCoach: false, readAt: null } },
+      { $group: { _id: '$athlete', n: { $sum: 1 } } },
+    ]),
+  ]);
+  const runsBy = new Map();
+  for (const r of runs) {
+    const k = String(r.runner);
+    if (!runsBy.has(k)) runsBy.set(k, []);
+    runsBy.get(k).push(r);
+  }
+  const planBy = new Map(plans.map((p) => [String(p.user), p]));
+  const unreadBy = new Map(unread.map((u) => [String(u._id), u.n]));
+  const rows = group.members.map((m) => {
+    const plan = planBy.get(String(m._id)) || null;
+    const following = !!plan && same(plan.group, group._id);
+    const load = athleteLoad(runsBy.get(String(m._id)) || [], { now, tzOffsetMin: tz });
+    const compliance = plan ? planCompliance(plan, today, { since: plan.createdAt ? localDateStr(plan.createdAt, tz) : null }) : null;
+    return {
+      user: person(m),
+      following,
+      planName: plan ? (following ? group.plan?.raceName || group.name : plan.raceName || 'Plan propio') : null,
+      load,
+      compliance,
+      alerts: athleteAlerts(load, compliance, { following: following || !group.plan }),
+      paces: pacesView(pacesOf(group, m._id)),
+      unread: unreadBy.get(String(m._id)) || 0,
+    };
+  });
+  const order = { high: 0, moderate: 1, info: 2 };
+  rows.sort((a, b) => (order[a.alerts[0]?.level] ?? 3) - (order[b.alerts[0]?.level] ?? 3) || a.user.name.localeCompare(b.user.name));
+  return { today, rows };
+}
+
+/** Club + grupo + permiso de coach (o responde el error). */
+async function coachContext(req, res) {
+  const club = await loadClub(req, res);
+  if (!club) return null;
+  const group = await loadGroup(req, res, club);
+  if (!group) return null;
+  if (!canCoach(club, group, req.user._id)) { fail(res, 403, 'Solo los coaches del grupo'); return null; }
+  return { club, group };
+}
+
+/** Atleta del grupo (:uid) o responde 404. */
+function athleteOf(req, res, group) {
+  const uid = req.params.uid;
+  if (!mongoose.isValidObjectId(uid) || !(group.members || []).some((m) => same(m, uid))) {
+    fail(res, 404, 'Ese atleta no está en el grupo');
+    return null;
+  }
+  return uid;
 }
 
 // GET /api/clubs/:id/groups → grupos del club
@@ -268,27 +368,8 @@ router.put('/groups/:gid/plan', auth, async (req, res) => {
     const followers = await TrainingPlan.countDocuments({ group: group._id, active: true });
     if (req.body?.preview) return res.json({ preview: true, plan: plan.summary, followers });
 
-    const g = plan.gen;
-    group.plan = {
-      raceName: g.raceName,
-      goalKm: g.goalKm,
-      goalLabel: g.goalLabel,
-      raceDate: g.raceDate,
-      startDate: g.startDate,
-      sessions: g.sessions.map(({ date, type, distanceKm, title, description, gymRoutine }) => ({ date, type, distanceKm, title, description, gymRoutine })),
-      updatedAt: new Date(),
-    };
-    await group.save();
-    // Sincroniza a quienes lo siguen.
-    const plans = await TrainingPlan.find({ group: group._id, active: true });
-    for (const p of plans) {
-      const fresh = athletePlanDoc(group, p.user, p.tzOffsetMin ?? tz);
-      const pToday = localDateStr(new Date(), p.tzOffsetMin ?? tz);
-      p.sessions = mergeGroupPlan(p.sessions.map((s) => s.toObject()), fresh.sessions, pToday);
-      Object.assign(p, { goalKm: fresh.goalKm, goalLabel: fresh.goalLabel, raceName: fresh.raceName, raceDate: fresh.raceDate, startDate: p.sessions[0]?.date || fresh.startDate, weeks: fresh.weeks, daysPerWeek: fresh.daysPerWeek });
-      await p.save();
-    }
-    res.json({ success: true, plan: planSummary(group.plan), synced: plans.length });
+    const synced = await applyGroupPlan(group, plan.gen, tz);
+    res.json({ success: true, plan: planSummary(group.plan), synced });
   } catch (error) {
     fail(res, 500, error.message);
   }
@@ -334,46 +415,12 @@ router.post('/groups/:gid/plan/follow', auth, async (req, res) => {
 // GET /api/clubs/:id/groups/:gid/athletes?tz → panel del coach
 router.get('/groups/:gid/athletes', auth, async (req, res) => {
   try {
-    const club = await loadClub(req, res);
-    if (!club) return;
-    const group = await loadGroup(req, res, club);
-    if (!group) return;
-    if (!canCoach(club, group, req.user._id)) return fail(res, 403, 'Solo los coaches del grupo ven a sus atletas');
+    const ctx = await coachContext(req, res);
+    if (!ctx) return;
+    const { club, group } = ctx;
     await group.populate('members', USER_FIELDS);
     await group.populate('coaches', USER_FIELDS);
-    const ids = group.members.map((m) => m._id);
-    const tz = tzOf(req.query.tz);
-    const now = new Date();
-    const today = localDateStr(now, tz);
-    const since = new Date(now.getTime() - 42 * 86400000);
-    const [runs, plans] = await Promise.all([
-      TrackingSession.find({ runner: { $in: ids }, status: 'completed', deletedAt: null, startedAt: { $gte: since } })
-        .select('runner startedAt endedAt totalDistance avgPace').lean(),
-      TrainingPlan.find({ user: { $in: ids }, active: true }).select('user group source sessions raceName raceDate createdAt').lean(),
-    ]);
-    const runsBy = new Map();
-    for (const r of runs) {
-      const k = String(r.runner);
-      if (!runsBy.has(k)) runsBy.set(k, []);
-      runsBy.get(k).push(r);
-    }
-    const planBy = new Map(plans.map((p) => [String(p.user), p]));
-    const rows = group.members.map((m) => {
-      const plan = planBy.get(String(m._id)) || null;
-      const following = !!plan && same(plan.group, group._id);
-      const load = athleteLoad(runsBy.get(String(m._id)) || [], { now, tzOffsetMin: tz });
-      const compliance = plan ? planCompliance(plan, today, { since: plan.createdAt ? localDateStr(plan.createdAt, tz) : null }) : null;
-      return {
-        user: person(m),
-        following,
-        planName: plan ? (following ? group.plan?.raceName || group.name : plan.raceName || 'Plan propio') : null,
-        load,
-        compliance,
-        alerts: athleteAlerts(load, compliance, { following: following || !group.plan }),
-      };
-    });
-    const order = { high: 0, moderate: 1, info: 2 };
-    rows.sort((a, b) => (order[a.alerts[0]?.level] ?? 3) - (order[b.alerts[0]?.level] ?? 3) || a.user.name.localeCompare(b.user.name));
+    const { today, rows } = await athleteRows(group, tzOf(req.query.tz));
     res.json({
       today,
       group: { ...groupView(group.toObject(), club, req.user._id, null), coaches: group.coaches.map(person) },
@@ -381,6 +428,190 @@ router.get('/groups/:gid/athletes', auth, async (req, res) => {
       athletes: rows,
       canManage: canManage(club, req.user._id),
     });
+  } catch (error) {
+    fail(res, 500, error.message);
+  }
+});
+
+// GET /api/clubs/:id/groups/:gid/report.csv?tz → reporte del grupo (Excel)
+router.get('/groups/:gid/report.csv', auth, async (req, res) => {
+  try {
+    const ctx = await coachContext(req, res);
+    if (!ctx) return;
+    const { group } = ctx;
+    await group.populate('members', USER_FIELDS);
+    const { today, rows } = await athleteRows(group, tzOf(req.query.tz));
+    const slug = group.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'grupo';
+    res.json({ csv: groupReportCsv(group, rows, today), filename: `reporte-${slug}-${today}.csv`, today, summary: groupSummary(rows), athletes: rows });
+  } catch (error) {
+    fail(res, 500, error.message);
+  }
+});
+
+// GET /api/clubs/:id/groups/:gid/athletes/:uid?tz → detalle para el coach:
+// sesiones de las últimas 3 semanas y las próximas 2 con su origen
+// (app, GPX, Strava, a mano), comentarios y ritmos. Pone al día la bitácora
+// (carreras de la app y Strava si pasaron 6 h) y marca como leídos los
+// comentarios del atleta.
+router.get('/groups/:gid/athletes/:uid', auth, async (req, res) => {
+  try {
+    const ctx = await coachContext(req, res);
+    if (!ctx) return;
+    const { group } = ctx;
+    const uid = athleteOf(req, res, group);
+    if (!uid) return;
+    const tz = tzOf(req.query.tz);
+    const now = new Date();
+    const today = localDateStr(now, tz);
+    const from = addDays(today, -21);
+    const to = addDays(today, 14);
+    const [athlete, plan, runs] = await Promise.all([
+      User.findById(uid),
+      TrainingPlan.findOne({ user: uid, active: true }),
+      TrackingSession.find({ runner: uid, status: 'completed', deletedAt: null, startedAt: { $gte: new Date(now - 90 * 86400000) } })
+        .select('startedAt endedAt totalDistance avgPace').lean(),
+    ]);
+    if (!athlete) return fail(res, 404, 'Atleta no encontrado');
+    if (plan && await freshenPlan(athlete, plan, { now })) {
+      plan.markModified('sessions');
+      await plan.save();
+    }
+    await SessionComment.updateMany({ group: group._id, athlete: uid, fromCoach: false, readAt: null }, { $set: { readAt: now } });
+    const comments = await SessionComment.find({ group: group._id, athlete: uid, date: { $gte: from, $lte: to } })
+      .sort({ createdAt: 1 }).populate('author', USER_FIELDS).lean();
+    const paces = pacesOf(group, uid);
+    const since = plan?.createdAt ? localDateStr(plan.createdAt, tz) : null;
+    const win = athleteWindow(plan, comments.map((c) => commentView(c, req.user._id)), paces, { from, to, today, since });
+    res.json({
+      today,
+      from,
+      to,
+      user: person(athlete),
+      following: !!plan && same(plan.group, group._id),
+      planName: plan ? plan.raceName || 'Plan propio' : null,
+      hasStrava: hasStrava(athlete),
+      stravaSyncedAt: plan?.stravaSyncedAt || null,
+      paces: pacesView(paces),
+      suggested: suggestPaces(runs, now),
+      ...win,
+    });
+  } catch (error) {
+    fail(res, 500, error.message);
+  }
+});
+
+// POST /api/clubs/:id/groups/:gid/athletes/:uid/comments { date, text } → coach comenta una sesión
+router.post('/groups/:gid/athletes/:uid/comments', auth, async (req, res) => {
+  try {
+    const ctx = await coachContext(req, res);
+    if (!ctx) return;
+    const uid = athleteOf(req, res, ctx.group);
+    if (!uid) return;
+    let body;
+    try { body = normalizeComment(req.body); } catch (e) { return fail(res, 400, e.message); }
+    const c = await SessionComment.create({ group: ctx.group._id, athlete: uid, author: req.user._id, fromCoach: true, ...body });
+    await c.populate('author', USER_FIELDS);
+    res.status(201).json({ success: true, comment: commentView(c.toObject(), req.user._id) });
+  } catch (error) {
+    fail(res, 500, error.message);
+  }
+});
+
+// DELETE /api/clubs/:id/groups/:gid/athletes/:uid/comments/:cid → solo el autor
+router.delete('/groups/:gid/athletes/:uid/comments/:cid', auth, async (req, res) => {
+  try {
+    const ctx = await coachContext(req, res);
+    if (!ctx) return;
+    if (!mongoose.isValidObjectId(req.params.cid)) return fail(res, 404, 'Comentario no encontrado');
+    const r = await SessionComment.deleteOne({ _id: req.params.cid, group: ctx.group._id, author: req.user._id });
+    if (!r.deletedCount) return fail(res, 404, 'Comentario no encontrado');
+    res.json({ success: true });
+  } catch (error) {
+    fail(res, 500, error.message);
+  }
+});
+
+// PUT /api/clubs/:id/groups/:gid/athletes/:uid/paces
+//   { easyFrom, easyTo, marathon, threshold, interval, note } ("5:45" o s/km)
+//   { suggested: true } → usa los ritmos sugeridos por sus carreras
+router.put('/groups/:gid/athletes/:uid/paces', auth, async (req, res) => {
+  try {
+    const ctx = await coachContext(req, res);
+    if (!ctx) return;
+    const { group } = ctx;
+    const uid = athleteOf(req, res, group);
+    if (!uid) return;
+    let paces;
+    if (req.body?.suggested === true) {
+      const runs = await TrackingSession.find({ runner: uid, status: 'completed', deletedAt: null, startedAt: { $gte: new Date(Date.now() - 90 * 86400000) } })
+        .select('startedAt totalDistance avgPace').lean();
+      const s = suggestPaces(runs);
+      if (!s) return fail(res, 400, 'Aún no hay una carrera de 3 km o más en los últimos 90 días para sugerir ritmos');
+      paces = { ...s.paces, note: `Sugeridos con su ${s.basedOn.km} km del ${s.basedOn.date} (VDOT ${s.vdot})` };
+    } else {
+      try { paces = normalizePaces(req.body || {}); } catch (e) { return fail(res, 400, e.message); }
+    }
+    const entry = { user: uid, ...paces, updatedAt: new Date(), by: req.user._id };
+    await TrainingGroup.updateOne({ _id: group._id }, { $pull: { paces: { user: uid } } });
+    await TrainingGroup.updateOne({ _id: group._id }, { $push: { paces: entry } });
+    res.json({ success: true, paces: pacesView(entry) });
+  } catch (error) {
+    fail(res, 500, error.message);
+  }
+});
+
+// DELETE /api/clubs/:id/groups/:gid/athletes/:uid/paces
+router.delete('/groups/:gid/athletes/:uid/paces', auth, async (req, res) => {
+  try {
+    const ctx = await coachContext(req, res);
+    if (!ctx) return;
+    const uid = athleteOf(req, res, ctx.group);
+    if (!uid) return;
+    await TrainingGroup.updateOne({ _id: ctx.group._id }, { $pull: { paces: { user: uid } } });
+    res.json({ success: true });
+  } catch (error) {
+    fail(res, 500, error.message);
+  }
+});
+
+// POST /api/clubs/:id/groups/:gid/plan/template { name, overwrite? } → guarda el plan del grupo como plantilla mía
+router.post('/groups/:gid/plan/template', auth, async (req, res) => {
+  try {
+    const ctx = await coachContext(req, res);
+    if (!ctx) return;
+    let tpl;
+    try { tpl = templateFromPlan(ctx.group.plan, req.body?.name); } catch (e) { return fail(res, 400, e.message); }
+    const existing = await PlanTemplate.findOne({ owner: req.user._id, name: tpl.name });
+    if (existing && req.body?.overwrite !== true) return res.status(409).json({ error: `Ya tienes una plantilla «${tpl.name}»`, code: 'EXISTS' });
+    if (!existing && (await PlanTemplate.countDocuments({ owner: req.user._id })) >= 50) return fail(res, 400, 'Máximo 50 plantillas');
+    const doc = existing ? Object.assign(existing, tpl) : new PlanTemplate({ owner: req.user._id, ...tpl });
+    await doc.save();
+    res.status(existing ? 200 : 201).json({ success: true, template: templateView(doc) });
+  } catch (error) {
+    fail(res, 500, error.message);
+  }
+});
+
+// POST /api/clubs/:id/groups/:gid/plan/from-template { templateId, raceDate | startDate, raceName?, preview?, tzOffsetMin? }
+router.post('/groups/:gid/plan/from-template', auth, async (req, res) => {
+  try {
+    const ctx = await coachContext(req, res);
+    if (!ctx) return;
+    const { group } = ctx;
+    const tid = req.body?.templateId;
+    if (!mongoose.isValidObjectId(tid)) return fail(res, 404, 'Plantilla no encontrada');
+    const tpl = await PlanTemplate.findOne({ _id: tid, owner: req.user._id }).lean();
+    if (!tpl) return fail(res, 404, 'Plantilla no encontrada');
+    let gen;
+    try { gen = planFromTemplate(tpl, req.body || {}); } catch (e) { return fail(res, 400, e.message); }
+    const tz = tzOf(req.body?.tzOffsetMin);
+    const today = localDateStr(new Date(), tz);
+    if (gen.raceDate < today) return fail(res, 400, 'La carrera quedaría en el pasado: elige otra fecha');
+    const followers = await TrainingPlan.countDocuments({ group: group._id, active: true });
+    const summary = { ...planSummary({ ...gen, updatedAt: null }), pastSessions: gen.sessions.filter((x) => x.date < today).length };
+    if (req.body?.preview) return res.json({ preview: true, plan: summary, followers, replaces: !!group.plan });
+    const synced = await applyGroupPlan(group, gen, tz);
+    res.json({ success: true, plan: planSummary(group.plan), synced });
   } catch (error) {
     fail(res, 500, error.message);
   }

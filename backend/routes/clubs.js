@@ -5,6 +5,8 @@ const Club = require('../models/Club');
 const TrackingSession = require('../models/TrackingSession');
 const ClubOuting = require('../models/ClubOuting');
 const TrainingGroup = require('../models/TrainingGroup');
+const PlanTemplate = require('../models/PlanTemplate');
+const { templateView } = require('../utils/coachTools');
 const { syncClubOutings, outingSummary } = require('../services/clubOutings');
 const { monthStart, clubRanking, progress, causeActive } = require('../utils/clubStats');
 const { clubRole, canManage, setAdmin, afterLeave } = require('../utils/clubRoles');
@@ -138,6 +140,28 @@ router.get('/coaching', auth, async (req, res) => {
         memberCount: (g.members || []).length, planName: g.plan?.raceName || '', raceDate: g.plan?.raceDate || null,
       })),
     });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /api/clubs/plan-templates → mis plantillas de plan (Sprint 7)
+router.get('/plan-templates', auth, async (req, res) => {
+  try {
+    const list = await PlanTemplate.find({ owner: req.user._id }).sort({ updatedAt: -1 }).lean();
+    res.json({ templates: list.map(templateView) });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// DELETE /api/clubs/plan-templates/:tid
+router.delete('/plan-templates/:tid', auth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.tid)) return res.status(404).json({ error: 'Plantilla no encontrada' });
+    const r = await PlanTemplate.deleteOne({ _id: req.params.tid, owner: req.user._id });
+    if (!r.deletedCount) return res.status(404).json({ error: 'Plantilla no encontrada' });
+    res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

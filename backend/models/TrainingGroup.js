@@ -34,6 +34,19 @@ const trainingGroupSchema = new mongoose.Schema({
     }, { _id: false }),
     default: null,
   },
+  // Ritmos por atleta que fija el coach (s/km). Sprint 7.
+  paces: [{
+    _id: false,
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    easyFrom: Number,
+    easyTo: Number,
+    marathon: Number,
+    threshold: Number,
+    interval: Number,
+    note: { type: String, default: '', maxlength: 200 },
+    updatedAt: Date,
+    by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  }],
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true });
 

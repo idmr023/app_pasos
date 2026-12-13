@@ -373,6 +373,75 @@ flutter run --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onrender.
 Tests: `backend/tests/eventResults.test.js`, `backend/tests/eventEmails.test.js`,
 `app_pasos/test/outing_reminders_test.dart`.
 
+## Coach 2 (Sprint 7)
+
+### Detalle del atleta
+
+En el Panel del coach, tocar un atleta abre su detalle
+(`lib/screens/panel/coach_athlete_screen.dart`):
+
+- Sesiones de las últimas 3 semanas y las próximas 2, con su estado (hecha,
+  sin hacer, hoy, próxima o **antes de empezar**: lo anterior al día en que
+  empezó a seguir el plan no cuenta como fallado, igual que el cumplimiento).
+- **De dónde salió cada "hecha"**: carrera grabada en la app, `.gpx`,
+  Strava o marcada a mano (con km y duración). Al abrir el detalle se pone al
+  día su bitácora: carreras de la app y, si tiene Strava conectado y pasaron
+  6 h, sus actividades de Strava (con su propia conexión; si Strava falla,
+  se muestra lo que había). También los entrenos fuera del plan.
+- Carga, cumplimiento, riesgo y última carrera (lo que antes era la hoja).
+
+### Comentarios por sesión
+
+El coach toca una sesión y escribe ("Buen ritmo, el jueves más suave"); el
+atleta lo ve en su plan (tarjeta **Tu coach** con el número sin leer y 💬 en
+cada sesión) y responde. En el panel, el atleta con mensajes nuevos lleva
+"💬 n". Se guardan por día (`SessionComment`), así que sobreviven a cuando el
+coach actualiza el plan. Máx. 500 caracteres; el coach puede borrar los suyos.
+
+### Ritmos por atleta
+
+Suave/fondo (rango), umbral/tempo, series y ritmo de carrera, en min:seg por
+km. El coach los escribe o usa los **sugeridos**: VDOT de Daniels con su
+mejor carrera de ≥ 3 km de los últimos 90 días. El atleta ve en cada sesión
+el ritmo que le toca según el tipo (suave/fondo/recuperación → suave;
+tempo/calidad → umbral; series → series; carrera → ritmo de carrera).
+
+### Plantillas de plan
+
+Menú del grupo → **Guardar como plantilla**: guarda el plan con días
+relativos (es del coach, sirve en cualquier club). **Usar una plantilla**:
+eliges la plantilla y la fecha de la carrera, ves la vista previa (cuántas
+sesiones quedan en el pasado, si reemplaza el plan actual y a cuántos atletas
+se actualiza) y se aplica igual que subir un plan (los atletas conservan lo
+ya hecho). Máx. 50 plantillas por coach.
+
+### Reporte del grupo
+
+Menú del grupo → **Reporte PDF** o **Reporte Excel (CSV)**: por atleta,
+cumplimiento total y de 14 días, km de la semana vs plan, km de 28 días,
+ritmo medio, riesgo (ACWR), última carrera, ritmos y avisos. El CSV lo arma el
+backend (UTF-8 con BOM para que Excel respete las tildes); el PDF lo arma la
+app con el paquete `pdf` (A4 horizontal). En web se descargan; en el celular
+se comparten.
+
+| Endpoint | Qué hace |
+|---|---|
+| `GET /api/clubs/:id/groups/:gid/athletes/:uid?tz` | Detalle (pone al día la bitácora; marca leídos los comentarios del atleta) |
+| `POST …/athletes/:uid/comments` `{date, text}` · `DELETE …/comments/:cid` | Comentar / borrar mi comentario |
+| `PUT …/athletes/:uid/paces` `{easyFrom, easyTo, threshold, interval, marathon, note}` o `{suggested: true}` · `DELETE` | Ritmos del atleta |
+| `POST …/groups/:gid/plan/template` `{name, overwrite?}` | Guardar el plan del grupo como plantilla |
+| `POST …/groups/:gid/plan/from-template` `{templateId, raceDate, preview?}` | Usar una plantilla |
+| `GET /api/clubs/plan-templates` · `DELETE /api/clubs/plan-templates/:tid` | Mis plantillas |
+| `GET …/groups/:gid/report.csv?tz` | Datos del reporte + CSV |
+| `GET /api/plan` | Ahora trae `coach` (grupo, mis ritmos, sin leer, días con comentarios) y `pace` por sesión |
+| `GET/POST /api/plan/comments` | El atleta lee (marca leídos) y responde |
+
+Modelos nuevos: `SessionComment`, `PlanTemplate`; `TrainingGroup.paces`.
+Lógica pura en `backend/utils/coachTools.js`; la sincronización con la app y
+Strava se movió a `backend/services/planSync.js` (la usan la bitácora y el
+panel). Tests: `backend/tests/coachTools.test.js`,
+`app_pasos/test/coach_tools_test.dart`.
+
 ## Publicar la versión web (PWA)
 
 ```bash
@@ -396,7 +465,7 @@ flutter build web --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onr
 | 1 | Salidas recurrentes (martes/jueves 6am), punto de encuentro en mapa, ruta GPX, grupos por ritmo, cupo, check-in de asistencia, historial de asistencia | ✅ |
 | 2 | Eventos con inscripción: formulario configurable, link público sin app, comprobante Yape/Plin, inscritos exportables, dorsales, check-in por código/QR | ✅ |
 | 3 | Tracking avanzado en escritorio: mapa multi-corredor en vivo, comparar carreras (fantasma), dashboard del club | ✅ (falta: mapa en vivo de un evento con dorsales, comparar con carreras de Strava/GPX) |
-| 4 | Panel del coach: grupos, plan por grupo sincronizado, carga y cumplimiento por atleta; importación unificada con prompt para la IA (plan + gym + correr) | ✅ (falta: comentarios del coach por sesión, plantillas de plan) |
+| 4 | Panel del coach: grupos, plan por grupo sincronizado, carga y cumplimiento por atleta; importación unificada con prompt para la IA (plan + gym + correr) | ✅ |
 | 5 | Nutrición y peso | Pendiente |
 | 6 | Web pública: home (qué es, cómo funciona, planes: gratis para atletas, de pago para coaches), registro e inicio de sesión desde la web, cobro a coaches | Pendiente (al final) |
 
@@ -410,8 +479,8 @@ flutter build web --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onr
 | S4 | Fase 3 | Mapa en vivo del club, dashboard, comparar carreras | ✅ |
 | S5 | Fase 4 | Importación con IA, grupos, plan del grupo, panel del coach | ✅ |
 | S6 | Cerrar pendientes 1–3 | Recordatorio push antes de la salida, lector QR con cámara, resultados/tiempos del evento, correo de confirmación, prueba de "Llegué" en Android | ✅ (falta probar en un Android real) |
-| S7 | Coach 2 | Comentarios del coach por sesión, plantillas de plan reutilizables, ritmos por atleta, reporte del grupo (PDF/Excel), marcar sesiones con Strava/GPX de la bitácora | Siguiente |
-| S8 | Fase 5 (a) | Registro de peso y medidas, tendencia, objetivo; vista para el coach (opt-in) | |
+| S7 | Coach 2 | Comentarios del coach por sesión, plantillas de plan reutilizables, ritmos por atleta, reporte del grupo (PDF/Excel), marcar sesiones con Strava/GPX de la bitácora | ✅ |
+| S8 | Fase 5 (a) | Registro de peso y medidas, tendencia, objetivo; vista para el coach (opt-in) | Siguiente |
 | S9 | Fase 5 (b) | Nutrición: comidas/hidratación por día, plan de carrera (carga de carbohidratos, geles), con el mismo flujo del prompt | |
 | S10 | Fase 6 (a) | Home pública: qué es, cómo funciona (atletas, coaches, clubes), planes y precios, preguntas frecuentes, política de privacidad; **dos entradas directas**: "Soy atleta" y "Soy coach" (ver abajo) | |
 | S11 | Fase 6 (b) | Plan de pago para coaches: pasarela (Culqi / Mercado Pago / Stripe, por decidir), límites por plan, prueba gratis | |

@@ -6,6 +6,9 @@ import '../../services/run_features_api.dart';
 import '../../widgets/ui_kit.dart';
 import '../import/smart_import_screen.dart';
 import '../run_features/rf_common.dart';
+import 'coach_athlete_screen.dart';
+import 'coach_templates.dart';
+import 'group_report.dart';
 
 // Panel del coach (fase 4): grupos de entrenamiento del club, su plan y la
 // carga + cumplimiento de cada atleta. Backend: routes/clubGroups.js.
@@ -239,6 +242,22 @@ class _CoachGroupPanelState extends State<CoachGroupPanel> {
     switch (v) {
       case 'coach':
         await _pickCoach(group);
+      case 'saveTemplate':
+        await saveGroupPlanAsTemplate(context, _base, ((group['plan'] as Map?)?['raceName'] ?? group['name']).toString());
+      case 'useTemplate':
+        if (await applyTemplateToGroup(context, _base)) _changed();
+      case 'csv':
+      case 'pdf':
+        try {
+          rfSnack(context, 'Preparando el reporte…');
+          if (v == 'csv') {
+            await exportGroupCsv(_base);
+          } else {
+            await exportGroupPdf(_base, group['name'].toString());
+          }
+        } catch (e) {
+          if (mounted) rfSnack(context, rfError(e));
+        }
       case 'removePlan':
         if (await _confirm('Quitar el plan del grupo', 'Los atletas conservan su copia, pero ya no se actualizará.', 'Quitar')) {
           await _run(() => api.delete('$_base/plan'), 'Plan quitado');
@@ -326,9 +345,19 @@ class _CoachGroupPanelState extends State<CoachGroupPanel> {
                 PopupMenuButton<String>(
                   onSelected: (v) => _menu(v, group),
                   itemBuilder: (_) => [
-                    if (canManageClub) const PopupMenuItem(value: 'coach', child: Text('Coaches del grupo')),
-                    if (plan != null) const PopupMenuItem(value: 'removePlan', child: Text('Quitar plan')),
-                    if (canManageClub) const PopupMenuItem(value: 'delete', child: Text('Borrar grupo', style: TextStyle(color: AppTheme.error))),
+                    const PopupMenuItem(value: 'useTemplate', child: ListTile(leading: Icon(Icons.bookmarks_outlined), title: Text('Usar una plantilla'))),
+                    if (plan != null) const PopupMenuItem(value: 'saveTemplate', child: ListTile(leading: Icon(Icons.bookmark_add_outlined), title: Text('Guardar como plantilla'))),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(value: 'pdf', child: ListTile(leading: Icon(Icons.picture_as_pdf_outlined), title: Text('Reporte PDF'))),
+                    const PopupMenuItem(value: 'csv', child: ListTile(leading: Icon(Icons.table_view_outlined), title: Text('Reporte Excel (CSV)'))),
+                    const PopupMenuDivider(),
+                    if (canManageClub) const PopupMenuItem(value: 'coach', child: ListTile(leading: Icon(Icons.manage_accounts_outlined), title: Text('Coaches del grupo'))),
+                    if (plan != null) const PopupMenuItem(value: 'removePlan', child: ListTile(leading: Icon(Icons.event_busy_outlined), title: Text('Quitar plan'))),
+                    if (canManageClub)
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: ListTile(leading: Icon(Icons.delete_outline, color: AppTheme.error), title: Text('Borrar grupo', style: TextStyle(color: AppTheme.error))),
+                      ),
                   ],
                 ),
               ]),
@@ -447,10 +476,13 @@ class _CoachGroupPanelState extends State<CoachGroupPanel> {
         rows: [
           for (final a in athletes)
             DataRow(
-              onSelectChanged: (_) => _athleteSheet(a),
+              onSelectChanged: (_) => _openAthlete(a),
               cells: [
                 DataCell(Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text((a['user'] as Map)['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text((a['user'] as Map)['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+                    _unread(a),
+                  ]),
                   Text(a['planName']?.toString() ?? 'Sin plan', style: AppTheme.bodySmall.copyWith(color: a['following'] == true ? AppTheme.tertiary : AppTheme.grey)),
                 ])),
                 DataCell(ConstrainedBox(constraints: const BoxConstraints(maxWidth: 240), child: _alerts(a['alerts'] as List))),
@@ -485,10 +517,12 @@ class _CoachGroupPanelState extends State<CoachGroupPanel> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: RfCard(
-        onTap: () => _athleteSheet(a),
+        onTap: () => _openAthlete(a),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text((a['user'] as Map)['name'].toString(), style: AppTheme.titleMedium)),
+            _unread(a),
+            const SizedBox(width: 8),
             _spark(load['weekly'] as List),
           ]),
           const SizedBox(height: 4),
@@ -505,67 +539,22 @@ class _CoachGroupPanelState extends State<CoachGroupPanel> {
     );
   }
 
-  void _athleteSheet(Map a) {
-    final load = a['load'] as Map;
-    final c = a['compliance'] as Map?;
-    final risk = load['risk'] as Map;
-    final weekly = (load['weekly'] as List).cast<Map>();
-    final maxKm = weekly.fold<double>(1, (m, w) => (w['km'] as num).toDouble() > m ? (w['km'] as num).toDouble() : m);
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppTheme.surface,
-      constraints: const BoxConstraints(maxWidth: 640),
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text((a['user'] as Map)['name'].toString(), style: AppTheme.titleLarge),
-            Text(a['planName']?.toString() ?? 'Sin plan activo', style: AppTheme.bodySmall.copyWith(color: AppTheme.grey)),
-            const SizedBox(height: 12),
-            _alerts(a['alerts'] as List),
-            const SectionLabel('Carga (km por semana)'),
-            SizedBox(
-              height: 90,
-              child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                for (final w in weekly)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                        Text((w['km'] as num).toStringAsFixed(0), style: AppTheme.mono(size: 11)),
-                        const SizedBox(height: 2),
-                        Container(height: 2 + 50 * (w['km'] as num) / maxKm, color: w == weekly.last ? AppTheme.primary : AppTheme.grey.withValues(alpha: 0.6)),
-                        const SizedBox(height: 2),
-                        Text(fmtDay(w['weekStart']), style: AppTheme.bodySmall.copyWith(fontSize: 10, color: AppTheme.grey)),
-                      ]),
-                    ),
-                  ),
-              ]),
-            ),
-            const SizedBox(height: 12),
-            Wrap(spacing: 22, runSpacing: 10, children: [
-              StatBlock(value: (load['km28'] as num).toStringAsFixed(0), unit: 'km', label: '28 días'),
-              StatBlock(value: load['avgPace'] == null ? '—' : fmtPaceMin(load['avgPace'] as num), label: 'ritmo medio'),
-              StatBlock(value: risk['acwr']?.toString() ?? '—', label: 'ACWR', color: riskColor(risk['level'] as String?)),
-              StatBlock(value: ((risk['acuteKm'] as num?) ?? 0).toStringAsFixed(1), unit: 'km', label: '7 días'),
-            ]),
-            if (c != null) ...[
-              const SectionLabel('Plan'),
-              Wrap(spacing: 22, runSpacing: 10, children: [
-                StatBlock(value: pctLabel(c['adherence'] as num?), label: 'cumplimiento total', color: adherenceColor(c['adherence'] as num?)),
-                StatBlock(value: pctLabel(c['adherence14'] as num?), label: 'últimos 14 días', color: adherenceColor(c['adherence14'] as num?)),
-                StatBlock(value: '${c['done']}/${c['due']}', label: 'sesiones hechas'),
-                StatBlock(value: _weekPlan(c), label: 'esta semana'),
-              ]),
-              const SizedBox(height: 8),
-              if (c['next'] != null)
-                Text('Próxima: ${fmtDay((c['next'] as Map)['date'])} · ${(c['next'] as Map)['title']} ${(c['next'] as Map)['distanceKm']} km', style: AppTheme.bodySmall),
-              if (c['lastMissed'] != null)
-                Text('Última sin hacer: ${fmtDay((c['lastMissed'] as Map)['date'])} · ${(c['lastMissed'] as Map)['title']}', style: AppTheme.bodySmall.copyWith(color: AppTheme.grey)),
-            ],
-          ]),
-        ),
+  Future<void> _openAthlete(Map a) async {
+    await pushScreen(context, CoachAthleteScreen(clubId: widget.clubId, groupId: widget.groupId, row: a));
+    _key.currentState?.reload(); // comentarios leídos, ritmos nuevos
+  }
+
+  /// "💬 2": comentarios del atleta que aún no leíste.
+  Widget _unread(Map a) {
+    final n = (a['unread'] as num? ?? 0).toInt();
+    if (n == 0) return const SizedBox.shrink();
+    return Tooltip(
+      message: '$n comentario${n == 1 ? '' : 's'} sin leer',
+      child: Container(
+        margin: const EdgeInsets.only(left: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+        color: AppTheme.primary,
+        child: Text('💬 $n', style: AppTheme.mono(size: 11, color: AppTheme.background, weight: FontWeight.w700)),
       ),
     );
   }

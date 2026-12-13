@@ -5,8 +5,12 @@ const TrackingSession = require('../models/TrackingSession');
 const { generatePlan, sessionForDate, planProgress, localDateStr, patternFromTemplate } = require('../services/planGenerator');
 const { parsePlanTable, buildImportedPlan } = require('../services/planImport');
 const RunnerProfile = require('../models/RunnerProfile');
-const { addLogEntry, removeLogEntry, buildJournal, entryFromStrava } = require('../services/planJournal');
-const { getStravaAccessToken, stravaGet, StravaError, hasStrava } = require('../services/stravaClient');
+const { addLogEntry, removeLogEntry, buildJournal } = require('../services/planJournal');
+const { StravaError, hasStrava } = require('../services/stravaClient');
+const { syncAppRuns, syncStrava } = require('../services/planSync');
+const TrainingGroup = require('../models/TrainingGroup');
+const SessionComment = require('../models/SessionComment');
+const { pacesView, paceForSession, commentView, normalizeComment } = require('../utils/coachTools');
 
 // Plan de entrenamiento con calendario. Las sesiones se marcan solas al
 // cerrar una carrera ese día (runPostProcess) o a mano. Ver docs/RUN_FEATURES.md.
@@ -18,10 +22,33 @@ function tzOf(v, fallback = -300) {
   return Number.isFinite(tz) && Math.abs(tz) <= 14 * 60 ? tz : fallback;
 }
 
-function view(plan, today) {
+/**
+ * Lo del coach para quien sigue el plan de un grupo: nombre del grupo, mis
+ * ritmos, comentarios sin leer y en qué días hay comentarios. null si no.
+ */
+async function coachExtras(plan, userId) {
+  if (!plan?.group) return null;
+  const group = await TrainingGroup.findById(plan.group).select('name club paces members').lean();
+  if (!group || !(group.members || []).some((m) => String(m) === String(userId))) return null;
+  const mine = (group.paces || []).find((p) => String(p.user) === String(userId)) || null;
+  const byDate = await SessionComment.aggregate([
+    { $match: { group: group._id, athlete: userId } },
+    { $group: { _id: '$date', n: { $sum: 1 }, unread: { $sum: { $cond: [{ $and: ['$fromCoach', { $eq: ['$readAt', null] }] }, 1, 0] } } } },
+  ]);
+  return {
+    group: { _id: group._id, name: group.name, club: group.club },
+    paces: pacesView(mine),
+    unread: byDate.reduce((a, d) => a + d.unread, 0),
+    commentDays: Object.fromEntries(byDate.map((d) => [d._id, { count: d.n, unread: d.unread }])),
+  };
+}
+
+function view(plan, today, coach = null) {
   if (!plan) return null;
   const p = plan.toObject ? plan.toObject() : plan;
+  const sessions = coach?.paces ? p.sessions.map((s) => ({ ...s, pace: paceForSession(s.type, coach.paces) })) : p.sessions;
   return {
+    coach,
     _id: p._id,
     goalKm: p.goalKm,
     goalLabel: p.goalLabel,
@@ -30,7 +57,7 @@ function view(plan, today) {
     startDate: p.startDate,
     daysPerWeek: p.daysPerWeek,
     weeks: p.weeks,
-    sessions: p.sessions,
+    sessions,
     stravaSyncedAt: p.stravaSyncedAt || null,
     source: p.source || 'generated',
     today: sessionForDate(p, today),
@@ -44,7 +71,7 @@ router.get('/', auth, async (req, res) => {
   try {
     const plan = await TrainingPlan.findOne({ user: req.user._id, active: true });
     const today = localDateStr(new Date(), tzOf(req.query.tz, plan?.tzOffsetMin));
-    res.json({ success: true, today, plan: view(plan, today) });
+    res.json({ success: true, today, plan: view(plan, today, await coachExtras(plan, req.user._id)) });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -132,7 +159,47 @@ router.patch('/sessions/:sid', auth, async (req, res) => {
     if (!s.done) { s.doneKm = undefined; s.sessionCode = undefined; }
     await plan.save();
     const today = localDateStr(new Date(), plan.tzOffsetMin);
-    res.json({ success: true, today, plan: view(plan, today) });
+    res.json({ success: true, today, plan: view(plan, today, await coachExtras(plan, req.user._id)) });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ───────────── Comentarios del coach (Sprint 7) ─────────────
+
+async function groupPlan(req, res) {
+  const plan = await TrainingPlan.findOne({ user: req.user._id, active: true }).select('group');
+  if (!plan?.group) { res.status(404).json({ error: 'Tu plan no es de un grupo con coach' }); return null; }
+  const group = await TrainingGroup.findOne({ _id: plan.group, members: req.user._id }).select('_id name');
+  if (!group) { res.status(404).json({ error: 'Ya no estás en el grupo de este plan' }); return null; }
+  return group;
+}
+
+// GET /api/plan/comments?date=YYYY-MM-DD → conversación con el coach (todas o de un día); marca como leídas las del coach
+router.get('/comments', auth, async (req, res) => {
+  try {
+    const group = await groupPlan(req, res);
+    if (!group) return;
+    const q = { group: group._id, athlete: req.user._id };
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || ''))) q.date = req.query.date;
+    const list = await SessionComment.find(q).sort({ date: -1, createdAt: 1 }).limit(200).populate('author', 'displayName username').lean();
+    await SessionComment.updateMany({ ...q, fromCoach: true, readAt: null }, { $set: { readAt: new Date() } });
+    res.json({ group: { _id: group._id, name: group.name }, comments: list.map((c) => commentView(c, req.user._id)) });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST /api/plan/comments { date, text } → el atleta responde (o cuenta cómo le fue)
+router.post('/comments', auth, async (req, res) => {
+  try {
+    const group = await groupPlan(req, res);
+    if (!group) return;
+    let body;
+    try { body = normalizeComment(req.body); } catch (e) { return res.status(400).json({ error: e.message }); }
+    const c = await SessionComment.create({ group: group._id, athlete: req.user._id, author: req.user._id, fromCoach: false, ...body });
+    await c.populate('author', 'displayName username');
+    res.status(201).json({ success: true, comment: commentView(c.toObject(), req.user._id) });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -149,33 +216,6 @@ router.delete('/', auth, async (req, res) => {
 });
 
 // ───────────── Bitácora ─────────────
-
-/**
- * Agrega a la bitácora las carreras grabadas en la app dentro del plan que
- * aún no estén (planes creados antes de la bitácora) y quita las de
- * carreras eliminadas. Devuelve true si cambió algo.
- */
-async function syncAppRuns(plan) {
-  const tz = plan.tzOffsetMin ?? -300;
-  const from = new Date(Date.parse(`${plan.startDate}T00:00:00Z`) - tz * 60000 - 86400000);
-  const to = new Date(Date.parse(`${plan.raceDate}T23:59:59Z`) - tz * 60000 + 86400000);
-  const runs = await TrackingSession.find({
-    runner: plan.user, status: 'completed', deletedAt: null, startedAt: { $gte: from, $lte: to }, totalDistance: { $gte: 0.1 },
-  }).select('code title startedAt endedAt totalDistance').lean();
-  const alive = new Set(runs.map((r) => `app:${r.code}`));
-  let changed = false;
-  for (const e of [...(plan.log || [])]) {
-    if (e.source === 'app' && !alive.has(e.externalId)) { removeLogEntry(plan, e._id); changed = true; }
-  }
-  for (const r of runs) {
-    const date = localDateStr(r.startedAt, tz);
-    if (date < plan.startDate || date > plan.raceDate) continue;
-    const durationSec = r.endedAt ? Math.round((new Date(r.endedAt) - new Date(r.startedAt)) / 1000) : null;
-    const res = addLogEntry(plan, { date, km: r.totalDistance, durationSec, source: 'app', externalId: `app:${r.code}`, name: r.title || 'Carrera en la app' });
-    if (res.added) changed = true;
-  }
-  return changed;
-}
 
 async function sendJournal(res, plan, tz, extra = {}) {
   const today = localDateStr(new Date(), tz ?? plan.tzOffsetMin);
@@ -251,22 +291,7 @@ router.post('/strava-sync', auth, async (req, res) => {
     const plan = await activePlan(req, res);
     if (!plan) return;
     if (!hasStrava(req.user)) return res.status(409).json({ error: 'Conecta Strava primero', code: 'STRAVA_NOT_CONNECTED' });
-    const token = await getStravaAccessToken(req.user);
-    const tz = plan.tzOffsetMin ?? -300;
-    const after = Math.floor((Date.parse(`${plan.startDate}T00:00:00Z`) - tz * 60000) / 1000) - 86400;
-    let added = 0;
-    let seen = 0;
-    for (let page = 1; page <= 3; page++) {
-      const acts = await stravaGet(token, '/athlete/activities', { after, page, per_page: 100 });
-      for (const act of acts) {
-        const entry = entryFromStrava(act);
-        if (!entry || entry.date < plan.startDate || entry.date > plan.raceDate) continue;
-        seen++;
-        if (addLogEntry(plan, entry).added) added++;
-      }
-      if (acts.length < 100) break;
-    }
-    plan.stravaSyncedAt = new Date();
+    const { added, seen } = await syncStrava(req.user, plan);
     plan.markModified('sessions');
     await plan.save();
     await sendJournal(res, plan, plan.tzOffsetMin, { added, seen });
