@@ -49,6 +49,14 @@
     .s-confirmed { color: #2fbf71; } .s-payment_review { color: #e8b021; } .s-pending_payment { color: #ff8a4c; }
     .s-rejected, .s-cancelled { color: #e5484d; }
     .pay { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 22px; font-weight: 700; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .tab { width: auto; margin: 0; padding: 8px 12px; font-size: 14px; background: #141415; border: 1px solid #2a2a2d; color: #f2f2f2; }
+    .tab.on { background: #ff5a1f; border-color: #ff5a1f; }
+    table.res { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+    table.res th { text-align: left; font-size: 11px; color: #a1a1a6; font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 600; padding: 6px 4px; border-bottom: 1px solid #2a2a2d; }
+    table.res td { padding: 8px 4px; border-bottom: 1px solid #1d1d20; }
+    table.res td.n { font-family: 'JetBrains Mono', ui-monospace, monospace; white-space: nowrap; }
+    table.res tr.me td { background: #1f1410; }
     .hidden { display: none !important; }
     a { color: #ff8a4c; }
     @media (max-width: 480px) { .row { grid-template-columns: 1fr; } h1 { font-size: 26px; } }
@@ -68,6 +76,14 @@
   </section>
 
   <!-- Resultado / consulta de una inscripción -->
+  <section id="results" class="hidden">
+    <h2>🏁 Resultados</h2>
+    <div class="tabs" id="res-tabs"></div>
+    <input id="res-q" placeholder="Busca tu nombre o dorsal" autocomplete="off" />
+    <table class="res"><thead><tr><th>#</th><th>Dorsal</th><th>Nombre</th><th>Tiempo</th><th>Ritmo</th></tr></thead><tbody id="res-body"></tbody></table>
+    <p class="small" id="res-note"></p>
+  </section>
+
   <section id="result" class="hidden">
     <h2>Tu inscripción</h2>
     <div class="panel accent">
@@ -77,6 +93,7 @@
       <p id="r-name"></p>
       <p class="muted" id="r-cat"></p>
       <p id="r-bib" class="hidden"></p>
+      <p id="r-time" class="pay hidden"></p>
       <p id="r-note" class="banner err hidden"></p>
       <img id="r-qr" class="qr hidden" alt="Código QR de tu inscripción" />
       <p class="small" id="r-qr-help">Guarda este código o una captura del QR: lo mostrarás al recoger tu kit.</p>
@@ -264,6 +281,8 @@
     $('r-name').textContent = reg.fullName;
     $('r-cat').textContent = reg.categoryName + ' · ' + money(reg.amount);
     if (reg.bib) { $('r-bib').textContent = 'Dorsal: ' + reg.bib; show($('r-bib')); } else show($('r-bib'), false);
+    const res = reg.result;
+    if (res) { $('r-time').textContent = res.time ? '🏁 ' + res.time : res.status.toUpperCase(); show($('r-time')); } else show($('r-time'), false);
     if (reg.note) { $('r-note').textContent = 'Motivo: ' + reg.note; show($('r-note')); } else show($('r-note'), false);
     const active = ['pending_payment', 'payment_review', 'confirmed'].includes(reg.status);
     const qr = $('r-qr');
@@ -354,6 +373,49 @@
     }
   });
 
+  let results = null;
+  let resCat = 0;
+  const fmtPace = (p) => p ? Math.floor(p) + ':' + String(Math.round((p % 1) * 60)).padStart(2, '0') + '/km' : '';
+
+  function renderResults() {
+    const tabs = $('res-tabs');
+    tabs.textContent = '';
+    results.categories.forEach((c, i) => {
+      const b = el('button', { type: 'button', class: 'tab' + (i === resCat ? ' on' : '') }, c.category.name + ' · ' + c.finished);
+      b.addEventListener('click', () => { resCat = i; renderResults(); });
+      tabs.append(b);
+    });
+    show(tabs, results.categories.length > 1);
+    const q = value('res-q').toLowerCase();
+    const body = $('res-body');
+    body.textContent = '';
+    const cat = results.categories[resCat];
+    const rows = (cat ? cat.rows : []).filter((r) => !q || r.name.toLowerCase().includes(q) || String(r.bib || '') === q);
+    rows.forEach((r) => {
+      const tr = el('tr');
+      const genderPos = r.genderPosition ? ' (' + r.genderPosition + '° ' + (r.gender === 'F' ? 'F' : r.gender === 'M' ? 'M' : '') + ')' : '';
+      tr.append(
+        el('td', { class: 'n' }, r.position ? r.position + '°' : ''),
+        el('td', { class: 'n' }, r.bib != null ? String(r.bib) : ''),
+        el('td', {}, r.name + genderPos),
+        el('td', { class: 'n' }, r.time || r.statusLabel),
+        el('td', { class: 'n' }, fmtPace(r.pace)),
+      );
+      body.append(tr);
+    });
+    $('res-note').textContent = rows.length ? '' : 'No encontramos a nadie con esa búsqueda.';
+  }
+
+  async function loadResults() {
+    try {
+      results = await api('/events/' + slug + '/results');
+      if (!results.categories.some((c) => c.rows.length)) return;
+      renderResults();
+      show($('results'));
+    } catch (_) { /* aún no publicados */ }
+  }
+  $('res-q').addEventListener('input', () => results && renderResults());
+
   async function lookup(code, doc, quiet) {
     try {
       const r = await api('/registrations/' + code + '?doc=' + encodeURIComponent(doc));
@@ -388,6 +450,7 @@
     }
     show($('loading'), false);
     renderEvent();
+    if (event.hasResults) loadResults();
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (_) {}
     if (saved && (!urlCode || urlCode === saved.code) && await lookup(saved.code, saved.doc, true)) return;

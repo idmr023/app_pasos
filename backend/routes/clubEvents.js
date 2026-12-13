@@ -10,8 +10,9 @@ const {
   ACTIVE_REG_STATUSES, normalizeEventInput, randomCode, assignBibs, registrationsCsv, eventStats,
 } = require('../utils/eventRegistration');
 const {
-  countsByCategory, publicUrl, publicEventView, registrationView, ownRegistrationView,
+  countsByCategory, publicUrl, publicEventView, registrationView, ownRegistrationView, notifyRegistration,
 } = require('../services/clubEvents');
+const { STATUSES, parseTime, parseResultsText, rankResults, fmtTime } = require('../utils/eventResults');
 
 // Eventos del club con inscripción (fase 2 del Panel). Montado en
 // /api/clubs/:id. Crear y gestionar: organizadores. Ver: miembros.
@@ -215,6 +216,7 @@ router.patch('/events/:eid/registrations/:rid', auth, async (req, res) => {
     const reg = await EventRegistration.findOne({ _id: req.params.rid, event: m.ev._id });
     if (!reg) return res.status(404).json({ error: 'Inscripción no encontrada' });
     const body = req.body || {};
+    const prevStatus = reg.status;
     if (body.note !== undefined) reg.note = String(body.note || '').trim().slice(0, 300);
     if (body.status !== undefined) {
       if (!['confirmed', 'rejected', 'cancelled', 'pending_payment'].includes(body.status)) {
@@ -227,6 +229,16 @@ router.patch('/events/:eid/registrations/:rid', auth, async (req, res) => {
       }
       if (body.status !== 'confirmed') reg.bib = null; // el dorsal queda libre
       reg.status = body.status;
+    }
+    if (body.result !== undefined) {
+      if (body.result === null) reg.result = { status: null, timeSec: null };
+      else {
+        const status = STATUSES.includes(body.result.status) ? body.result.status : 'finished';
+        const timeSec = status === 'finished' ? (typeof body.result.time === 'string' ? parseTime(body.result.time) : Math.round(Number(body.result.timeSec)) || null) : null;
+        if (status === 'finished' && !timeSec) return res.status(400).json({ error: 'Tiempo inválido (usa 45:12 o 1:02:03)' });
+        if (reg.status !== 'confirmed') return res.status(400).json({ error: 'Solo las inscripciones confirmadas tienen resultado' });
+        reg.result = { status, timeSec, recordedAt: new Date() };
+      }
     }
     if (body.bib !== undefined) {
       if (body.bib === null || body.bib === '') reg.bib = null;
@@ -243,6 +255,10 @@ router.patch('/events/:eid/registrations/:rid', auth, async (req, res) => {
       if (e?.code === 11000 && e.keyPattern?.bib) return res.status(409).json({ error: `El dorsal ${reg.bib} ya está asignado` });
       if (e?.code === 11000) return res.status(409).json({ error: 'Esa persona ya tiene otra inscripción activa' });
       throw e;
+    }
+    // Correo solo cuando cambia el estado (no al poner dorsal o resultado).
+    if (reg.status !== prevStatus && ['confirmed', 'rejected', 'cancelled'].includes(reg.status)) {
+      notifyRegistration(reg.status, reg, m.ev, req);
     }
     res.json({ success: true, registration: registrationView(reg.toObject(), m.ev) });
   } catch (error) {
@@ -291,6 +307,90 @@ router.post('/events/:eid/checkin', auth, async (req, res) => {
     }
     await reg.save();
     res.json({ success: true, already, registration: registrationView(reg.toObject(), m.ev) });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+// ───── Resultados (Sprint 6) ─────
+
+// GET /api/clubs/:id/events/:eid/results → clasificación por categoría + pendientes
+router.get('/events/:eid/results', auth, async (req, res) => {
+  try {
+    const m = await managed(req, res);
+    if (!m) return;
+    const regs = await EventRegistration.find({ event: m.ev._id, status: 'confirmed' })
+      .select('code category bib data.fullName data.gender result checkedInAt').lean();
+    const withResult = regs.filter((r) => r.result?.status);
+    res.json({
+      success: true,
+      publishedAt: m.ev.resultsPublishedAt,
+      categories: rankResults(m.ev, regs, { withPrivate: true }),
+      total: regs.length,
+      recorded: withResult.length,
+      // Llegaron al kit (check-in) o tienen dorsal pero aún sin tiempo.
+      pending: regs.filter((r) => !r.result?.status && r.bib).map((r) => ({ _id: r._id, bib: r.bib, name: r.data?.fullName || '', checkedIn: Boolean(r.checkedInAt) }))
+        .sort((a, b) => a.bib - b.bib),
+    });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+/**
+ * PUT /api/clubs/:id/events/:eid/results { text, preview?, replace? }
+ * Tiempos pegados (dorsal + tiempo o DNF/DNS/DQ por línea). preview → qué
+ * corredor es cada dorsal; si no, guarda. `replace` borra antes los demás.
+ */
+router.put('/events/:eid/results', auth, async (req, res) => {
+  try {
+    const m = await managed(req, res);
+    if (!m) return;
+    const text = String(req.body?.text || '');
+    if (!text.trim()) return res.status(400).json({ error: 'Pega los tiempos: dorsal y tiempo por línea' });
+    if (text.length > 200000) return res.status(413).json({ error: 'Demasiado texto (máx. 200 KB)' });
+    const { rows, skipped } = parseResultsText(text);
+    const regs = await EventRegistration.find({ event: m.ev._id, status: 'confirmed', bib: { $in: rows.map((r) => r.bib) } })
+      .select('bib category data.fullName result').lean();
+    const byBib = new Map(regs.map((r) => [r.bib, r]));
+    const catName = new Map((m.ev.categories || []).map((c) => [String(c._id), c.name]));
+    const matched = [];
+    const unknown = [];
+    for (const r of rows) {
+      const reg = byBib.get(r.bib);
+      if (!reg) { unknown.push(r.bib); continue; }
+      matched.push({
+        _id: reg._id, bib: r.bib, name: reg.data?.fullName || '', categoryName: catName.get(String(reg.category)) || '',
+        status: r.status, timeSec: r.timeSec, time: fmtTime(r.timeSec), replaces: reg.result?.status ? fmtTime(reg.result.timeSec) || reg.result.status : null,
+      });
+    }
+    if (req.body?.preview) return res.json({ success: true, preview: true, matched, unknown, skipped });
+    if (!matched.length) return res.status(400).json({ error: 'Ningún dorsal coincide con inscripciones confirmadas', unknown, skipped });
+    const now = new Date();
+    if (req.body?.replace) {
+      await EventRegistration.updateMany({ event: m.ev._id, _id: { $nin: matched.map((x) => x._id) } }, { $set: { result: { status: null, timeSec: null } } });
+    }
+    await EventRegistration.bulkWrite(matched.map((x) => ({
+      updateOne: { filter: { _id: x._id }, update: { $set: { result: { status: x.status, timeSec: x.timeSec, recordedAt: now } } } },
+    })));
+    res.json({ success: true, saved: matched.length, unknown, skipped });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+// POST /api/clubs/:id/events/:eid/results/publish { published } → visibles en la página pública
+router.post('/events/:eid/results/publish', auth, async (req, res) => {
+  try {
+    const m = await managed(req, res);
+    if (!m) return;
+    if (req.body?.published !== false) {
+      const any = await EventRegistration.exists({ event: m.ev._id, 'result.status': { $ne: null } });
+      if (!any) return res.status(400).json({ error: 'Aún no hay tiempos cargados' });
+    }
+    m.ev.resultsPublishedAt = req.body?.published === false ? null : new Date();
+    await m.ev.save();
+    res.json({ success: true, publishedAt: m.ev.resultsPublishedAt });
   } catch (error) {
     fail(res, error);
   }

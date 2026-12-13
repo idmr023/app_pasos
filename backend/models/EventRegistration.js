@@ -41,6 +41,12 @@ const eventRegistrationSchema = new mongoose.Schema({
   bib: { type: Number, default: null },
   checkedInAt: { type: Date, default: null },
   checkedInBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  // Resultado del día (utils/eventResults.js): tiempo oficial o estado.
+  result: {
+    status: { type: String, enum: ['finished', 'dnf', 'dns', 'dq', null], default: null },
+    timeSec: { type: Number, default: null },
+    recordedAt: Date,
+  },
 }, { timestamps: true });
 
 eventRegistrationSchema.index({ event: 1, status: 1, createdAt: -1 });

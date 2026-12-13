@@ -21,6 +21,8 @@ import 'panel/club_panel_screen.dart';
 import 'panel/coach_panel_screen.dart';
 import 'tracking/run_compare_screen.dart';
 import '../services/coach_reminders.dart';
+import '../services/outing_reminders.dart';
+import 'run_features/outings/outing_detail_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -137,11 +139,19 @@ class _MainShellState extends State<MainShell>
   }
 
   /// Tocar un recordatorio del coach: Inicio (donde pregunta "¿cómo te fue?")
-  /// o el check-in del domingo.
+  /// o el check-in del domingo. Uno de salida abre su detalle.
   void _onReminderTap() {
     final payload = CoachReminders.instance.tapped.value;
     if (payload == null || !mounted) return;
     CoachReminders.instance.tapped.value = null;
+    if (payload.startsWith('outing:')) {
+      // 'outing:<clubId>:<outingId>' → detalle de la salida (para marcar "Llegué").
+      final parts = payload.split(':');
+      if (parts.length == 3) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => OutingDetailScreen(clubId: parts[1], outingId: parts[2])));
+      }
+      return;
+    }
     _goToTab(MainShell.tabHome);
     if (payload == 'weekly') {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeeklyCheckinScreen()));
@@ -166,6 +176,8 @@ class _MainShellState extends State<MainShell>
     // Puntos de carreras que quedaron guardados en el celular (antes se
     // subían al construir la pestaña Tracking, que ahora es diferida).
     context.read<TrackingProvider>().uploadSavedLocations();
+    // Avisos de las salidas grupales a las que dije "voy" (solo móvil).
+    OutingReminders.instance.sync();
   }
 
   Widget _tabStack({required bool wide}) {

@@ -280,6 +280,99 @@ pegado trae tres partes opcionales que se separan solas
 
 Tests: `backend/tests/coachPanel.test.js`, `app_pasos/test/coach_panel_test.dart`.
 
+## Cerrar pendientes 1–3 (Sprint 6)
+
+### Resultados y tiempos del evento
+
+- El organizador abre **Resultados y tiempos** en la gestión del evento
+  (`event_results_screen.dart`) y pega la planilla del cronometraje: un dorsal
+  y su tiempo por línea (`101 42:59`, `#102 1:02:03`, `103 DNF`, `DNS`, `DQ`,
+  "no largó"…). **Revisar** muestra qué dorsales se reconocen, cuáles no existen
+  y qué líneas se saltaron; **Guardar** los aplica (se puede cargar por partes;
+  si un dorsal se repite vale la última línea).
+- Clasificación por categoría: puesto (empates comparten puesto), puesto por
+  género, ritmo y diferencia con el primero; DNF/DNS/DQ al final sin puesto.
+  Tocar una fila permite corregir el tiempo o quitarlo.
+- Solo inscripciones **confirmadas** tienen resultado. Los resultados quedan
+  privados hasta que el organizador activa **Publicados en la página**: entonces
+  `/e/:slug` muestra una pestaña por categoría con buscador, y cada inscrito ve
+  su tiempo en su página `/e/:slug/r/:código`. La vista pública solo trae
+  nombre, dorsal, sexo, tiempo, ritmo y puestos (nunca DNI, correo ni código).
+- Lógica pura en `backend/utils/eventResults.js` (tests:
+  `backend/tests/eventResults.test.js`).
+
+| Endpoint | Qué hace |
+|---|---|
+| `GET /api/clubs/:id/events/:eid/results` | Clasificación (organizadores) + `pending` (con dorsal y sin tiempo) |
+| `PUT …/events/:eid/results` `{text, preview?}` | Revisar / guardar la planilla |
+| `POST …/events/:eid/results/publish` `{published}` | Publicar u ocultar en la página |
+| `PATCH …/registrations/:rid` `{result: {status, time} \| null}` | Corregir un resultado |
+| `GET /api/public/events/:slug/results` | Resultados publicados (404 si no) |
+
+### Correo de confirmación
+
+Al inscribirse (gratis → "confirmada"; con precio → datos de pago), al subir el
+comprobante, y cuando el organizador confirma, rechaza (con el motivo y los
+datos para volver a pagar) o anula, el inscrito recibe un correo con el enlace
+a su inscripción y su QR. Si el correo falla, la inscripción sigue igual (no se
+reintenta) y en el log solo queda el proveedor y el código de error, nunca el
+correo ni el nombre. Plantillas: `backend/utils/eventEmails.js`; envío:
+`backend/services/mailer.js` (API HTTP, sin dependencias nuevas).
+
+Variables de entorno del backend (Render → Environment):
+
+| Variable | Valor |
+|---|---|
+| `BREVO_API_KEY` **o** `RESEND_API_KEY` | Clave del proveedor (sin ella no se envían correos) |
+| `EMAIL_FROM` | Remitente verificado en el proveedor, ej. `inscripciones@tudominio.pe` |
+| `EMAIL_FROM_NAME` | Nombre visible (por defecto "App Pasos") |
+| `EMAIL_PROVIDER` | `brevo` o `resend` (opcional: se deduce de la clave) |
+| `PUBLIC_BASE_URL` | URL pública del backend para los enlaces, ej. `https://app-pasos-za8s.onrender.com` (si falta, se usa la del request) |
+
+Brevo tiene plan gratis de 300 correos/día: crear cuenta → *Senders* →
+verificar el remitente (o el dominio) → *SMTP & API* → crear clave API.
+
+### Recordatorios de salidas
+
+`GET /api/clubs/my-outings?days=14` devuelve las salidas próximas (no
+canceladas) de todos mis clubes a las que dije "voy". La app
+(`lib/services/outing_reminders.dart`) programa notificaciones locales en el
+canal "Salidas del club": la **noche anterior a las 20:00** si la salida es
+antes de las 10:00 (si no, 2 h antes) y **1 h antes** ("al llegar, marca
+Llegué"). Se reprograman al abrir la app y al cambiar el RSVP; tocar la
+notificación abre la salida. Usan ids 5000–5999 para no borrar los
+recordatorios del coach (1000–4999). Solo Android/iOS.
+
+### Lector QR con cámara
+
+En el celular, el check-in del evento tiene **Escanear QR con la cámara**
+(`qr_scan_screen.dart`, paquete `mobile_scanner`). Lee el QR del correo o de la
+página del inscrito (la URL `/e/:slug/r/:código`; el backend toma el código del
+final) y marca la llegada / entrega de kit. En escritorio sigue el campo de
+texto (teclado o lector QR USB).
+
+### Probar en un Android real (pendiente, necesita el celular)
+
+```bash
+cd app_pasos
+flutter run --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onrender.com/api
+```
+
+1. **"Llegué"**: crea una salida que empiece en 10 min con el punto de
+   encuentro donde estás; di "Voy"; abre la salida y toca **Llegué**. Acepta el
+   permiso de ubicación. Debe marcar ✅ (a ≤ 300 m y desde 1 h antes). Prueba
+   también lejos del punto: debe decir a qué distancia estás.
+2. **Recordatorios**: con una salida en 1 h 5 min a la que vas, cierra la app y
+   espera el aviso "⏰ En 1 hora" (Android puede retrasarlo unos minutos:
+   son inexactos para no pedir el permiso de alarmas exactas). Ajustes →
+   Notificaciones debe mostrar el canal "Salidas del club".
+3. **QR**: inscríbete en un evento de prueba desde otro celular o la web,
+   abre la gestión del evento → **Escanear QR con la cámara** → apunta al QR
+   de la página de la inscripción. Debe aparecer "✓ Nombre · categoría · #dorsal".
+
+Tests: `backend/tests/eventResults.test.js`, `backend/tests/eventEmails.test.js`,
+`app_pasos/test/outing_reminders_test.dart`.
+
 ## Publicar la versión web (PWA)
 
 ```bash
@@ -300,8 +393,8 @@ flutter build web --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onr
 | Fase | Contenido | Estado |
 |---|---|---|
 | 0 | Layout de escritorio, PWA, Panel de clubes, roles de club | ✅ |
-| 1 | Salidas recurrentes (martes/jueves 6am), punto de encuentro en mapa, ruta GPX, grupos por ritmo, cupo, check-in de asistencia, historial de asistencia | ✅ (falta: recordatorio push antes de la salida) |
-| 2 | Eventos con inscripción: formulario configurable, link público sin app, comprobante Yape/Plin, inscritos exportables, dorsales, check-in por código/QR | ✅ (falta: lector QR con cámara, resultados/tiempos, correo de confirmación) |
+| 1 | Salidas recurrentes (martes/jueves 6am), punto de encuentro en mapa, ruta GPX, grupos por ritmo, cupo, check-in de asistencia, historial de asistencia | ✅ |
+| 2 | Eventos con inscripción: formulario configurable, link público sin app, comprobante Yape/Plin, inscritos exportables, dorsales, check-in por código/QR | ✅ |
 | 3 | Tracking avanzado en escritorio: mapa multi-corredor en vivo, comparar carreras (fantasma), dashboard del club | ✅ (falta: mapa en vivo de un evento con dorsales, comparar con carreras de Strava/GPX) |
 | 4 | Panel del coach: grupos, plan por grupo sincronizado, carga y cumplimiento por atleta; importación unificada con prompt para la IA (plan + gym + correr) | ✅ (falta: comentarios del coach por sesión, plantillas de plan) |
 | 5 | Nutrición y peso | Pendiente |
@@ -316,8 +409,8 @@ flutter build web --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onr
 | S3 | Fase 2 | Eventos con inscripción pública, Yape/Plin, dorsales, check-in | ✅ |
 | S4 | Fase 3 | Mapa en vivo del club, dashboard, comparar carreras | ✅ |
 | S5 | Fase 4 | Importación con IA, grupos, plan del grupo, panel del coach | ✅ |
-| S6 | Cerrar pendientes 1–3 | Recordatorio push antes de la salida, lector QR con cámara, resultados/tiempos del evento, correo de confirmación, prueba de "Llegué" en Android | Siguiente |
-| S7 | Coach 2 | Comentarios del coach por sesión, plantillas de plan reutilizables, ritmos por atleta, reporte del grupo (PDF/Excel), marcar sesiones con Strava/GPX de la bitácora | |
+| S6 | Cerrar pendientes 1–3 | Recordatorio push antes de la salida, lector QR con cámara, resultados/tiempos del evento, correo de confirmación, prueba de "Llegué" en Android | ✅ (falta probar en un Android real) |
+| S7 | Coach 2 | Comentarios del coach por sesión, plantillas de plan reutilizables, ritmos por atleta, reporte del grupo (PDF/Excel), marcar sesiones con Strava/GPX de la bitácora | Siguiente |
 | S8 | Fase 5 (a) | Registro de peso y medidas, tendencia, objetivo; vista para el coach (opt-in) | |
 | S9 | Fase 5 (b) | Nutrición: comidas/hidratación por día, plan de carrera (carga de carbohidratos, geles), con el mismo flujo del prompt | |
 | S10 | Fase 6 (a) | Home pública: qué es, cómo funciona (atletas, coaches, clubes), planes y precios, preguntas frecuentes, política de privacidad; registro e inicio de sesión web | |

@@ -143,6 +143,33 @@ router.get('/coaching', auth, async (req, res) => {
   }
 });
 
+// GET /api/clubs/my-outings?days=14 → salidas próximas (no canceladas) de
+// todos mis clubes a las que dije "voy". La app programa con esto los
+// recordatorios locales (noche anterior / 1 h antes).
+router.get('/my-outings', auth, async (req, res) => {
+  try {
+    const days = Math.min(Math.max(parseInt(req.query.days, 10) || 14, 1), 31);
+    const now = new Date();
+    const clubs = await Club.find({ members: req.user._id }); // docs completos: la migración guarda
+    for (const c of clubs) await syncClubOutings(c, now);
+    const outings = await ClubOuting.find({
+      club: { $in: clubs.map((c) => c._id) },
+      cancelled: { $ne: true },
+      date: { $gte: now, $lte: new Date(now.getTime() + days * 86400000) },
+      'rsvps.user': req.user._id,
+    }).select('club title date meetingPoint').sort({ date: 1 }).limit(50).lean();
+    const nameOf = new Map(clubs.map((c) => [String(c._id), c.name]));
+    res.json({
+      outings: outings.map((o) => ({
+        _id: o._id, club: o.club, clubName: nameOf.get(String(o.club)) || '',
+        title: o.title, date: o.date, meetingPoint: o.meetingPoint || '',
+      })),
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.get('/:id', auth, async (req, res) => {
   try {
     const club = await loadMemberClub(req, res);

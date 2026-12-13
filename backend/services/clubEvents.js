@@ -3,7 +3,10 @@
 
 const mongoose = require('mongoose');
 const EventRegistration = require('../models/EventRegistration');
+const { fmtTime } = require('../utils/eventResults');
 const PaymentProof = require('../models/PaymentProof');
+const { sendEmail } = require('./mailer');
+const { registrationEmail } = require('../utils/eventEmails');
 const {
   ACTIVE_REG_STATUSES, PRIVACY_TEXT, STATUS_LABELS, randomCode, registrationBlocker, spotsLeft,
   validateRegistration, initialStatus,
@@ -20,8 +23,13 @@ async function countsByCategory(eventId) {
   return Object.fromEntries(rows.map((r) => [String(r._id), r.n]));
 }
 
+function baseUrl(req) {
+  const fixed = String(process.env.PUBLIC_BASE_URL || '').replace(/\/+$/, '');
+  return fixed || `${req.protocol}://${req.get('host')}`;
+}
+
 function publicUrl(req, event) {
-  return `${req.protocol}://${req.get('host')}/e/${event.slug}`;
+  return `${baseUrl(req)}/e/${event.slug}`;
 }
 
 /** Lo que ve cualquiera (página pública y corredores en la app). */
@@ -48,6 +56,7 @@ function publicEventView(event, counts, req) {
     customFields: event.customFields,
     waiver: event.waiver,
     privacy: PRIVACY_TEXT,
+    hasResults: Boolean(event.resultsPublishedAt),
   };
 }
 
@@ -69,6 +78,7 @@ function registrationView(r, event) {
     createdAt: r.createdAt,
     confirmedAt: r.confirmedAt,
     checkedInAt: r.checkedInAt,
+    result: r.result?.status ? { status: r.result.status, timeSec: r.result.timeSec, time: fmtTime(r.result.timeSec) } : null,
   };
 }
 
@@ -86,6 +96,7 @@ function ownRegistrationView(r, event) {
     note: r.status === 'rejected' ? r.note : '',
     payment: { method: r.payment?.method, operationCode: r.payment?.operationCode, hasProof: r.payment?.hasProof, submittedAt: r.payment?.submittedAt },
     checkedInAt: r.checkedInAt,
+    result: event.resultsPublishedAt && r.result?.status ? { status: r.result.status, time: fmtTime(r.result.timeSec) } : null,
     event: { title: event.title, date: event.date, place: event.place, slug: event.slug, payment: event.payment },
   };
 }
@@ -135,7 +146,23 @@ async function saveProof(registrationId, dataUrl) {
   await PaymentProof.findOneAndUpdate({ registration: registrationId }, proof, { upsert: true });
 }
 
+/**
+ * Correo a la persona inscrita (si hay proveedor configurado). No espera ni
+ * falla: la respuesta al usuario no depende del correo.
+ */
+function notifyRegistration(kind, reg, event, req) {
+  const to = reg?.data?.email;
+  if (!to) return;
+  let msg;
+  try {
+    msg = registrationEmail(kind, { reg, event, url: `${publicUrl(req, event)}/r/${reg.code}` });
+  } catch (e) {
+    return;
+  }
+  sendEmail({ to, ...msg }).catch(() => {});
+}
+
 module.exports = {
-  countsByCategory, publicUrl, publicEventView, registrationView, ownRegistrationView,
+  notifyRegistration, countsByCategory, publicUrl, publicEventView, registrationView, ownRegistrationView,
   createRegistration, decodeProof, saveProof,
 };

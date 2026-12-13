@@ -136,6 +136,25 @@ class CoachReminders {
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
 
+  /// El plugin ya inicializado, compartido con OutingReminders (un solo
+  /// `initialize` por app). null fuera de Android/iOS o si falló el init.
+  Future<FlutterLocalNotificationsPlugin?> plugin() async {
+    if (!supported) return null;
+    await init();
+    return _ready ? _plugin : null;
+  }
+
+  /// Cancela solo las notificaciones con id en [lo, hi) — cada servicio usa
+  /// su propio rango para no borrar las del otro.
+  static Future<void> cancelRange(FlutterLocalNotificationsPlugin p, int lo, int hi) async {
+    for (final r in await p.pendingNotificationRequests()) {
+      if (r.id >= lo && r.id < hi) await p.cancel(id: r.id);
+    }
+  }
+
+  /// Ids de los recordatorios del coach: 1000 + día*10 + tipo (< 5000).
+  static const _lo = 1000, _hi = 5000;
+
   /// Payload de la última notificación tocada ('today' | 'weekly'). MainShell
   /// lo escucha para llevarte a Inicio o al check-in.
   final tapped = ValueNotifier<String?>(null);
@@ -183,13 +202,13 @@ class CoachReminders {
     if (!_ready) return 0;
     final s = await CoachReminderSettings.load();
     if (!s.enabled) {
-      await _plugin.cancelAll();
+      await cancelRange(_plugin, _lo, _hi);
       return 0;
     }
     try {
       final d = await RunFeaturesApi.instance.get('/coach/upcoming', {'tz': '${RunFeaturesApi.tzOffsetMin}', 'days': '7'});
       final list = buildReminders((d['days'] as List? ?? const []).cast<Map>(), s, DateTime.now(), coachName: coachName);
-      await _plugin.cancelAll();
+      await cancelRange(_plugin, _lo, _hi);
       const details = NotificationDetails(
         android: AndroidNotificationDetails(
           'coach_reminders',
@@ -223,7 +242,7 @@ class CoachReminders {
   Future<void> disable() async {
     if (!supported) return;
     await init();
-    if (_ready) await _plugin.cancelAll();
+    if (_ready) await cancelRange(_plugin, _lo, _hi);
   }
 }
 
