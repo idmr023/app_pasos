@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../config/theme.dart';
 import '../../services/run_features_api.dart';
-import '../coach/plan_import_screen.dart';
+import '../import/smart_import_screen.dart';
 import 'plan_journal_screen.dart';
 import 'rf_common.dart';
 
@@ -29,6 +29,13 @@ String _phaseLabel(String? p) => switch (p) {
     };
 
 /// Plan de entrenamiento con calendario semana a semana (GET/POST /plan).
+/// Texto de la sesión con el gimnasio del día combinado ("… · + Gym: Pierna").
+String withGym(Map s, String text) {
+  final gym = s['gymRoutine']?.toString() ?? '';
+  if (gym.isEmpty) return text;
+  return text.isEmpty ? '+ Gym: $gym' : '$text · + Gym: $gym';
+}
+
 class PlanScreen extends StatefulWidget {
   const PlanScreen({super.key});
 
@@ -81,7 +88,7 @@ class _PlanScreenState extends State<PlanScreen> {
           tooltip: 'Importar mi hoja de plan',
           icon: const Icon(Icons.upload_file),
           onPressed: () async {
-            await Navigator.push(context, MaterialPageRoute(builder: (_) => const PlanImportScreen()));
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => const SmartImportScreen()));
             await _key.currentState?.reload();
           },
         ),
@@ -390,7 +397,7 @@ class TodaySessionTile extends StatelessWidget {
                 Text(
                   s == null
                       ? (next != null ? 'Próxima: ${next!['title']} (${next!['distanceKm']} km) el ${fmtDay(next!['date'])}' : 'Recupera y estira.')
-                      : s['description']?.toString() ?? '',
+                      : withGym(s, s['description']?.toString() ?? ''),
                   style: AppTheme.bodySmall.copyWith(color: AppTheme.grey),
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
@@ -434,7 +441,7 @@ class _WeekTile extends StatelessWidget {
                 style: TextStyle(fontWeight: s['date'] == today ? FontWeight.w800 : FontWeight.w500, color: s['date'] == today ? AppTheme.secondary : null),
               ),
               subtitle: Text(
-                s['done'] == true && s['doneKm'] != null ? 'Hecho: ${s['doneKm']} km ✔' : s['description']?.toString() ?? '',
+                s['done'] == true && s['doneKm'] != null ? 'Hecho: ${s['doneKm']} km ✔${withGym(s, '')}' : withGym(s, s['description']?.toString() ?? ''),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),

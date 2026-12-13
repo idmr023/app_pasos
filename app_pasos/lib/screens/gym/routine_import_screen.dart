@@ -11,6 +11,7 @@ import '../../config/theme.dart';
 import '../../models/exercise.dart';
 import '../../providers/gym_provider.dart';
 import '../../services/run_features_api.dart';
+import '../import/smart_import_screen.dart';
 import '../run_features/rf_common.dart';
 
 /// URL de imagen del backend: las locales vienen como `/api/gym/exercise-image/…`.
@@ -40,9 +41,18 @@ Future<void> showRoutineCsvMenu(BuildContext context) {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         const SizedBox(height: 8),
         ListTile(
-          leading: const Icon(Icons.upload_file, color: AppTheme.primary),
-          title: const Text('Importar rutina (.csv)'),
-          subtitle: const Text('Nombre · Repeticiones · Peso actual. Buscamos la imagen de cada ejercicio.'),
+          leading: const Icon(Icons.auto_awesome, color: AppTheme.primary),
+          title: const Text('Importar con tu IA'),
+          subtitle: const Text('Gym, plan de carrera y series en un solo pegado. Copias un prompt y pegas la respuesta.'),
+          onTap: () {
+            Navigator.pop(sheet);
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const SmartImportScreen()));
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.upload_file, color: AppTheme.secondary),
+          title: const Text('Importar archivo .csv'),
+          subtitle: const Text('De Excel o Google Sheets. Buscamos la imagen de cada ejercicio.'),
           onTap: () {
             Navigator.pop(sheet);
             Navigator.push(context, MaterialPageRoute(builder: (_) => const RoutineImportScreen()));
@@ -94,7 +104,10 @@ Future<void> _shareTemplate(BuildContext context) async {
 /// Importa rutinas desde un .csv o texto pegado: previsualiza qué ejercicio del
 /// catálogo (con imagen) corresponde a cada fila y deja cambiarlo u omitirlo.
 class RoutineImportScreen extends StatefulWidget {
-  const RoutineImportScreen({super.key});
+  /// Texto ya listo (p. ej. la parte de gimnasio de la importación con IA):
+  /// abre directamente la revisión de ejercicios.
+  final String? initialText;
+  const RoutineImportScreen({super.key, this.initialText});
 
   @override
   State<RoutineImportScreen> createState() => _RoutineImportScreenState();
@@ -110,6 +123,17 @@ class _RoutineImportScreenState extends State<RoutineImportScreen> {
 
   /// "ri:row" → {exerciseId, exerciseName, imageUrl} | {skip: true}
   final Map<String, Map<String, dynamic>> _choices = {};
+  bool _showFormat = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final t = widget.initialText;
+    if (t != null && t.trim().isNotEmpty) {
+      _text.text = t;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadPreview(resetChoices: true));
+    }
+  }
 
   @override
   void dispose() {
@@ -254,14 +278,28 @@ class _RoutineImportScreenState extends State<RoutineImportScreen> {
         children: [
           RfCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Formato', style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 6),
-              Text(
-                'Una fila por ejercicio: Nombre · Repeticiones · Peso actual (también Series, Descanso y Notas). '
-                'Sirve .csv de Excel/Sheets o texto pegado como «Sentadilla - 4x8 - 60 kg». '
-                'Separa rutinas con una columna «Rutina» o con líneas «# Pierna».',
-                style: TextStyle(color: AppTheme.white.withValues(alpha: 0.7), fontSize: 13),
-              ),
+              Row(children: [
+                const Expanded(child: Text('Sube tu .csv o pega tu rutina', style: TextStyle(fontWeight: FontWeight.bold))),
+                TextButton(
+                  onPressed: () => setState(() => _showFormat = !_showFormat),
+                  child: Text(_showFormat ? 'Ocultar formato' : 'Ver formato'),
+                ),
+              ]),
+              if (_showFormat)
+                Text(
+                  'Una fila por ejercicio: Nombre · Repeticiones · Peso actual (también Series, Descanso y Notas). '
+                  'Sirve .csv de Excel/Sheets o texto pegado como «Sentadilla - 4x8 - 60 kg». '
+                  'Separa rutinas con una columna «Rutina» o con líneas «# Pierna».',
+                  style: TextStyle(color: AppTheme.white.withValues(alpha: 0.7), fontSize: 13),
+                )
+              else
+                InkWell(
+                  onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const SmartImportScreen())),
+                  child: Text(
+                    '¿Tu rutina está en una foto, PDF o en otro formato? Usa la importación con tu IA →',
+                    style: TextStyle(color: AppTheme.primary.withValues(alpha: 0.9), fontSize: 13),
+                  ),
+                ),
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(
@@ -291,7 +329,7 @@ class _RoutineImportScreenState extends State<RoutineImportScreen> {
                 maxLines: 10,
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
                 decoration: const InputDecoration(
-                  hintText: 'Ejercicio;Repeticiones;Peso\nSentadilla;8-10;60 kg\nPress banca;4x8;40\nDominadas;al fallo;corporal',
+                  hintText: 'O pega aquí tu rutina (de Excel, Sheets o texto)',
                   border: OutlineInputBorder(),
                 ),
               ),

@@ -7,7 +7,7 @@ import '../../services/run_features_api.dart';
 import '../run_features/plan_screen.dart';
 import '../run_features/rf_common.dart';
 import 'coach_common.dart';
-import 'plan_import_screen.dart';
+import '../import/smart_import_screen.dart';
 import 'runner_profile_screen.dart';
 import 'weekly_checkin_screen.dart';
 
@@ -128,8 +128,8 @@ class _MarathonCoachScreenState extends State<MarathonCoachScreen> {
                         subtitle: _plan == null
                             ? 'Pega tu plan de una hoja de cálculo; o crea uno que respete tu semana'
                             : '${_plan!['source'] == 'imported' ? 'Tu hoja' : 'Plan automático'} · ${_plan!['progress']?['done'] ?? 0}/${_plan!['progress']?['total'] ?? 0} sesiones · ver calendario',
-                        onTap: () => _open(_plan == null ? const PlanImportScreen() : const PlanScreen()),
-                        trailing: _plan == null ? null : TextButton(onPressed: () => _open(const PlanImportScreen()), child: const Text('Importar')),
+                        onTap: () => _open(_plan == null ? const SmartImportScreen() : const PlanScreen()),
+                        trailing: _plan == null ? null : TextButton(onPressed: () => _open(const SmartImportScreen()), child: const Text('Importar')),
                       ),
                       const SectionTitle('Diario', hint: 'Lo que le contaste al coach en Inicio, día a día. Toca un día para ver qué te dijo.'),
                       if (_days.isEmpty)

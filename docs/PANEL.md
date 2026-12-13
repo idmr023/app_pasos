@@ -207,6 +207,79 @@ usa `cumulativeTrack`, que ahora conserva la altitud), `backend/utils/clubLive.j
 
 Tests: `backend/tests/clubInsights.test.js`, `app_pasos/test/club_insights_test.dart`.
 
+## Panel del coach e importación con IA (fase 4)
+
+### Importación unificada (`POST /api/import`)
+
+Ya no se muestra un formato para llenar. El usuario toca **Copiar prompt**,
+lo pega en su IA (ChatGPT, Claude, Gemini…) junto con su entrenamiento tal
+como lo tenga (hoja, PDF, foto, texto) y pega aquí la respuesta. Un solo
+pegado trae tres partes opcionales que se separan solas
+(`backend/services/bundleImport.js`):
+
+| Parte | Qué es | Dónde se guarda |
+|---|---|---|
+| `plan` | Plan de carrera día a día. Un día puede ser correr **+ gimnasio** (`"gym": "Pierna"` → `TrainingPlan.sessions[].gymRoutine`); los días solo de gym no entran al plan de km | Plan activo (`source: 'imported'`) |
+| `gym` | Rutinas de gimnasio | Rutinas, por el mismo emparejado con el catálogo e imágenes que el CSV (`services/routineImport.js`) |
+| `runs` | Rutinas de correr (series, tempo…) | `RunWorkout` (si el nombre existe, se omite) |
+
+- La respuesta de la IA puede venir con texto alrededor, bloque ` ```json `,
+  comillas tipográficas o comas finales: `extractJson` lo limpia.
+- Si lo pegado no es JSON, se sigue aceptando lo de antes: filas de la hoja
+  del plan o el CSV de rutinas.
+- Vista previa con un interruptor por parte; "Revisar ejercicios" abre el
+  emparejado ejercicio por ejercicio (`RoutineImportScreen(initialText:)`).
+- App: `lib/screens/import/smart_import_screen.dart` (desde Gimnasio →
+  Importar, Rutinas de correr, Plan de carrera y Coach de maratón).
+  Reemplaza a la antigua pantalla "Importar mi hoja de plan".
+
+| Endpoint | Qué hace |
+|---|---|
+| `GET /api/import/prompt?only=plan\|gym\|runs&tz` | El prompt (con la fecha de hoy) |
+| `POST /api/import` `{text, preview?, include?: {plan, gym, runs}, raceName?, raceDate?, goalKm?, tzOffsetMin?}` | Vista previa o guardar las partes incluidas |
+
+### Grupos de entrenamiento y panel del coach
+
+`TrainingGroup` (`backend/models/TrainingGroup.js`): grupos dentro de un club
+("Maratón 2027", "Principiantes 10K") con coaches, atletas y un plan.
+
+| Quién | Puede |
+|---|---|
+| Organizadores del club | Crear y borrar grupos, nombrar coaches (miembros del club) |
+| Coaches del grupo | Editarlo, subir/actualizar su plan (mismo flujo del prompt) y ver el panel de atletas |
+| Miembros del club | Unirse (aceptan que los coaches vean su carga y cumplimiento), seguir el plan, salir |
+
+- **Seguir el plan** crea el plan activo del atleta (`source: 'coach'`,
+  `group`). Cuando el coach lo actualiza, a quienes lo siguen les llega la
+  versión nueva y se conserva lo hecho (`mergeGroupPlan`: el pasado marcado
+  no se reescribe; lo futuro toma la versión nueva sin perder lo ya hecho).
+  Salir del grupo o quitar el plan deja la copia del atleta, sin sincronizar.
+- **Panel** (`utils/coachPanel.js`): por atleta, km de 6 semanas (lunes
+  local), riesgo de lesión/ACWR (`assessInjuryRisk`), ritmo medio, km de 28
+  días, días sin correr y cumplimiento (global, 14 días y km de la semana
+  planificados vs hechos; antes del día en que empezó a seguir el plan solo
+  cuenta lo hecho). Avisos ordenados: riesgo alto/moderado, ≥ 10 días sin
+  correr, ≥ 3 sesiones seguidas sin hacer, cumplimiento < 60 % en 14 días, no
+  sigue el plan del grupo.
+- App: `lib/screens/panel/coach_panel_screen.dart`: pestaña de escritorio
+  **Panel del coach** (`MainShell.tabCoachPanel = 7`: mis grupos de todos mis
+  clubes + panel del elegido, tabla de atletas y ficha al tocar) y
+  `ClubGroupsCard` en el detalle del club (unirse, seguir plan, salir, abrir
+  el panel; en móvil el panel se abre desde aquí).
+
+| Endpoint | Qué hace |
+|---|---|
+| `GET /api/clubs/coaching` | Grupos que dirijo (coach u organizador) en todos mis clubes |
+| `GET/POST /api/clubs/:id/groups` | Listar (con `isMember`, `following`, `canCoach`) / crear (organizadores) |
+| `PUT/DELETE /api/clubs/:id/groups/:gid` | Editar (coach) / borrar (organizadores) |
+| `POST …/groups/:gid/join` · `POST …/leave` | Unirse / salir |
+| `PUT …/groups/:gid/coaches/:userId` `{coach}` | Nombrar o quitar coach (organizadores) |
+| `PUT …/groups/:gid/plan` `{text, preview?}` · `DELETE …/plan` | Subir/actualizar el plan (sincroniza a quienes lo siguen) / quitarlo |
+| `POST …/groups/:gid/plan/follow` | El plan del grupo pasa a ser mi plan |
+| `GET …/groups/:gid/athletes?tz` | Panel: `summary` + `athletes` (carga, cumplimiento, avisos) |
+
+Tests: `backend/tests/coachPanel.test.js`, `app_pasos/test/coach_panel_test.dart`.
+
 ## Publicar la versión web (PWA)
 
 ```bash
@@ -230,8 +303,29 @@ flutter build web --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onr
 | 1 | Salidas recurrentes (martes/jueves 6am), punto de encuentro en mapa, ruta GPX, grupos por ritmo, cupo, check-in de asistencia, historial de asistencia | ✅ (falta: recordatorio push antes de la salida) |
 | 2 | Eventos con inscripción: formulario configurable, link público sin app, comprobante Yape/Plin, inscritos exportables, dorsales, check-in por código/QR | ✅ (falta: lector QR con cámara, resultados/tiempos, correo de confirmación) |
 | 3 | Tracking avanzado en escritorio: mapa multi-corredor en vivo, comparar carreras (fantasma), dashboard del club | ✅ (falta: mapa en vivo de un evento con dorsales, comparar con carreras de Strava/GPX) |
-| 4 | Panel del coach: carga y cumplimiento por alumno, planes por grupo | Pendiente |
+| 4 | Panel del coach: grupos, plan por grupo sincronizado, carga y cumplimiento por atleta; importación unificada con prompt para la IA (plan + gym + correr) | ✅ (falta: comentarios del coach por sesión, plantillas de plan) |
 | 5 | Nutrición y peso | Pendiente |
+| 6 | Web pública: home (qué es, cómo funciona, planes: gratis para atletas, de pago para coaches), registro e inicio de sesión desde la web, cobro a coaches | Pendiente (al final) |
+
+### Sprints (2 semanas cada uno)
+
+| Sprint | Objetivo | Entregables | Estado |
+|---|---|---|---|
+| S1 | Fase 0 | Escritorio, PWA, panel de clubes, roles | ✅ |
+| S2 | Fase 1 | Salidas recurrentes, punto de encuentro, asistencia | ✅ |
+| S3 | Fase 2 | Eventos con inscripción pública, Yape/Plin, dorsales, check-in | ✅ |
+| S4 | Fase 3 | Mapa en vivo del club, dashboard, comparar carreras | ✅ |
+| S5 | Fase 4 | Importación con IA, grupos, plan del grupo, panel del coach | ✅ |
+| S6 | Cerrar pendientes 1–3 | Recordatorio push antes de la salida, lector QR con cámara, resultados/tiempos del evento, correo de confirmación, prueba de "Llegué" en Android | Siguiente |
+| S7 | Coach 2 | Comentarios del coach por sesión, plantillas de plan reutilizables, ritmos por atleta, reporte del grupo (PDF/Excel), marcar sesiones con Strava/GPX de la bitácora | |
+| S8 | Fase 5 (a) | Registro de peso y medidas, tendencia, objetivo; vista para el coach (opt-in) | |
+| S9 | Fase 5 (b) | Nutrición: comidas/hidratación por día, plan de carrera (carga de carbohidratos, geles), con el mismo flujo del prompt | |
+| S10 | Fase 6 (a) | Home pública: qué es, cómo funciona (atletas, coaches, clubes), planes y precios, preguntas frecuentes, política de privacidad; registro e inicio de sesión web | |
+| S11 | Fase 6 (b) | Plan de pago para coaches: pasarela (Culqi / Mercado Pago / Stripe, por decidir), límites por plan, prueba gratis | |
+| S12 | Lanzamiento | Dominio, hosting web, SEO, analítica, onboarding de coaches | |
+
+El cobro a coaches toca pagos y cuentas: antes de S11 hay que decidir la
+pasarela, los precios y qué incluye cada plan.
 
 Datos personales en inscripciones (DNI, contacto de emergencia): la página
 pide consentimiento explícito (Ley 29733) y lo guarda (`consentAt`). Falta

@@ -4,6 +4,7 @@ const auth = require('../middleware/auth');
 const Club = require('../models/Club');
 const TrackingSession = require('../models/TrackingSession');
 const ClubOuting = require('../models/ClubOuting');
+const TrainingGroup = require('../models/TrainingGroup');
 const { syncClubOutings, outingSummary } = require('../services/clubOutings');
 const { monthStart, clubRanking, progress, causeActive } = require('../utils/clubStats');
 const { clubRole, canManage, setAdmin, afterLeave } = require('../utils/clubRoles');
@@ -121,6 +122,27 @@ async function loadMemberClub(req, res) {
 }
 
 // GET /api/clubs/:id?tz=-300 → ranking del mes, meta, causa, en vivo, salidas
+// GET /api/clubs/coaching → grupos de entrenamiento que dirijo (soy coach
+// del grupo u organizador del club) en todos mis clubes. Panel del coach.
+router.get('/coaching', auth, async (req, res) => {
+  try {
+    const clubs = await Club.find({ members: req.user._id }).select('name owner admins members').lean();
+    const managed = clubs.filter((c) => canManage(c, req.user._id)).map((c) => c._id);
+    const groups = await TrainingGroup.find({ $or: [{ coaches: req.user._id }, { club: { $in: managed } }], club: { $in: clubs.map((c) => c._id) } })
+      .select('club name members plan.raceName plan.raceDate').sort({ name: 1 }).lean();
+    const nameOf = new Map(clubs.map((c) => [String(c._id), c.name]));
+    res.json({
+      clubs: clubs.filter((c) => managed.some((m) => String(m) === String(c._id))).map((c) => ({ _id: c._id, name: c.name })),
+      groups: groups.map((g) => ({
+        _id: g._id, club: g.club, clubName: nameOf.get(String(g.club)) || '', name: g.name,
+        memberCount: (g.members || []).length, planName: g.plan?.raceName || '', raceDate: g.plan?.raceDate || null,
+      })),
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.get('/:id', auth, async (req, res) => {
   try {
     const club = await loadMemberClub(req, res);
@@ -245,5 +267,7 @@ router.use('/:id', require('./clubOutings'));
 router.use('/:id', require('./clubEvents'));
 // Mapa en vivo de los miembros y dashboard del club (fase 3).
 router.use('/:id', require('./clubInsights'));
+// Grupos de entrenamiento con plan y panel del coach (fase 4)
+router.use('/:id', require('./clubGroups'));
 
 module.exports = router;

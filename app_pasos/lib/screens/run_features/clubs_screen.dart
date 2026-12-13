@@ -8,6 +8,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/run_features_api.dart';
 import '../panel/club_dashboard_screen.dart';
 import '../panel/club_live_map_screen.dart';
+import '../panel/coach_panel_screen.dart';
 import '../tracking/tracking_spectator_screen.dart';
 import '../../widgets/ui_kit.dart';
 import 'club_members_screen.dart';
@@ -495,6 +496,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: 10),
+              ClubGroupsCard(clubId: widget.clubId),
               if (cause != null && (cause['title'] as String?)?.isNotEmpty == true) ...[
                 const SizedBox(height: 10),
                 RfCard(
