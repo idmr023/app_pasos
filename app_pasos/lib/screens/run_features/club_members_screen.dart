@@ -77,7 +77,7 @@ class _ClubMembersListState extends State<ClubMembersList> {
           children: [
             Text(
               iAmOwner
-                  ? 'Los organizadores pueden editar metas, programar salidas y, pronto, gestionar eventos e inscritos.'
+                  ? 'Los organizadores pueden editar metas, programar salidas y gestionar eventos e inscritos.'
                   : 'Los organizadores gestionan las salidas y eventos del club.',
               style: AppTheme.bodySmall.copyWith(color: AppTheme.grey),
             ),

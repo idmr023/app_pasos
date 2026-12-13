@@ -118,5 +118,37 @@ class RunFeaturesApi {
   Future<Map<String, dynamic>> stopSeries(String id, String sid) => delete('/clubs/$id/series/$sid');
   Future<Map<String, dynamic>> clubAttendance(String id, {int weeks = 8}) =>
       get('/clubs/$id/attendance', {'weeks': '$weeks'});
+  // Eventos con inscripción pública (ver docs/PANEL.md, fase 2).
+  Future<Map<String, dynamic>> clubEvents(String id) => get('/clubs/$id/events');
+  Future<Map<String, dynamic>> clubEvent(String id, String eid) => get('/clubs/$id/events/$eid');
+  Future<Map<String, dynamic>> createEvent(String id, Map<String, dynamic> body) => post('/clubs/$id/events', body);
+  Future<Map<String, dynamic>> updateEvent(String id, String eid, Map<String, dynamic> body) =>
+      put('/clubs/$id/events/$eid', body);
+  Future<Map<String, dynamic>> cancelEvent(String id, String eid) => delete('/clubs/$id/events/$eid');
+  Future<Map<String, dynamic>> eventRegistrations(String id, String eid, {String? status, String? q}) =>
+      get('/clubs/$id/events/$eid/registrations', {
+        if (status != null && status.isNotEmpty) 'status': status,
+        if (q != null && q.isNotEmpty) 'q': q,
+      });
+  Future<Map<String, dynamic>> updateRegistration(String id, String eid, String rid, Map<String, dynamic> body) =>
+      patch('/clubs/$id/events/$eid/registrations/$rid', body);
+  Future<Map<String, dynamic>> registrationProof(String id, String eid, String rid) =>
+      get('/clubs/$id/events/$eid/registrations/$rid/proof');
+  Future<Map<String, dynamic>> assignBibs(String id, String eid) => post('/clubs/$id/events/$eid/bibs');
+  Future<Map<String, dynamic>> exportRegistrations(String id, String eid) => get('/clubs/$id/events/$eid/export');
+  Future<Map<String, dynamic>> eventCheckin(String id, String eid, String codeOrBib, {bool undo = false}) =>
+      post('/clubs/$id/events/$eid/checkin', eventCheckinBody(codeOrBib, undo: undo));
+
   Future<Map<String, dynamic>> contacts() => get('/safety/contacts');
+}
+
+/// Check-in de evento: solo dígitos (hasta 6) es un dorsal; lo demás, el
+/// código de 8 caracteres o el enlace completo que trae el QR.
+Map<String, dynamic> eventCheckinBody(String codeOrBib, {bool undo = false}) {
+  final v = codeOrBib.trim();
+  final isBib = RegExp(r'^\d{1,6}$').hasMatch(v);
+  return {
+    if (isBib) 'bib': int.parse(v) else 'code': v,
+    if (undo) 'undo': true,
+  };
 }

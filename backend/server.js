@@ -89,6 +89,8 @@ app.use(cors(allowedOrigins.length > 0
 app.use(compression({ threshold: 1024 }));
 // .gpx de una actividad larga (maratón a 1 punto/s ≈ 6–10 MB): límite propio.
 app.use('/api/training/sessions/gpx', express.json({ limit: '15mb' }));
+// Comprobante de pago en base64 (≤ 1,5 MB de imagen ≈ 2 MB de texto).
+app.use('/api/public/registrations', express.json({ limit: '3mb' }));
 app.use(express.json({ limit: '2mb' }));
 
 const apiLimiter = rateLimit({
@@ -176,6 +178,8 @@ app.use('/api/clubs', clubRoutes);
 app.use('/api/safety', safetyRoutes);
 app.use('/api/coach', coachRoutes);
 app.use('/api/run-workouts', require('./routes/runWorkouts'));
+// Inscripción pública a eventos de clubes (sin cuenta). Ver docs/PANEL.md.
+app.use('/api/public', require('./routes/publicEvents'));
 
 // Visor público de seguimiento en vivo (enlace compartible)
 const path = require('path');
@@ -183,6 +187,11 @@ const path = require('path');
 app.use('/vendor', express.static(path.join(__dirname, 'public', 'vendor'), { maxAge: '7d' }));
 app.get('/track/:code', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'track.html'));
+});
+
+// Página pública de un evento: inscripción, pago y estado (sin app).
+app.get(['/e/:slug', '/e/:slug/r/:code'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'event.html'));
 });
 
 app.get('/api/health', (req, res) => {

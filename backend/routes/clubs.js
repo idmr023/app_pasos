@@ -241,5 +241,7 @@ router.put('/:id/admins/:userId', auth, async (req, res) => {
 
 // Salidas grupales (únicas y recurrentes), inscripción, check-in y asistencia.
 router.use('/:id', require('./clubOutings'));
+// Eventos con inscripción pública, pagos, dorsales y check-in.
+router.use('/:id', require('./clubEvents'));
 
 module.exports = router;

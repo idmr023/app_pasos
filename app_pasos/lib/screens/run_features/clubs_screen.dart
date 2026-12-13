@@ -9,6 +9,7 @@ import '../../services/run_features_api.dart';
 import '../tracking/tracking_spectator_screen.dart';
 import '../../widgets/ui_kit.dart';
 import 'club_members_screen.dart';
+import 'events/event_common.dart';
 import 'outings/club_attendance_screen.dart';
 import 'outings/club_outings_screen.dart';
 import 'outings/outing_form_screen.dart';
@@ -548,6 +549,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                 )
               else
                 for (final o in outings) OutingTile(o: o, onTap: () => _openOuting(o)),
+              ClubEventsSection(clubId: widget.clubId),
               const RfSectionTitle('🏆 Ranking del mes'),
               for (final r in ranking)
                 ListTile(

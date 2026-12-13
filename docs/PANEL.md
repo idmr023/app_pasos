@@ -99,6 +99,73 @@ derecha tiene pestañas *Miembros · Asistencia* para organizadores.
 
 Tests: `backend/tests/outingSchedule.test.js`, `app_pasos/test/club_outings_test.dart`.
 
+## Eventos con inscripción (fase 2)
+
+Reemplaza al formulario de Google: el club crea el evento en la app y comparte
+un enlace público (`https://<backend>/e/<slug>`) donde cualquiera se inscribe
+**sin cuenta ni app**. Colecciones `ClubEvent` (categorías con precio, cupo,
+edad mínima y dorsal inicial; datos de pago; preguntas extra; deslinde),
+`EventRegistration` (código de 8 caracteres, estado, datos, pago, dorsal,
+check-in) y `PaymentProof` (imagen del comprobante, ≤ 1,5 MB, aparte para no
+cargarla en las listas). Lógica pura en `backend/utils/eventRegistration.js`;
+base de datos en `backend/services/clubEvents.js`; rutas del organizador en
+`backend/routes/clubEvents.js` (montadas en `/api/clubs/:id`), públicas en
+`backend/routes/publicEvents.js` (`/api/public`); página en
+`backend/public/event.html` (HTML + JS sin dependencias, textos con
+`textContent`).
+
+- **Estados del evento**: `draft` (solo organizadores) → `published` →
+  `closed` (cerrar/reabrir) o `cancelled` (DELETE; las inscripciones quedan).
+  Las inscripciones cierran en `registrationClosesAt` o al empezar el evento.
+- **Inscripción**: valida DNI (8 dígitos), CE/pasaporte, correo, celular, edad
+  el día del evento ≥ `minAge`, contacto de emergencia distinto, talla,
+  preguntas obligatorias, deslinde y autorización de datos (Ley 29733, se
+  guarda `consentAt`). Un documento por evento (índice único parcial sobre las
+  inscripciones activas → 409). Cupo por categoría.
+- **Pago**: gratis → `confirmed`. Con precio → `pending_payment`; la persona
+  informa método + n.° de operación y/o foto (comprimida a JPEG en el
+  navegador) → `payment_review`; el organizador ve la foto y aprueba
+  (`confirmed`) o rechaza con motivo (`rejected`, puede reenviar). No hay
+  pasarela: el dinero va directo al Yape/Plin del club.
+- **Consulta**: código + documento (`/e/<slug>/r/<código>`; el navegador lo
+  recuerda). Solo con el código no se ven datos. QR (`qr.svg`) = el código.
+- **Dorsales**: `POST bibs` numera las confirmadas sin dorsal, por categoría
+  desde `bibStart` (o seguidos), por orden de confirmación; a mano con PATCH.
+  Índice único `{ event, bib }`.
+- **Check-in / entrega de kit**: el organizador escribe el código, el dorsal o
+  lo lee un lector de QR USB (escribe el código + Enter). Acepta también el
+  enlace completo. Solo confirmadas. No hay lector con cámara en la app (aún).
+- **Exportar**: CSV para Excel (BOM UTF-8, celdas que empiezan con `= + - @`
+  se escapan para evitar fórmulas).
+- **Límites**: 15 inscripciones por hora y 60 consultas cada 15 min por IP; 20
+  eventos abiertos por club; 10 categorías; 10 preguntas extra.
+
+| Endpoint | Qué hace |
+|---|---|
+| `GET/POST /api/clubs/:id/events` | Eventos del club (+ `mine` del usuario) / crear (organizadores) |
+| `GET/PUT/DELETE …/events/:eid` | Detalle (+ `stats` para organizadores) / editar o cambiar estado / cancelar |
+| `GET …/events/:eid/registrations?status=&category=&q=` | Inscritos (busca nombre, DNI, código, correo o dorsal) |
+| `PATCH …/registrations/:rid` | `{ status, note, bib }`: aprobar, rechazar, anular, reactivar, dorsal |
+| `GET …/registrations/:rid/proof` | Comprobante `{ contentType, data }` (base64) |
+| `POST …/events/:eid/bibs` | Asignar dorsales |
+| `POST …/events/:eid/checkin` | `{ code \| bib, undo? }` |
+| `GET …/events/:eid/export` | `{ csv, filename }` |
+| `GET /api/public/events/:slug` | Evento público (no borradores) con cupos |
+| `POST /api/public/events/:slug/register` | Inscribirse |
+| `GET /api/public/registrations/:code?doc=` | Mi inscripción |
+| `POST /api/public/registrations/:code/payment` | `{ doc, method, operationCode, proof? }` |
+| `GET /api/public/registrations/:code/qr.svg?doc=` | QR de la inscripción |
+
+App (`lib/screens/run_features/events/`): `ClubEventsSection` (en el detalle
+del club y en el Panel), `EventFormScreen` (categorías, pago, talla, preguntas,
+deslinde; publicar copia el enlace), `EventManageScreen` (resumen, check-in,
+cupos por categoría, inscritos con filtros y búsqueda, dorsales, exportar;
+dos columnas en escritorio) y `RegistrationDialog` (datos, comprobante,
+aprobar/rechazar/anular/dorsal). El corredor que toca un evento abre la
+página pública (con su inscripción si ya tiene una).
+
+Tests: `backend/tests/eventRegistration.test.js`, `app_pasos/test/club_events_test.dart`.
+
 ## Publicar la versión web (PWA)
 
 ```bash
@@ -120,10 +187,11 @@ flutter build web --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onr
 |---|---|---|
 | 0 | Layout de escritorio, PWA, Panel de clubes, roles de club | ✅ |
 | 1 | Salidas recurrentes (martes/jueves 6am), punto de encuentro en mapa, ruta GPX, grupos por ritmo, cupo, check-in de asistencia, historial de asistencia | ✅ (falta: recordatorio push antes de la salida) |
-| 2 | Eventos con inscripción: formulario configurable, link público sin app, comprobante Yape/Plin, inscritos exportables, dorsales, check-in QR, resultados | Pendiente |
+| 2 | Eventos con inscripción: formulario configurable, link público sin app, comprobante Yape/Plin, inscritos exportables, dorsales, check-in por código/QR | ✅ (falta: lector QR con cámara, resultados/tiempos, correo de confirmación) |
 | 3 | Tracking avanzado en escritorio: mapa multi-corredor en vivo, comparar carreras, dashboard del club | Pendiente |
 | 4 | Panel del coach: carga y cumplimiento por alumno, planes por grupo | Pendiente |
 | 5 | Nutrición y peso | Pendiente |
 
-Datos personales en inscripciones (DNI, salud, contacto de emergencia): pedir
-consentimiento explícito y publicar una política de privacidad (Ley 29733).
+Datos personales en inscripciones (DNI, contacto de emergencia): la página
+pide consentimiento explícito (Ley 29733) y lo guarda (`consentAt`). Falta
+publicar una política de privacidad completa del club/app.
