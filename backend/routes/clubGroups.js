@@ -18,6 +18,7 @@ const {
   athleteWindow, commentView, normalizeComment, groupReportCsv, addDays,
 } = require('../utils/coachTools');
 const { hasStrava } = require('../services/stravaClient');
+const { bodyForCoach } = require('../services/bodyLog');
 
 // Panel del coach (fase 4): grupos de entrenamiento del club con su plan,
 // y carga + cumplimiento de cada atleta. Montado en /api/clubs/:id.
@@ -465,11 +466,12 @@ router.get('/groups/:gid/athletes/:uid', auth, async (req, res) => {
     const today = localDateStr(now, tz);
     const from = addDays(today, -21);
     const to = addDays(today, 14);
-    const [athlete, plan, runs] = await Promise.all([
+    const [athlete, plan, runs, body] = await Promise.all([
       User.findById(uid),
       TrainingPlan.findOne({ user: uid, active: true }),
       TrackingSession.find({ runner: uid, status: 'completed', deletedAt: null, startedAt: { $gte: new Date(now - 90 * 86400000) } })
         .select('startedAt endedAt totalDistance avgPace').lean(),
+      bodyForCoach(uid, { tz, now }), // null si el atleta no lo compartió (opt-in)
     ]);
     if (!athlete) return fail(res, 404, 'Atleta no encontrado');
     if (plan && await freshenPlan(athlete, plan, { now })) {
@@ -493,6 +495,7 @@ router.get('/groups/:gid/athletes/:uid', auth, async (req, res) => {
       stravaSyncedAt: plan?.stravaSyncedAt || null,
       paces: pacesView(paces),
       suggested: suggestPaces(runs, now),
+      body,
       ...win,
     });
   } catch (error) {

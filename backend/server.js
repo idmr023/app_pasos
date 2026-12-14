@@ -179,6 +179,7 @@ app.use('/api/plan', planRoutes);
 app.use('/api/clubs', clubRoutes);
 app.use('/api/safety', safetyRoutes);
 app.use('/api/coach', coachRoutes);
+app.use('/api/body', require('./routes/body'));
 app.use('/api/run-workouts', require('./routes/runWorkouts'));
 app.use('/api/import', require('./routes/importBundle'));
 // Inscripción pública a eventos de clubes (sin cuenta). Ver docs/PANEL.md.

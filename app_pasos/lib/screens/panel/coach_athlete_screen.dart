@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../config/theme.dart';
 import '../../services/run_features_api.dart';
 import '../../widgets/ui_kit.dart';
+import '../body/body_widgets.dart';
 import '../run_features/plan_screen.dart' show planTypeIcon, withGym;
 import '../run_features/rf_common.dart';
 import 'coach_panel_screen.dart' show adherenceColor, pctLabel, riskColor, riskLabel, daysAgoLabel;
@@ -129,6 +130,7 @@ class _CoachAthleteScreenState extends State<CoachAthleteScreen> {
                     _header(d),
                     const SizedBox(height: 12),
                     _pacesCard(d['paces'] as Map?, d['suggested'] as Map?),
+                    if (d['body'] != null) ..._bodySection(d['body'] as Map),
                     SectionLabel('Sesiones', trailing: Text('${fmtDay(d['from'])} – ${fmtDay(d['to'])}', style: AppTheme.mono(color: AppTheme.grey))),
                     if (sessions.isEmpty)
                       RfEmpty(icon: Icons.event_busy_outlined, title: 'Sin sesiones en estas semanas', subtitle: d['planName'] == null ? 'No tiene un plan activo.' : 'Su plan no tiene sesiones en este rango.')
@@ -177,6 +179,30 @@ class _CoachAthleteScreenState extends State<CoachAthleteScreen> {
         StatBlock(value: daysAgoLabel(load['daysSinceRun'] as int?), label: 'última carrera'),
       ]),
     ]);
+  }
+
+  // Peso y medidas: solo si el atleta lo compartió (Sprint 8, opt-in).
+  List<Widget> _bodySection(Map body) {
+    final summary = body['summary'] as Map;
+    final entries = (body['entries'] as List? ?? const []).cast<Map>();
+    final measures = (summary['measures'] as List? ?? const []).cast<Map>();
+    return [
+      SectionLabel('Peso', trailing: Text('90 días', style: AppTheme.mono(color: AppTheme.grey))),
+      RfCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          BodyStatsRow(summary: summary),
+          const SizedBox(height: 12),
+          BodyTrendChart(entries: entries, goalKg: (body['profile'] as Map?)?['goalWeightKg'] as num?, height: 160),
+          if (summary['warning'] != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('⚠️ ${summary['warning']}', style: AppTheme.bodySmall.copyWith(color: AppTheme.gold)),
+            ),
+        ]),
+      ),
+      if (summary['goal'] != null) ...[const SizedBox(height: 8), BodyGoalCard(goal: summary['goal'] as Map)],
+      if (measures.isNotEmpty) ...[const SizedBox(height: 8), BodyMeasuresList(measures: measures)],
+    ];
   }
 
   Widget _pacesCard(Map? p, Map? suggested) {
