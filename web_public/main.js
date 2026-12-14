@@ -12,7 +12,7 @@
 
   // 2. Enlaces de entrada: atleta → app del celular (si hay enlace) o app web;
   //    coach → app web con ?entrada=coach (abre el login del Panel del coach).
-  var app = cfg.appUrl || 'app/';
+  var app = cfg.appUrl || 'https://app-pasos-za8s.onrender.com/';
   var isAndroid = /Android/i.test(navigator.userAgent);
   var links = document.querySelectorAll('[data-entry]');
   for (var i = 0; i < links.length; i++) {

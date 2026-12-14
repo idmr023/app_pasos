@@ -11,6 +11,8 @@
 #   FLUTTER_HOME     carpeta de un Flutter ya instalado (si no, se descarga)
 #   WEB_BACKEND_URL  URL de la API para la web (por defecto PUBLIC_BASE_URL/api,
 #                    luego RENDER_EXTERNAL_URL/api, luego el backend de Render)
+#   WEB_URL          web pública (Static Site, docs/PUBLIC_WEB.md) para los
+#                    enlaces de Ayuda y Privacidad de la app; vacío = sin enlaces
 set -uo pipefail
 
 FLUTTER_VERSION="${FLUTTER_VERSION:-3.50.3}"
@@ -45,7 +47,7 @@ cd "$APP_DIR" || skip "no pude entrar a $APP_DIR"
 echo "[build-web] flutter pub get…"
 flutter pub get || skip "falló flutter pub get"
 echo "[build-web] Compilando la web contra $API_URL…"
-flutter build web --release --no-web-resources-cdn --dart-define=BACKEND_URL="$API_URL" || skip "falló la compilación"
+flutter build web --release --no-web-resources-cdn --dart-define=BACKEND_URL="$API_URL" --dart-define=WEB_URL="${WEB_URL:-}" || skip "falló la compilación"
 
 rm -rf "$OUT_DIR"
 cp -r "$APP_DIR/build/web" "$OUT_DIR" || skip "no pude copiar el build"

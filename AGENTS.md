@@ -7,7 +7,7 @@ Flutter app + Node.js backend para competencias de pasos entre amigos + gimnasio
 ```
 app_pasos/       → Flutter app (Android, iOS, Web, Windows, Linux, macOS)
 backend/         → Node.js/Express API + MongoDB
-web_public/      → Web pública estática (inicio, privacidad); se publica con la app web en dist/ (docs/PUBLIC_WEB.md)
+web_public/      → Web pública estática (inicio, privacidad): Static Site de Render; la app web la sirve el backend (docs/PUBLIC_WEB.md)
 docs/            → Documentación para el agente (DESIGN, ARCHITECTURE, NAVIGATION, GYM_MODULE, XP_LEVELS, THEME, GAME, LEAGUES, TRAINING, ROUTE_3D, COACH_RAG, LIVE_CHEERS, RUN_FEATURES, DATA_LAKE, PANEL, BODY, NUTRITION, PUBLIC_WEB)
 ```
 
