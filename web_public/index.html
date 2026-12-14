@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>App Pasos · Entrena, compite y dirige a tu grupo de running</title>
+  <meta name="description" content="App para corredores y coaches: plan de carrera, carreras en vivo, gimnasio, nutrición y un panel para que el coach vea la carga y el cumplimiento de cada atleta. Gratis para atletas.">
+  <meta name="theme-color" content="#0B0B0C">
+  <meta property="og:title" content="App Pasos">
+  <meta property="og:description" content="Entrena, compite y dirige a tu grupo de running. Gratis para atletas.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="icons/Icon-512.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="preload" href="fonts/InterTight-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/InterTight-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+  <script src="main.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="icons/Icon-192.png" alt="" width="28" height="28">App Pasos</a>
+      <nav>
+        <a href="#como-funciona">Cómo funciona</a>
+        <a href="#planes">Planes</a>
+        <a href="#preguntas">Preguntas</a>
+      </nav>
+      <div class="cta">
+        <a class="btn btn-outline btn-small" data-entry="athlete" href="https://app-pasos-za8s.onrender.com/">Soy atleta</a>
+        <a class="btn btn-primary btn-small" data-entry="coach" href="https://app-pasos-za8s.onrender.com/?entrada=coach">Soy coach</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <span class="label">Running · gimnasio · nutrición · clubes</span>
+        <h1>Entrena con plan. Corre <span class="accent">en vivo</span>.</h1>
+        <p class="lead">Tu plan de carrera, tus rutinas y tus carreras en un solo lugar. Y para el coach, un panel para ver cómo va cada atleta sin pedir capturas por WhatsApp.</p>
+        <div class="choose">
+          <a class="choice" data-entry="athlete" href="https://app-pasos-za8s.onrender.com/">
+            <div class="who">Soy atleta</div>
+            <div class="what">Plan, carreras en vivo, gimnasio y retos con amigos.</div>
+            <div class="go">Gratis · Entrar →</div>
+          </a>
+          <a class="choice" data-entry="coach" href="https://app-pasos-za8s.onrender.com/?entrada=coach">
+            <div class="who">Soy coach</div>
+            <div class="what">Grupos, planes, atletas, salidas y eventos del club.</div>
+            <div class="go">Ir al panel →</div>
+          </a>
+        </div>
+        <p class="note" id="app-note">En el celular, la app; en la computadora, desde el navegador. Es la misma cuenta.</p>
+      </div>
+    </section>
+
+    <section id="como-funciona">
+      <div class="wrap">
+        <span class="label">Cómo funciona</span>
+        <h2>Una app para el que corre y para el que entrena.</h2>
+        <p class="intro">El atleta registra y el coach ve. El club organiza las salidas y los eventos. Todos usan la misma cuenta y los mismos datos.</p>
+        <div class="grid3">
+          <div class="card feature">
+            <span class="label">Atletas</span>
+            <h3>Entrena con un plan</h3>
+            <ul>
+              <li><b>Plan de carrera</b> día a día: generado, propio o el de tu coach.</li>
+              <li><b>Carreras en vivo</b>: tus amigos te siguen en el mapa y te mandan ánimos que escuchas mientras corres.</li>
+              <li><b>Gimnasio</b> con progresión de carga y temporizador.</li>
+              <li><b>Peso, medidas y nutrición</b>: tendencia, objetivos del día y plan de geles para la carrera.</li>
+              <li><b>Coach IA</b> que conoce tu plan y tus datos.</li>
+            </ul>
+          </div>
+          <div class="card feature">
+            <span class="label">Coaches</span>
+            <h3>Dirige a tu grupo</h3>
+            <ul>
+              <li><b>Panel en la computadora</b>: carga, cumplimiento y riesgo de lesión de cada atleta.</li>
+              <li><b>Un plan por grupo</b> que llega solo a todos; plantillas reutilizables.</li>
+              <li><b>Ritmos por atleta</b> y comentarios por sesión.</li>
+              <li><b>Importa con IA</b>: pega tu plan de Excel, PDF o foto y se arma solo.</li>
+              <li><b>Reporte</b> del grupo en PDF o Excel.</li>
+            </ul>
+          </div>
+          <div class="card feature">
+            <span class="label">Clubes</span>
+            <h3>Organiza al club</h3>
+            <ul>
+              <li><b>Salidas recurrentes</b> con punto de encuentro, ruta y asistencia.</li>
+              <li><b>Eventos con inscripción</b> por enlace, sin app: Yape/Plin, dorsales y check-in con QR.</li>
+              <li><b>Mapa en vivo</b> del club y ranking.</li>
+              <li><b>Organizadores</b> que ayudan a llevar el club.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div style="height:48px"></div>
+        <span class="label">Para empezar</span>
+        <div style="height:14px"></div>
+        <div class="steps">
+          <div class="step"><h4>Crea tu cuenta</h4><p>Como atleta o como coach. Es la misma cuenta: un coach también puede correr con ella.</p></div>
+          <div class="step"><h4>Trae tu plan</h4><p>Genera uno, sigue el de tu coach o pega el tuyo con el prompt para tu IA.</p></div>
+          <div class="step"><h4>Sal a correr</h4><p>La app graba el recorrido aunque no haya señal y lo sube cuando vuelve.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="planes">
+      <div class="wrap">
+        <span class="label">Planes</span>
+        <h2>Gratis para atletas.</h2>
+        <p class="intro">El coach paga por dirigir grupos. El atleta nunca paga por entrenar ni por seguir a su coach.</p>
+        <div class="grid2">
+          <div class="card plan">
+            <span class="tag">Atleta</span>
+            <div class="price">S/ 0 <small>para siempre</small></div>
+            <ul>
+              <li>Plan de carrera, carreras en vivo y récords</li>
+              <li>Gimnasio, peso, nutrición y Coach IA</li>
+              <li>Clubes, retos y ligas semanales</li>
+              <li>Seguir el plan de tu coach</li>
+            </ul>
+            <a class="btn btn-outline" data-entry="athlete" href="https://app-pasos-za8s.onrender.com/">Crear cuenta</a>
+          </div>
+          <div class="card plan highlight">
+            <span class="tag accent">Coach</span>
+            <div class="price">Prueba gratis <small>· precios muy pronto</small></div>
+            <ul>
+              <li>Panel del coach en la computadora</li>
+              <li>Grupos con plan sincronizado y plantillas</li>
+              <li>Carga, cumplimiento y riesgo por atleta</li>
+              <li>Salidas, eventos con inscripción y reportes</li>
+            </ul>
+            <a class="btn btn-primary" data-entry="coach" href="https://app-pasos-za8s.onrender.com/?entrada=coach">Empezar como coach</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="preguntas">
+      <div class="wrap">
+        <span class="label">Preguntas frecuentes</span>
+        <h2>Lo que más nos preguntan.</h2>
+        <div style="height:20px"></div>
+        <details>
+          <summary>¿Es gratis?</summary>
+          <p>Para atletas, sí, y sin límite de tiempo. El plan de pago es para coaches que dirigen grupos.</p>
+        </details>
+        <details>
+          <summary>¿Necesito un reloj GPS?</summary>
+          <p>No. La app usa el GPS del celular. Si ya usas Strava, puedes conectarlo y tus actividades cuentan en tu plan.</p>
+        </details>
+        <details>
+          <summary>¿Funciona sin señal?</summary>
+          <p>Sí. El recorrido se guarda en el celular y se sube cuando vuelve la conexión. También puedes descargar el mapa de una ruta antes de salir.</p>
+        </details>
+        <details>
+          <summary>¿El coach ve todo lo mío?</summary>
+          <p>Solo cuando entras a uno de sus grupos: ve tu plan, tus entrenos y tu carga. Tu peso y tus medidas solo los ve si activas "Compartir con mis coaches". Puedes salir del grupo cuando quieras.</p>
+        </details>
+        <details>
+          <summary>Soy coach, ¿mis atletas tienen que pagar?</summary>
+          <p>No. Tus atletas usan la app gratis y siguen tu plan desde su celular.</p>
+        </details>
+        <details>
+          <summary>¿Puedo usar la misma cuenta como atleta y como coach?</summary>
+          <p>Sí. Entra por "Soy coach" para ir al panel y por "Soy atleta" para correr. Es la misma cuenta.</p>
+        </details>
+        <details>
+          <summary>¿Cómo traigo el plan que ya tengo en Excel o PDF?</summary>
+          <p>Copia el prompt de la app, pégalo en ChatGPT, Claude o Gemini junto con tu plan y pega la respuesta en la app. Se separa solo en plan de carrera, rutinas de gimnasio, series y comidas.</p>
+        </details>
+        <details>
+          <summary>¿Qué hacen con mis datos?</summary>
+          <p>Los usamos solo para que la app funcione. No los vendemos. Puedes ver el detalle en la <a href="privacidad.html">política de privacidad</a>.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© <span id="year"></span> App Pasos</span>
+      <a href="privacidad.html">Privacidad</a>
+      <a href="#preguntas">Ayuda</a>
+      <a data-entry="athlete" href="https://app-pasos-za8s.onrender.com/">Entrar</a>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../config/api.dart';
 import '../config/theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/xp_provider.dart';
@@ -7,6 +9,8 @@ import '../widgets/league_summary_card.dart';
 import '../widgets/player_avatar.dart';
 import '../widgets/ui_kit.dart';
 import 'analytics_screen.dart';
+import 'body/body_screen.dart';
+import 'nutrition/nutrition_screen.dart';
 import 'games/game_hub_screen.dart';
 import 'wallet/wallet_screen.dart';
 import 'main_shell.dart';
@@ -87,6 +91,8 @@ class MenuScreen extends StatelessWidget {
           RowGroup(children: [
             NavRow(icon: Icons.bar_chart, title: 'Estadísticas', subtitle: 'Pasos por semana y mes', onTap: () => pushScreen(context, const AnalyticsScreen())),
             NavRow(icon: Icons.insights_outlined, title: 'Mi progreso', subtitle: 'Récords y riesgo de lesión', onTap: () => pushScreen(context, const ProgressDashboardScreen())),
+            NavRow(icon: Icons.monitor_weight_outlined, title: 'Peso y medidas', subtitle: 'Tendencia, objetivo y medidas', onTap: () => pushScreen(context, const BodyScreen())),
+            NavRow(icon: Icons.restaurant_outlined, title: 'Nutrición', subtitle: 'Comidas, agua y plan de carrera', onTap: () => pushScreen(context, const NutritionScreen())),
             NavRow(icon: Icons.photo_outlined, title: 'Rutas y portadas', subtitle: 'Strava, diseños y fotos', onTap: () => pushScreen(context, const RoutesScreen())),
           ]),
           const SectionLabel('Comunidad'),
@@ -103,6 +109,10 @@ class MenuScreen extends StatelessWidget {
           const SectionLabel('Cuenta'),
           RowGroup(children: [
             NavRow(icon: Icons.person_outline, title: 'Editar perfil', subtitle: 'Nombre, avatar y contraseña', onTap: () => pushScreen(context, const ProfileScreen())),
+            if (ApiConfig.webUrl != null) ...[
+              NavRow(icon: Icons.help_outline, title: 'Ayuda', subtitle: 'Preguntas frecuentes', onTap: () => _openWeb('#preguntas')),
+              NavRow(icon: Icons.privacy_tip_outlined, title: 'Privacidad', subtitle: 'Qué datos usamos y tus derechos', onTap: () => _openWeb('privacidad.html')),
+            ],
             NavRow(
               icon: Icons.logout,
               iconColor: AppTheme.error,
@@ -115,6 +125,9 @@ class MenuScreen extends StatelessWidget {
       ),
     );
   }
+
+  static Future<void> _openWeb(String path) =>
+      launchUrl(Uri.parse('${ApiConfig.webUrl}$path'), mode: LaunchMode.externalApplication);
 
   static Future<void> _logout(BuildContext context) async {
     final navigator = Navigator.of(context);

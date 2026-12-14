@@ -21,9 +21,11 @@ class GroupPlanTarget {
 /// carrera, rutinas de gimnasio y rutinas de correr (un día puede ser correr
 /// + gimnasio). También acepta las filas de la hoja o el CSV de antes.
 /// Con [group], solo el plan, y se publica al grupo (panel del coach).
+/// Con [only] ('nutrition'…), el prompt pide solo esa parte.
 class SmartImportScreen extends StatefulWidget {
   final GroupPlanTarget? group;
-  const SmartImportScreen({super.key, this.group});
+  final String? only;
+  const SmartImportScreen({super.key, this.group, this.only});
 
   @override
   State<SmartImportScreen> createState() => _SmartImportScreenState();
@@ -36,7 +38,8 @@ class _SmartImportScreenState extends State<SmartImportScreen> {
   bool _busy = false;
   bool _editing = false; // con vista previa, el texto pegado se oculta
   Map<String, dynamic>? _preview;
-  final Map<String, bool> _include = {'plan': true, 'gym': true, 'runs': true};
+  final Map<String, bool> _include = {'plan': true, 'gym': true, 'runs': true, 'nutrition': true};
+  bool get _isNutrition => widget.only == 'nutrition';
 
   bool get _isGroup => widget.group != null;
 
@@ -44,7 +47,10 @@ class _SmartImportScreenState extends State<SmartImportScreen> {
   void initState() {
     super.initState();
     RunFeaturesApi.instance
-        .get('/import/prompt', {'tz': '${RunFeaturesApi.tzOffsetMin}', if (_isGroup) 'only': 'plan'})
+        .get('/import/prompt', {
+          'tz': '${RunFeaturesApi.tzOffsetMin}',
+          if (_isGroup) 'only': 'plan' else if (widget.only != null) 'only': widget.only!,
+        })
         .then((d) => mounted ? setState(() => _prompt = d['prompt']?.toString()) : null)
         .catchError((_) => null);
   }
@@ -116,6 +122,7 @@ class _SmartImportScreenState extends State<SmartImportScreen> {
       if (d['plan'] != null) 'plan de ${(d['plan'] as Map)['count']} sesiones',
       if ((d['routines'] as List? ?? const []).isNotEmpty) '${(d['routines'] as List).length} rutina(s) de gym',
       if ((d['runWorkouts'] as List? ?? const []).isNotEmpty) '${(d['runWorkouts'] as List).length} rutina(s) de correr',
+      if (d['nutrition'] != null) 'plan de comidas',
     ];
     return '✅ Guardado: ${parts.join(' · ')}';
   }
@@ -132,6 +139,7 @@ class _SmartImportScreenState extends State<SmartImportScreen> {
     if (_include['gym']! && gym != null && gym['error'] == null) n++;
     final runs = (pv['runs'] as List? ?? const []).cast<Map>();
     if (_include['runs']! && runs.any((r) => r['error'] == null && r['exists'] != true)) n++;
+    if (_include['nutrition']! && pv['nutrition'] != null) n++;
     return n;
   }
 
@@ -139,7 +147,7 @@ class _SmartImportScreenState extends State<SmartImportScreen> {
   Widget build(BuildContext context) {
     final pv = _preview;
     return Scaffold(
-      appBar: AppBar(title: Text(_isGroup ? 'Plan de ${widget.group!.groupName}' : 'Importar entrenamiento')),
+      appBar: AppBar(title: Text(_isGroup ? 'Plan de ${widget.group!.groupName}' : _isNutrition ? 'Importar plan de comidas' : 'Importar entrenamiento')),
       bottomNavigationBar: pv == null
           ? null
           : SafeArea(
@@ -169,8 +177,11 @@ class _SmartImportScreenState extends State<SmartImportScreen> {
                 'Copia el prompt',
                 _isGroup
                     ? 'Pégalo en ChatGPT, Claude o Gemini y añade el plan del grupo como lo tengas: hoja, PDF, foto o texto.'
-                    : 'Pégalo en ChatGPT, Claude o Gemini y añade tu entrenamiento como lo tengas: plan de carrera, rutina de gimnasio, '
-                        'series… todo junto, aunque hagas gym y correr el mismo día.',
+                    : _isNutrition
+                        ? 'Pégalo en ChatGPT, Claude o Gemini y añade tu plan de comidas como lo tengas (el de tu nutricionista, una foto, '
+                            'un PDF) o pídele que te arme uno según tu peso y tus entrenos.'
+                        : 'Pégalo en ChatGPT, Claude o Gemini y añade tu entrenamiento como lo tengas: plan de carrera, rutina de gimnasio, '
+                            'series, plan de comidas… todo junto, aunque hagas gym y correr el mismo día.',
                 Row(children: [
                   FilledButton.icon(
                     onPressed: _prompt == null ? null : _copyPrompt,
@@ -233,6 +244,7 @@ class _SmartImportScreenState extends State<SmartImportScreen> {
                   if (pv['plan'] != null) _planCard(pv['plan'] as Map, selectable: true),
                   if (pv['gym'] != null) _gymCard(pv['gym'] as Map),
                   if ((pv['runs'] as List? ?? const []).isNotEmpty) _runsCard((pv['runs'] as List).cast<Map>()),
+                  if (pv['nutrition'] != null) _nutritionCard(pv['nutrition'] as Map),
                 ],
               ],
             ],
@@ -395,6 +407,33 @@ class _SmartImportScreenState extends State<SmartImportScreen> {
   Future<void> _reviewGym(String csv) async {
     final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => RoutineImportScreen(initialText: csv)));
     if (saved == true && mounted) setState(() => _include['gym'] = false);
+  }
+
+  Widget _nutritionCard(Map n) {
+    final kinds = (n['kinds'] as List? ?? const []).cast<Map>();
+    final gel = n['gel'] as Map?;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: RfCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _partHeader('nutrition', '🍽️', 'Plan de comidas · ${n['meals']} comidas'),
+          for (final k in kinds)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${k['label']} · ${k['meals']}', style: AppTheme.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
+                Text((k['sample'] as List).join(' · '), style: AppTheme.bodySmall.copyWith(color: AppTheme.grey), maxLines: 2, overflow: TextOverflow.ellipsis),
+              ]),
+            ),
+          if (gel != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('Gel: ${gel['name'] ?? ''}${gel['carbsG'] != null ? ' · ${gel['carbsG']} g de carbohidratos' : ''}', style: AppTheme.bodySmall),
+            ),
+          if (n['replaces'] == true && _include['nutrition']!) _warn('Reemplaza tu plan de comidas actual.'),
+        ]),
+      ),
+    );
   }
 
   Widget _runsCard(List<Map> runs) {

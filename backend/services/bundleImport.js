@@ -5,6 +5,7 @@
 //   plan → plan de carrera día a día (un día puede llevar también "gym")
 //   gym  → rutinas de gimnasio (pasan por el emparejado con el catálogo)
 //   runs → rutinas de correr reutilizables (series, tempo…)
+//   nutrition → plan de comidas por tipo de día + gel (Sprint 9, docs/NUTRITION.md)
 // Si lo pegado no es JSON se intenta como antes: filas de hoja (plan) o CSV
 // de rutinas. Funciones puras; la ruta (routes/importBundle.js) guarda.
 // Ver docs/PANEL.md.
@@ -12,6 +13,7 @@
 const { parsePlanTable, findDate, typeOf, buildImportedPlan } = require('./planImport');
 const routineCsv = require('./routineCsv');
 const { sanitizeWorkout } = require('./runWorkouts');
+const { normalizeNutritionPlan } = require('../utils/nutritionStats');
 
 const PLAN_TYPES = ['easy', 'long', 'tempo', 'intervals', 'quality', 'technique', 'recovery', 'race'];
 const TYPE_ALIASES = {
@@ -38,6 +40,7 @@ const PROMPT_PARTS = {
   type: easy (rodaje suave), long (fondo), tempo, intervals (series), quality (cuestas, fartlek, calidad), technique, recovery (regenerativo), race (la carrera objetivo). km es un número.`,
   gym: `- "gym": cada rutina de gimnasio con sus ejercicios en orden. reps puede ser "8-10", "12", "al fallo" o "30s". weightKg es el peso que uso ahora (número) o null si es con peso corporal o no lo sé. restSec es el descanso en segundos.`,
   runs: `- "runs": rutinas de correr que repito (series, tempo, cuestas). Cada paso: kind = warmup | run | interval | cooldown; usa km o min; en interval pon repeat y la recuperación en restKm o restMin; target es el ritmo o zona ("4:30", "Z2", "suave").`,
+  nutrition: `- "nutrition": mi plan de comidas por tipo de día en "days": rest (descanso), easy (día suave), hard (series, tempo, calidad), long (fondo), carbLoad (carga de carbohidratos antes de la carrera), race (día de carrera). Cada comida: meal (desayuno, media mañana, almuerzo, merienda, cena, pre, post), time "HH:MM", food (qué como y cuánto), y kcal, carbsG, proteinG, fatG en números si los sé o null. Pon solo los tipos de día que tenga. "gel": el gel o carbohidrato que tomo corriendo y sus gramos de carbohidratos.`,
 };
 const PROMPT_EXAMPLE = {
   plan: `"plan": { "raceName": "Maratón de Lima", "raceDate": "2027-05-16", "goalKm": 42.2,
@@ -58,6 +61,19 @@ const PROMPT_EXAMPLE = {
       { "kind": "cooldown", "min": 10 }
     ] }
   ]`,
+  nutrition: `"nutrition": {
+    "days": {
+      "easy": [
+        { "meal": "desayuno", "time": "07:00", "food": "Avena 60 g con plátano y yogur", "kcal": 450, "carbsG": 75, "proteinG": 18, "fatG": 8 },
+        { "meal": "almuerzo", "time": "13:00", "food": "Arroz 1 taza, pollo 150 g, ensalada", "kcal": 650, "carbsG": 80, "proteinG": 45, "fatG": 15 }
+      ],
+      "long": [
+        { "meal": "pre", "time": "06:00", "food": "Pan con mermelada y café", "kcal": 300, "carbsG": 60, "proteinG": 6, "fatG": 3 }
+      ]
+    },
+    "gel": { "name": "Gel 25 g", "carbsG": 25 },
+    "notes": "Sin lactosa"
+  }`,
 };
 
 /**
@@ -65,8 +81,8 @@ const PROMPT_EXAMPLE = {
  * pedir una sola parte (p. ej. el plan de un grupo); por defecto, las tres.
  */
 function buildPrompt({ only = null, today = new Date().toISOString().slice(0, 10) } = {}) {
-  const parts = only && PROMPT_PARTS[only] ? [only] : ['plan', 'gym', 'runs'];
-  const what = { plan: 'plan de carrera', gym: 'rutina de gimnasio', runs: 'rutinas de correr' };
+  const parts = only && PROMPT_PARTS[only] ? [only] : ['plan', 'gym', 'runs', 'nutrition'];
+  const what = { plan: 'plan de carrera', gym: 'rutina de gimnasio', runs: 'rutinas de correr', nutrition: 'plan de comidas' };
   return `Convierte mi entrenamiento al formato JSON de la app Pasos. Responde SOLO con el JSON, sin explicaciones ni texto antes o después.
 
 Reglas:
@@ -239,7 +255,7 @@ function looksLikeRoutineTable(text, parsed) {
 /**
  * Lee lo pegado y lo separa en sus partes.
  * → { format: 'json'|'plan-table'|'gym-csv', plan: {meta, sessions, skipped, gymOnlyDays} | null,
- *     gymCsv: string, runs: [...], empty: bool }
+ *     gymCsv: string, runs: [...], nutrition: {days, gel, notes} | null, empty: bool }
  */
 function parseBundle(text, { defaultYear = new Date().getUTCFullYear() } = {}) {
   const json = extractJson(text);
@@ -265,15 +281,16 @@ function parseBundle(text, { defaultYear = new Date().getUTCFullYear() } = {}) {
     }
     const gymCsv = gymToCsv(pick(json, ['gym', 'gimnasio', 'rutinasGym', 'routines']));
     const runs = normalizeRuns(pick(json, ['runs', 'correr', 'runWorkouts', 'rutinasCorrer']));
-    return { format: 'json', plan, gymCsv, runs, empty: !plan && !gymCsv && !runs.length };
+    const nutrition = normalizeNutritionPlan(pick(json, ['nutrition', 'nutricion', 'comidas', 'dieta']));
+    return { format: 'json', plan, gymCsv, runs, nutrition, empty: !plan && !gymCsv && !runs.length && !nutrition };
   }
   const table = parsePlanTable(text, { defaultYear });
   if (table.sessions.length >= 2) {
-    return { format: 'plan-table', plan: { meta: {}, sessions: table.sessions, skipped: table.skipped, gymOnlyDays: [] }, gymCsv: '', runs: [], empty: false };
+    return { format: 'plan-table', plan: { meta: {}, sessions: table.sessions, skipped: table.skipped, gymOnlyDays: [] }, gymCsv: '', runs: [], nutrition: null, empty: false };
   }
   const csv = routineCsv.parseRoutineCsv(text);
-  if (looksLikeRoutineTable(text, csv)) return { format: 'gym-csv', plan: null, gymCsv: String(text), runs: [], empty: false };
-  return { format: 'unknown', plan: null, gymCsv: '', runs: [], empty: true };
+  if (looksLikeRoutineTable(text, csv)) return { format: 'gym-csv', plan: null, gymCsv: String(text), runs: [], nutrition: null, empty: false };
+  return { format: 'unknown', plan: null, gymCsv: '', runs: [], nutrition: null, empty: true };
 }
 
 /**

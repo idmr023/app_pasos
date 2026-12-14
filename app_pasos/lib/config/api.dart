@@ -11,4 +11,13 @@ class ApiConfig {
   }
 
   static const Duration timeout = Duration(seconds: 60);
+
+  /// Web pública (Sprint 10, docs/PUBLIC_WEB.md): inicio, ayuda y privacidad.
+  /// `--dart-define=WEB_URL=https://…/` (el build web del backend la toma de
+  /// la variable WEB_URL de Render). null = sin web: no se muestran los enlaces.
+  static String? get webUrl {
+    const defined = String.fromEnvironment('WEB_URL');
+    if (defined.isEmpty) return null;
+    return defined.endsWith('/') ? defined : '$defined/';
+  }
 }

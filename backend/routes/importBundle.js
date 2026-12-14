@@ -2,34 +2,51 @@ const express = require('express');
 const auth = require('../middleware/auth');
 const TrainingPlan = require('../models/TrainingPlan');
 const RunWorkout = require('../models/RunWorkout');
+const NutritionPlan = require('../models/NutritionPlan');
 const { buildPrompt, parseBundle, planFromBundle } = require('../services/bundleImport');
 const { previewRoutineImport, saveRoutineImport } = require('../services/routineImport');
 const { summarize } = require('../services/runWorkouts');
 const { localDateStr } = require('../services/planGenerator');
+const { KIND_LABEL } = require('../utils/nutritionStats');
 
 // Importación unificada (fase 4): un solo pegado con plan de carrera +
-// rutinas de gimnasio + rutinas de correr, que se separa solo.
+// rutinas de gimnasio + rutinas de correr + plan de comidas, que se separa solo.
 // Ver services/bundleImport.js y docs/PANEL.md.
 
 const router = express.Router();
+
+const KIND_ORDER = ['rest', 'easy', 'hard', 'long', 'carbLoad', 'race'];
+
+/** Resumen del plan de comidas para la vista previa. */
+function nutritionPreview(n, replaces) {
+  const kinds = KIND_ORDER.filter((k) => n.days[k]?.length);
+  return {
+    kinds: kinds.map((k) => ({ kind: k, label: KIND_LABEL[k], meals: n.days[k].length, sample: n.days[k].slice(0, 3).map((m) => m.text) })),
+    meals: kinds.reduce((s, k) => s + n.days[k].length, 0),
+    gel: n.gel,
+    notes: n.notes,
+    replaces: !!replaces,
+  };
+}
 
 function tzOf(v) {
   const tz = parseInt(v, 10);
   return Number.isFinite(tz) && Math.abs(tz) <= 14 * 60 ? tz : -300;
 }
 
-// GET /api/import/prompt?only=plan|gym|runs&tz → { prompt }
+// GET /api/import/prompt?only=plan|gym|runs|nutrition&tz → { prompt }
 router.get('/prompt', auth, (req, res) => {
-  const only = ['plan', 'gym', 'runs'].includes(req.query.only) ? req.query.only : null;
+  const only = ['plan', 'gym', 'runs', 'nutrition'].includes(req.query.only) ? req.query.only : null;
   res.json({ prompt: buildPrompt({ only, today: localDateStr(new Date(), tzOf(req.query.tz)) }) });
 });
 
 /**
  * POST /api/import
- * { text, preview?, include?: {plan, gym, runs}, raceName?, raceDate?, goalKm?, tzOffsetMin? }
+ * { text, preview?, include?: {plan, gym, runs, nutrition}, raceName?, raceDate?, goalKm?, tzOffsetMin? }
  * preview → lo que se encontró de cada parte; si no, guarda las partes
  * incluidas: el plan pasa a ser el activo, las rutinas se crean (nombre
- * repetido → "(2)" en gimnasio; en correr se omite).
+ * repetido → "(2)" en gimnasio; en correr se omite); el plan de comidas
+ * reemplaza al anterior.
  */
 router.post('/', auth, async (req, res) => {
   try {
@@ -63,10 +80,11 @@ router.post('/', auth, async (req, res) => {
           csv: parsed.gymCsv,
         }) : null,
         runs,
+        nutrition: parsed.nutrition ? nutritionPreview(parsed.nutrition, await NutritionPlan.exists({ user: req.user._id })) : null,
       });
     }
 
-    const out = { plan: null, routines: [], runWorkouts: [], skippedRuns: [] };
+    const out = { plan: null, routines: [], runWorkouts: [], skippedRuns: [], nutrition: null };
     if (want('plan') && plan?.gen) {
       await TrainingPlan.updateMany({ user: req.user._id, active: true }, { active: false });
       const doc = await TrainingPlan.create({ ...plan.gen, user: req.user._id, tzOffsetMin: tz, active: true, source: 'imported' });
@@ -86,7 +104,16 @@ router.post('/', auth, async (req, res) => {
         out.runWorkouts.push({ _id: w._id, name: w.name });
       }
     }
-    if (!out.plan && !out.routines.length && !out.runWorkouts.length) {
+    if (want('nutrition') && parsed.nutrition) {
+      const n = parsed.nutrition;
+      await NutritionPlan.findOneAndUpdate(
+        { user: req.user._id },
+        { $set: { days: n.days, gel: n.gel || { name: '', carbsG: null }, notes: n.notes, source: 'imported' } },
+        { upsert: true },
+      );
+      out.nutrition = nutritionPreview(n, false);
+    }
+    if (!out.plan && !out.routines.length && !out.runWorkouts.length && !out.nutrition) {
       return res.status(400).json({ error: 'No había nada nuevo que guardar', ...out });
     }
     res.status(201).json({ success: true, ...out });

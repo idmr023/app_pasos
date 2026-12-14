@@ -12,9 +12,30 @@ const validateUsername = (username) =>
 const validatePassword = (password) =>
   typeof password === 'string' && password.length >= 6 && password.length <= 128;
 
+const ACCOUNT_TYPES = ['athlete', 'coach'];
+
+/** Datos del usuario que recibe la app (login, registro, perfil). */
+function userView(user) {
+  return {
+    id: user._id,
+    username: user.username,
+    displayName: user.displayName,
+    role: user.role,
+    accountType: user.accountType || 'athlete',
+    avatar: user.avatar,
+    xp: user.xp,
+    level: user.level,
+    title: user.title,
+    weight: user.weight,
+    height: user.height,
+    goal: user.goal,
+    hasStrava: !!(user.strava && user.strava.accessToken)
+  };
+}
+
 router.post('/register', async (req, res) => {
   try {
-    const { username, password, displayName } = req.body;
+    const { username, password, displayName, accountType } = req.body;
 
     if (!validateUsername(username)) {
       return res.status(400).json({ error: 'El usuario debe tener entre 3 y 20 caracteres (letras, números, _ y .)' });
@@ -24,6 +45,9 @@ router.post('/register', async (req, res) => {
     }
     if (displayName !== undefined && (typeof displayName !== 'string' || displayName.trim().length < 2 || displayName.trim().length > 30)) {
       return res.status(400).json({ error: 'El nombre debe tener entre 2 y 30 caracteres' });
+    }
+    if (accountType !== undefined && !ACCOUNT_TYPES.includes(accountType)) {
+      return res.status(400).json({ error: 'Tipo de cuenta inválido' });
     }
 
     const existingUser = await User.findOne({ username: username.trim() });
@@ -35,7 +59,9 @@ router.post('/register', async (req, res) => {
     const user = new User({
       username: username.trim(),
       password: hashedPassword,
-      displayName: displayName ? displayName.trim() : username.trim()
+      displayName: displayName ? displayName.trim() : username.trim(),
+      accountType: accountType || 'athlete',
+      coachSince: accountType === 'coach' ? new Date() : null
     });
     await user.save();
 
@@ -47,20 +73,7 @@ router.post('/register', async (req, res) => {
 
     res.status(201).json({
       token,
-      user: {
-        id: user._id,
-        username: user.username,
-        displayName: user.displayName,
-        role: user.role,
-        avatar: user.avatar,
-        xp: user.xp,
-        level: user.level,
-        title: user.title,
-        weight: user.weight,
-        height: user.height,
-        goal: user.goal,
-        hasStrava: !!(user.strava && user.strava.accessToken)
-      }
+      user: userView(user)
     });
   } catch (error) {
     res.status(500).json({ error: 'Error al registrar usuario' });
@@ -93,20 +106,7 @@ router.post('/login', async (req, res) => {
 
     res.json({
       token,
-      user: {
-        id: user._id,
-        username: user.username,
-        displayName: user.displayName,
-        role: user.role,
-        avatar: user.avatar,
-        xp: user.xp,
-        level: user.level,
-        title: user.title,
-        weight: user.weight,
-        height: user.height,
-        goal: user.goal,
-        hasStrava: !!(user.strava && user.strava.accessToken)
-      }
+      user: userView(user)
     });
   } catch (error) {
     res.status(500).json({ error: 'Error al iniciar sesión' });
@@ -116,23 +116,25 @@ router.post('/login', async (req, res) => {
 router.get('/profile', auth, async (req, res) => {
   try {
     res.json({
-      user: {
-        id: req.user._id,
-        username: req.user.username,
-        displayName: req.user.displayName,
-        role: req.user.role,
-        avatar: req.user.avatar,
-        xp: req.user.xp,
-        level: req.user.level,
-        title: req.user.title,
-        weight: req.user.weight,
-        height: req.user.height,
-        goal: req.user.goal,
-        hasStrava: !!(req.user.strava && req.user.strava.accessToken)
-      }
+      user: userView(req.user)
     });
   } catch (error) {
     res.status(500).json({ error: 'Error al obtener perfil' });
+  }
+});
+
+// POST /api/auth/coach → entra por "Soy coach" con una cuenta de atleta:
+// la marca como coach (idempotente). Ver docs/PUBLIC_WEB.md.
+router.post('/coach', auth, async (req, res) => {
+  try {
+    if (req.user.accountType !== 'coach') {
+      req.user.accountType = 'coach';
+      req.user.coachSince = new Date();
+      await req.user.save();
+    }
+    res.json({ user: userView(req.user) });
+  } catch (error) {
+    res.status(500).json({ error: 'No se pudo activar la cuenta de coach' });
   }
 });
 
@@ -180,20 +182,7 @@ router.put('/profile', auth, async (req, res) => {
     await req.user.save();
 
     res.json({
-      user: {
-        id: req.user._id,
-        username: req.user.username,
-        displayName: req.user.displayName,
-        role: req.user.role,
-        avatar: req.user.avatar,
-        xp: req.user.xp,
-        level: req.user.level,
-        title: req.user.title,
-        weight: req.user.weight,
-        height: req.user.height,
-        goal: req.user.goal,
-        hasStrava: !!(req.user.strava && req.user.strava.accessToken)
-      }
+      user: userView(req.user)
     });
   } catch (error) {
     res.status(500).json({ error: 'Error al actualizar perfil' });
@@ -317,3 +306,4 @@ router.post('/reset-password', async (req, res) => {
 });
 
 module.exports = router;
+module.exports.userView = userView;
