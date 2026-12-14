@@ -21,3 +21,6 @@ node_modules
 backend/backups/
 # Volcados generados para agentes IA (repomix): pueden incluir datos sensibles
 repomix-output.xml
+
+# App web compilada en el deploy (no se sube a git)
+backend/public/app/
