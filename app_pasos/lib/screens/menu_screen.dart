@@ -8,6 +8,7 @@ import '../widgets/player_avatar.dart';
 import '../widgets/ui_kit.dart';
 import 'analytics_screen.dart';
 import 'body/body_screen.dart';
+import 'nutrition/nutrition_screen.dart';
 import 'games/game_hub_screen.dart';
 import 'wallet/wallet_screen.dart';
 import 'main_shell.dart';
@@ -89,6 +90,7 @@ class MenuScreen extends StatelessWidget {
             NavRow(icon: Icons.bar_chart, title: 'Estadísticas', subtitle: 'Pasos por semana y mes', onTap: () => pushScreen(context, const AnalyticsScreen())),
             NavRow(icon: Icons.insights_outlined, title: 'Mi progreso', subtitle: 'Récords y riesgo de lesión', onTap: () => pushScreen(context, const ProgressDashboardScreen())),
             NavRow(icon: Icons.monitor_weight_outlined, title: 'Peso y medidas', subtitle: 'Tendencia, objetivo y medidas', onTap: () => pushScreen(context, const BodyScreen())),
+            NavRow(icon: Icons.restaurant_outlined, title: 'Nutrición', subtitle: 'Comidas, agua y plan de carrera', onTap: () => pushScreen(context, const NutritionScreen())),
             NavRow(icon: Icons.photo_outlined, title: 'Rutas y portadas', subtitle: 'Strava, diseños y fotos', onTap: () => pushScreen(context, const RoutesScreen())),
           ]),
           const SectionLabel('Comunidad'),
