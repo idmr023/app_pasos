@@ -1,0 +1,70 @@
+# Compila la app web (Flutter) y la publica en GitHub Pages.
+# Se ejecuta solo al subir cambios de la app a main, o a mano con:
+#   gh workflow run web-pages.yml      (o bash scripts/publicar-web.sh)
+name: Publicar web (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app_pasos/**'
+      - '.github/workflows/web-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+  # URL de la API. Para cambiarla sin tocar este archivo crea la variable
+  # WEB_BACKEND_URL en Settings → Secrets and variables → Actions → Variables.
+  BACKEND_URL: ${{ vars.WEB_BACKEND_URL || 'https://app-pasos-za8s.onrender.com/api' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app_pasos
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Compilar
+        run: |
+          flutter build web --release --no-web-resources-cdn \
+            --base-href "/${{ github.event.repository.name }}/" \
+            --dart-define=BACKEND_URL="$BACKEND_URL"
+          find build/web \( -name '*.map' -o -name '*.symbols' \) -delete
+          # Si alguien abre una ruta directa, Pages devuelve 404.html: que sea la app.
+          cp build/web/index.html build/web/404.html
+          touch build/web/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app_pasos/build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
