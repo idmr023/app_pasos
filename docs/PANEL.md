@@ -444,18 +444,65 @@ panel). Tests: `backend/tests/coachTools.test.js`,
 
 ## Publicar la versión web (PWA)
 
+### GitHub Pages (recomendado, automático)
+
+URL: **https://idmr023.github.io/hybridPace/**
+
+El workflow `.github/workflows/web-pages.yml` compila la web con Flutter
+3.50.3 y la publica en GitHub Pages **cada vez que se suben cambios de
+`app_pasos/` a `main`**. Para publicar a mano:
+
+```bash
+bash scripts/publicar-web.sh   # = gh workflow run web-pages.yml --ref main
+```
+
+(o en GitHub → Actions → "Publicar web (GitHub Pages)" → *Run workflow*).
+
+Configuración, una sola vez:
+1. GitHub → Settings → Pages → *Build and deployment* → Source:
+   **GitHub Actions**.
+2. Si en Render está definida `CORS_ORIGINS`, agrégale
+   `https://idmr023.github.io` (vacía = acepta cualquier origen).
+3. Opcional: para apuntar a otra API, crea la variable de Actions
+   `WEB_BACKEND_URL` (por defecto `https://app-pasos-za8s.onrender.com/api`).
+
+### En el mismo servicio de Render que el backend
+
+El backend sirve la app web en la raíz (`https://<backend>/`) si existe
+`backend/public/app/index.html`. Esa carpeta **no está en git** (pesa ~46 MB):
+se compila en el deploy con `backend/scripts/build-web.sh`, que descarga
+Flutter 3.50.3, compila contra `PUBLIC_BASE_URL/api` (o la URL de Render) y
+copia el resultado sin mapas de depuración. La API (`/api`), el visor en vivo
+(`/track/…`), las páginas de eventos (`/e/…`) y Socket.IO siguen igual; el
+resto de rutas GET devuelven la app. `index.html` y el service worker van sin
+caché para que cada deploy se vea al instante.
+
+En Render → el servicio → *Settings* → **Build Command**:
+
+```bash
+npm install && npm run build:web
+```
+
+⚠️ Compilar la web usa ~4 GB de RAM (medido) y ~1–2 min. Si el build de
+Render no tiene esa memoria, el script avisa en el log
+(`[build-web] AVISO: …`) y el backend se publica igual, sin la web. En ese
+caso conviene compilar en GitHub Actions y entregarle el resultado a Render.
+
+### Compilar a mano (cualquier hosting estático)
+
 ```bash
 cd app_pasos
 flutter build web --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onrender.com/api
-# Resultado en build/web → súbelo a Firebase Hosting, Netlify, Vercel o GitHub Pages.
+# Resultado en build/web → Firebase Hosting, Netlify, Vercel o GitHub Pages.
 # En GitHub Pages (https://<usuario>.github.io/app_pasos/) agrega --base-href /app_pasos/
 ```
 
-- El dominio donde quede la web debe estar en `CORS_ORIGINS` del backend en
+- Si la web queda en otro dominio, agrégalo a `CORS_ORIGINS` del backend en
   Render (si `CORS_ORIGINS` está vacío, el backend acepta cualquier origen).
+  Servida desde el mismo backend no hace falta.
 - `web/manifest.json` e `index.html` ya tienen nombre, colores (`#0B0B0C`),
   idioma y los íconos generados del logo (`web/icons/`, `favicon.png`).
-- La instalación como app pide HTTPS (todos esos hostings lo dan).
+- La instalación como app pide HTTPS (Render lo da).
 
 ## Hoja de ruta
 

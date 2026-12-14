@@ -16,7 +16,8 @@
     "seed-enhance": "node seed-enhance.js",
     "seed-manual": "node seed-manual-images.js",
     "seed-categorize": "node seed-categorize.js",
-    "dedup-exercises": "node scripts/dedup-exercises.js"
+    "dedup-exercises": "node scripts/dedup-exercises.js",
+    "build:web": "bash scripts/build-web.sh"
   },
   "keywords": [],
   "author": "",

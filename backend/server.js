@@ -62,7 +62,9 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", 'https://unpkg.com', 'https://cdn.socket.io'],
+      // 'wasm-unsafe-eval': la app web de Flutter (public/app) compila CanvasKit (WebAssembly).
+      scriptSrc: ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", 'https://unpkg.com', 'https://cdn.socket.io'],
+      workerSrc: ["'self'", 'blob:'],
       styleSrc: ["'self'", "'unsafe-inline'", 'https://unpkg.com'],
       imgSrc: [
         "'self'",
@@ -76,7 +78,7 @@ app.use(helmet({
         'blob:',
       ],
       connectSrc: ["'self'", 'https:', 'wss:', 'ws:'],
-      fontSrc: ["'self'", 'https://unpkg.com', 'data:'],
+      fontSrc: ["'self'", 'https://unpkg.com', 'https://fonts.gstatic.com', 'data:'],
     },
   },
 }));
@@ -198,6 +200,26 @@ app.get(['/e/:slug', '/e/:slug/r/:code'], (req, res) => {
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'App Pasos API funcionando' });
 });
+
+// App web (Flutter) en la raíz: https://<backend>/ . Se compila en el deploy
+// a public/app (no está en git; ver docs/PANEL.md → "Publicar la versión
+// web"). Si no existe, todo sigue como antes (solo API + páginas públicas).
+const webDir = path.join(__dirname, 'public', 'app');
+if (require('fs').existsSync(path.join(webDir, 'index.html'))) {
+  // index.html, el service worker y el bootstrap cambian en cada versión: sin
+  // caché. El resto (main.dart.js, canvaskit, assets) se puede cachear 1 h.
+  const fresh = /(index\.html|flutter_service_worker\.js|flutter_bootstrap\.js|version\.json|manifest\.json)$/;
+  app.use(express.static(webDir, {
+    index: false,
+    maxAge: '1h',
+    setHeaders: (res, file) => { if (fresh.test(file)) res.setHeader('Cache-Control', 'no-cache'); },
+  }));
+  // Cualquier otra ruta GET que no sea de la API ni de las páginas públicas → la app.
+  app.get(/^\/(?!api\/|socket\.io\/|e\/|track\/|vendor\/).*/, (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(webDir, 'index.html'));
+  });
+}
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Ruta no encontrada' });
