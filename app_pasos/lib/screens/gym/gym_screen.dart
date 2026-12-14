@@ -121,9 +121,9 @@ class _GymScreenState extends State<GymScreen> {
             Text('Rutinas, racha y progresión de carga', style: AppTheme.bodyMedium),
           ]),
         ),
-        IconButton(
-          tooltip: 'Importar / exportar rutinas (.csv)',
-          icon: const Icon(Icons.import_export, color: AppTheme.white),
+        TextButton.icon(
+          icon: const Icon(Icons.import_export, size: 18),
+          label: const Text('Importar'),
           onPressed: () => showRoutineCsvMenu(context),
         ),
       ]),
@@ -266,7 +266,7 @@ class _GymScreenState extends State<GymScreen> {
     return const EmptyStateCard(
       icon: Icons.fitness_center_outlined,
       title: 'No tienes rutinas',
-      subtitle: 'Crea tu primera rutina o importa un .csv desde el botón de arriba a la derecha',
+      subtitle: 'Crea tu primera rutina o toca «Importar»: pega tu rutina con ayuda de tu IA o sube un .csv',
     );
   }
 

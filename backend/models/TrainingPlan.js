@@ -12,6 +12,7 @@ const planSessionSchema = new mongoose.Schema({
   done: { type: Boolean, default: false },
   doneKm: Number,
   sessionCode: String,
+  gymRoutine: String, // día combinado: después (o antes) de correr toca esta rutina de gimnasio
 }, { _id: true });
 
 // Bitácora: cada entreno registrado (carrera de la app, .gpx, Strava o manual).
@@ -39,7 +40,8 @@ const trainingPlanSchema = new mongoose.Schema({
   log: [logEntrySchema],
   stravaSyncedAt: Date,
   active: { type: Boolean, default: true },
-  source: { type: String, enum: ['generated', 'imported'], default: 'generated' }, // imported = hoja propia
+  source: { type: String, enum: ['generated', 'imported', 'coach'], default: 'generated' }, // imported = hoja propia; coach = plan de un grupo
+  group: { type: mongoose.Schema.Types.ObjectId, ref: 'TrainingGroup', default: null }, // grupo cuyo plan sigue (se actualiza cuando el coach lo cambia)
 }, { timestamps: true });
 
 trainingPlanSchema.index({ user: 1, active: 1 });

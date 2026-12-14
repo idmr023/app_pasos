@@ -3,6 +3,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../config/theme.dart';
+import '../../../services/outing_reminders.dart';
 import '../../../services/run_features_api.dart';
 import '../../../widgets/ui_kit.dart';
 import '../rf_common.dart';
@@ -56,7 +57,10 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
   }
 
   Future<void> _rsvp(bool going, [String? group]) =>
-      _act(() => _api.outingRsvp(widget.clubId, widget.outingId, going: going, paceGroup: group), going ? '¡Te esperamos! 🏃' : null);
+      _act(() async {
+        await _api.outingRsvp(widget.clubId, widget.outingId, going: going, paceGroup: group);
+        OutingReminders.instance.sync(); // reprograma los avisos (no bloquea)
+      }, going ? '¡Te esperamos! 🏃' : null);
 
   Future<void> _checkin() => _act(() async {
     var perm = await Geolocator.checkPermission();

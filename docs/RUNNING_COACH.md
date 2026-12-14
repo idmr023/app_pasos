@@ -11,7 +11,7 @@ Menú → **Coach de maratón** (`lib/screens/coach/marathon_coach_screen.dart`)
 | Hub + bitácora (historial y gráfico de dolor/sueño) | `coach/marathon_coach_screen.dart` | `GET /api/coach/checkins` |
 | Perfil de corredor | `coach/runner_profile_screen.dart` | `models/RunnerProfile.js`, `GET/PUT /api/coach/profile`, `utils/runnerProfile.js` |
 | Check-in del domingo | `coach/weekly_checkin_screen.dart` | `models/WeeklyCheckin.js`, `services/coachSnapshot.js`, `services/weeklyCoach.js`, `GET/POST /api/coach/weekly` |
-| Importar la hoja del plan | `coach/plan_import_screen.dart` (también desde el plan, botón ⬆) | `services/planImport.js`, `POST /api/plan/import` |
+| Importar el plan (con el prompt para tu IA o la hoja) | `import/smart_import_screen.dart` (también desde el plan, botón ⬆) | `services/bundleImport.js` + `services/planImport.js`, `POST /api/import` (y `POST /api/plan/import`) |
 | Chat | — | `services/chatService.js` (contexto del perfil), intención `weeklyVerdict` en `services/knowledgeBase.js` |
 
 ## Perfil (`RunnerProfile`, uno por usuario)

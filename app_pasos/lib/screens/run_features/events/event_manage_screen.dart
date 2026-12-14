@@ -11,6 +11,8 @@ import '../../gym/routine_import_screen.dart' show shareCsv;
 import '../rf_common.dart';
 import 'event_common.dart';
 import 'event_form_screen.dart';
+import 'event_results_screen.dart';
+import 'qr_scan_screen.dart';
 
 /// Filtros de la lista de inscritos: (etiqueta, valor de `status` en la API).
 const List<(String, String)> kRegFilters = [
@@ -108,7 +110,15 @@ class _EventManageScreenState extends State<EventManageScreen> {
     }
   }
 
-  Future<void> _doCheckin() async {
+  /// Lee el QR con la cámara (celular) y hace el check-in.
+  Future<void> _scan() async {
+    final v = await pushScreen<String>(context, const QrScanScreen(title: 'Check-in por QR'));
+    if (v == null || !mounted) return;
+    _checkin.text = v;
+    await _doCheckin(refocus: false);
+  }
+
+  Future<void> _doCheckin({bool refocus = true}) async {
     final v = _checkin.text.trim();
     if (v.isEmpty) return;
     try {
@@ -122,7 +132,7 @@ class _EventManageScreenState extends State<EventManageScreen> {
       setState(() => _checkinResult = (rfError(e), AppTheme.error));
     } finally {
       _checkin.clear();
-      _checkinFocus.requestFocus();
+      if (refocus) _checkinFocus.requestFocus();
     }
   }
 
@@ -314,6 +324,12 @@ class _EventManageScreenState extends State<EventManageScreen> {
           ],
         ),
         const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => pushScreen(context, EventResultsScreen(clubId: widget.clubId, eventId: widget.eventId, title: ev['title'].toString())),
+          icon: const Icon(Icons.emoji_events_outlined),
+          label: Text(ev['hasResults'] == true ? 'Resultados (publicados)' : 'Resultados y tiempos'),
+        ),
+        const SizedBox(height: 12),
         Text(
           'Recaudado ${fmtSoles(stats['collected'] as num?)}'
           '${((stats['pending'] as num?) ?? 0) > 0 ? ' · por cobrar ${fmtSoles(stats['pending'] as num?)}' : ''}',
@@ -333,7 +349,9 @@ class _EventManageScreenState extends State<EventManageScreen> {
           Text('Check-in / entrega de kit', style: AppTheme.titleMedium),
           const SizedBox(height: 4),
           Text(
-            'Escribe el código o el dorsal y Enter. Un lector de QR USB escribe el código solo.',
+            qrCameraSupported
+                ? 'Escanea el QR del inscrito con la cámara, o escribe el código o el dorsal.'
+                : 'Escribe el código o el dorsal y Enter. Un lector de QR USB escribe el código solo.',
             style: AppTheme.bodySmall.copyWith(color: AppTheme.grey),
           ),
           const SizedBox(height: 8),
@@ -349,6 +367,10 @@ class _EventManageScreenState extends State<EventManageScreen> {
               suffixIcon: IconButton(icon: const Icon(Icons.check), onPressed: _doCheckin),
             ),
           ),
+          if (qrCameraSupported) ...[
+            const SizedBox(height: 8),
+            FilledButton.icon(onPressed: _scan, icon: const Icon(Icons.photo_camera_outlined), label: const Text('Escanear QR con la cámara')),
+          ],
           if (r != null) ...[
             const SizedBox(height: 8),
             Container(

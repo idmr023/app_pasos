@@ -4,6 +4,9 @@ const auth = require('../middleware/auth');
 const Club = require('../models/Club');
 const TrackingSession = require('../models/TrackingSession');
 const ClubOuting = require('../models/ClubOuting');
+const TrainingGroup = require('../models/TrainingGroup');
+const PlanTemplate = require('../models/PlanTemplate');
+const { templateView } = require('../utils/coachTools');
 const { syncClubOutings, outingSummary } = require('../services/clubOutings');
 const { monthStart, clubRanking, progress, causeActive } = require('../utils/clubStats');
 const { clubRole, canManage, setAdmin, afterLeave } = require('../utils/clubRoles');
@@ -121,6 +124,76 @@ async function loadMemberClub(req, res) {
 }
 
 // GET /api/clubs/:id?tz=-300 → ranking del mes, meta, causa, en vivo, salidas
+// GET /api/clubs/coaching → grupos de entrenamiento que dirijo (soy coach
+// del grupo u organizador del club) en todos mis clubes. Panel del coach.
+router.get('/coaching', auth, async (req, res) => {
+  try {
+    const clubs = await Club.find({ members: req.user._id }).select('name owner admins members').lean();
+    const managed = clubs.filter((c) => canManage(c, req.user._id)).map((c) => c._id);
+    const groups = await TrainingGroup.find({ $or: [{ coaches: req.user._id }, { club: { $in: managed } }], club: { $in: clubs.map((c) => c._id) } })
+      .select('club name members plan.raceName plan.raceDate').sort({ name: 1 }).lean();
+    const nameOf = new Map(clubs.map((c) => [String(c._id), c.name]));
+    res.json({
+      clubs: clubs.filter((c) => managed.some((m) => String(m) === String(c._id))).map((c) => ({ _id: c._id, name: c.name })),
+      groups: groups.map((g) => ({
+        _id: g._id, club: g.club, clubName: nameOf.get(String(g.club)) || '', name: g.name,
+        memberCount: (g.members || []).length, planName: g.plan?.raceName || '', raceDate: g.plan?.raceDate || null,
+      })),
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /api/clubs/plan-templates → mis plantillas de plan (Sprint 7)
+router.get('/plan-templates', auth, async (req, res) => {
+  try {
+    const list = await PlanTemplate.find({ owner: req.user._id }).sort({ updatedAt: -1 }).lean();
+    res.json({ templates: list.map(templateView) });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// DELETE /api/clubs/plan-templates/:tid
+router.delete('/plan-templates/:tid', auth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.tid)) return res.status(404).json({ error: 'Plantilla no encontrada' });
+    const r = await PlanTemplate.deleteOne({ _id: req.params.tid, owner: req.user._id });
+    if (!r.deletedCount) return res.status(404).json({ error: 'Plantilla no encontrada' });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /api/clubs/my-outings?days=14 → salidas próximas (no canceladas) de
+// todos mis clubes a las que dije "voy". La app programa con esto los
+// recordatorios locales (noche anterior / 1 h antes).
+router.get('/my-outings', auth, async (req, res) => {
+  try {
+    const days = Math.min(Math.max(parseInt(req.query.days, 10) || 14, 1), 31);
+    const now = new Date();
+    const clubs = await Club.find({ members: req.user._id }); // docs completos: la migración guarda
+    for (const c of clubs) await syncClubOutings(c, now);
+    const outings = await ClubOuting.find({
+      club: { $in: clubs.map((c) => c._id) },
+      cancelled: { $ne: true },
+      date: { $gte: now, $lte: new Date(now.getTime() + days * 86400000) },
+      'rsvps.user': req.user._id,
+    }).select('club title date meetingPoint').sort({ date: 1 }).limit(50).lean();
+    const nameOf = new Map(clubs.map((c) => [String(c._id), c.name]));
+    res.json({
+      outings: outings.map((o) => ({
+        _id: o._id, club: o.club, clubName: nameOf.get(String(o.club)) || '',
+        title: o.title, date: o.date, meetingPoint: o.meetingPoint || '',
+      })),
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.get('/:id', auth, async (req, res) => {
   try {
     const club = await loadMemberClub(req, res);
@@ -245,5 +318,7 @@ router.use('/:id', require('./clubOutings'));
 router.use('/:id', require('./clubEvents'));
 // Mapa en vivo de los miembros y dashboard del club (fase 3).
 router.use('/:id', require('./clubInsights'));
+// Grupos de entrenamiento con plan y panel del coach (fase 4)
+router.use('/:id', require('./clubGroups'));
 
 module.exports = router;

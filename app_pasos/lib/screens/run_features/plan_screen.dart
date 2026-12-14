@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../config/theme.dart';
 import '../../services/run_features_api.dart';
-import '../coach/plan_import_screen.dart';
+import '../import/smart_import_screen.dart';
+import '../panel/session_comments.dart';
 import 'plan_journal_screen.dart';
 import 'rf_common.dart';
 
@@ -29,6 +30,18 @@ String _phaseLabel(String? p) => switch (p) {
     };
 
 /// Plan de entrenamiento con calendario semana a semana (GET/POST /plan).
+/// Texto de la sesión con el gimnasio del día combinado ("… · + Gym: Pierna").
+String withGym(Map s, String text) {
+  final gym = s['gymRoutine']?.toString() ?? '';
+  if (gym.isEmpty) return text;
+  return text.isEmpty ? '+ Gym: $gym' : '$text · + Gym: $gym';
+}
+
+String _todayIso() {
+  final n = DateTime.now();
+  return '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
+}
+
 class PlanScreen extends StatefulWidget {
   const PlanScreen({super.key});
 
@@ -50,6 +63,22 @@ class _PlanScreenState extends State<PlanScreen> {
     } catch (e) {
       if (mounted) rfSnack(context, rfError(e));
     }
+  }
+
+  /// Conversación con el coach de un día (o de todo el plan si date es null).
+  Future<void> _comments(String? date, String title) async {
+    await showSessionComments(
+      context,
+      title: title,
+      subtitle: date == null ? 'Tus comentarios con el coach' : 'Cuéntale a tu coach cómo te fue',
+      initial: () async {
+        final r = await _api.get('/plan/comments', {if (date != null) 'date': date});
+        return (r['comments'] as List? ?? const []).cast<Map>();
+      },
+      send: (t) async => (await _api.post('/plan/comments', {'date': date ?? _todayIso(), 'text': t}))['comment'] as Map,
+      hint: 'Ej.: Me sentí bien, el último km costó.',
+    );
+    await _key.currentState?.reload(); // quita el "sin leer"
   }
 
   Future<void> _abandon() async {
@@ -81,7 +110,7 @@ class _PlanScreenState extends State<PlanScreen> {
           tooltip: 'Importar mi hoja de plan',
           icon: const Icon(Icons.upload_file),
           onPressed: () async {
-            await Navigator.push(context, MaterialPageRoute(builder: (_) => const PlanImportScreen()));
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => const SmartImportScreen()));
             await _key.currentState?.reload();
           },
         ),
@@ -104,6 +133,7 @@ class _PlanScreenState extends State<PlanScreen> {
             plan: Map<String, dynamic>.from(plan),
             today: data['today'].toString(),
             onToggle: _toggle,
+            onComments: plan['coach'] == null ? null : _comments,
             onNew: () => setState(() => _creating = true),
             onAbandon: _abandon,
           );
@@ -276,10 +306,11 @@ class _PlanView extends StatelessWidget {
   final Map<String, dynamic> plan;
   final String today;
   final Future<void> Function(Map s) onToggle;
+  final Future<void> Function(String? date, String title)? onComments;
   final VoidCallback onNew;
   final VoidCallback onAbandon;
 
-  const _PlanView({required this.plan, required this.today, required this.onToggle, required this.onNew, required this.onAbandon});
+  const _PlanView({required this.plan, required this.today, required this.onToggle, this.onComments, required this.onNew, required this.onAbandon});
 
   @override
   Widget build(BuildContext context) {
@@ -339,6 +370,10 @@ class _PlanView extends StatelessWidget {
             ],
           ),
         ),
+        if (plan['coach'] != null) ...[
+          const SizedBox(height: 8),
+          _CoachCard(coach: (plan['coach'] as Map).cast<String, dynamic>(), onOpen: () => onComments?.call(null, 'Tu coach · ${(plan['coach'] as Map)['group']['name']}')),
+        ],
         const SizedBox(height: 8),
         TodaySessionTile(session: todaySession, next: progress['next'] as Map?),
         for (final w in weeks)
@@ -348,6 +383,9 @@ class _PlanView extends StatelessWidget {
             today: today,
             initiallyExpanded: identical(w, currentWeek),
             onToggle: onToggle,
+            commentDays: ((plan['coach'] as Map?)?['commentDays'] as Map?) ?? const {},
+            coachPlan: plan['source'] == 'coach',
+            onComments: onComments,
           ),
         const SizedBox(height: 12),
         Row(
@@ -390,7 +428,7 @@ class TodaySessionTile extends StatelessWidget {
                 Text(
                   s == null
                       ? (next != null ? 'Próxima: ${next!['title']} (${next!['distanceKm']} km) el ${fmtDay(next!['date'])}' : 'Recupera y estira.')
-                      : s['description']?.toString() ?? '',
+                      : [if (s['pace'] != null) '🎯 ${s['pace']}', withGym(s, s['description']?.toString() ?? '')].where((x) => x.isNotEmpty).join(' · '),
                   style: AppTheme.bodySmall.copyWith(color: AppTheme.grey),
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
@@ -410,8 +448,20 @@ class _WeekTile extends StatelessWidget {
   final String today;
   final bool initiallyExpanded;
   final Future<void> Function(Map s) onToggle;
+  final Map commentDays;
+  final Future<void> Function(String? date, String title)? onComments;
+  final bool coachPlan;
 
-  const _WeekTile({required this.week, required this.sessions, required this.today, required this.initiallyExpanded, required this.onToggle});
+  const _WeekTile({
+    required this.week,
+    required this.sessions,
+    required this.today,
+    required this.initiallyExpanded,
+    required this.onToggle,
+    this.commentDays = const {},
+    this.onComments,
+    this.coachPlan = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -421,26 +471,89 @@ class _WeekTile extends StatelessWidget {
       margin: const EdgeInsets.only(top: 8),
       child: ExpansionTile(
         initiallyExpanded: initiallyExpanded,
-        title: Text('Semana ${week['index']} · ${_phaseLabel(week['phase'] as String?)}'),
+        title: Text('Semana ${week['index']} · ${coachPlan && week['phase'] == 'custom' ? 'Plan del coach' : _phaseLabel(week['phase'] as String?)}'),
         subtitle: Text('${fmtDay(week['weekStart'])} · ${week['targetKm']} km · $done/${sessions.length} ✅'),
         children: [
-          for (final s in sessions)
-            CheckboxListTile(
-              value: s['done'] == true,
-              onChanged: (s['date'] as String).compareTo(today) > 0 ? null : (_) => onToggle(s),
-              secondary: Text(planTypeIcon[s['type']] ?? '🏃', style: const TextStyle(fontSize: 20)),
-              title: Text(
-                '${weekdayShort[DateTime.parse(s['date']).weekday - 1]} ${fmtDay(s['date'])} · ${s['title']} ${s['distanceKm']} km',
-                style: TextStyle(fontWeight: s['date'] == today ? FontWeight.w800 : FontWeight.w500, color: s['date'] == today ? AppTheme.secondary : null),
-              ),
-              subtitle: Text(
-                s['done'] == true && s['doneKm'] != null ? 'Hecho: ${s['doneKm']} km ✔' : s['description']?.toString() ?? '',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+          for (final s in sessions) _session(s),
         ],
       ),
+    );
+  }
+
+  Widget _session(Map s) {
+    final date = s['date'] as String;
+    final info = commentDays[date] as Map?;
+    final count = (info?['count'] as num? ?? 0).toInt();
+    final unread = (info?['unread'] as num? ?? 0).toInt();
+    final text = s['done'] == true && s['doneKm'] != null
+        ? 'Hecho: ${s['doneKm']} km ✔${withGym(s, '')}'
+        : [if (s['pace'] != null) '🎯 ${s['pace']}', withGym(s, s['description']?.toString() ?? '')].where((x) => x.isNotEmpty).join(' · ');
+    final title = '${weekdayShort[DateTime.parse(date).weekday - 1]} ${fmtDay(date)} · ${s['title']} ${s['distanceKm']} km';
+    return ListTile(
+      contentPadding: const EdgeInsets.only(left: 4, right: 4),
+      leading: Row(mainAxisSize: MainAxisSize.min, children: [
+        Checkbox(value: s['done'] == true, onChanged: date.compareTo(today) > 0 ? null : (_) => onToggle(s)),
+        Text(planTypeIcon[s['type']] ?? '🏃', style: const TextStyle(fontSize: 20)),
+      ]),
+      title: Text(
+        title,
+        style: TextStyle(fontWeight: date == today ? FontWeight.w800 : FontWeight.w500, color: date == today ? AppTheme.secondary : null),
+      ),
+      subtitle: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
+      trailing: onComments == null
+          ? null
+          : IconButton(
+              tooltip: count == 0 ? 'Comentar con tu coach' : '$count comentario${count == 1 ? '' : 's'}',
+              onPressed: () => onComments!(date, title),
+              icon: Badge(
+                isLabelVisible: count > 0,
+                backgroundColor: unread > 0 ? AppTheme.primary : AppTheme.darkGrey,
+                label: Text('$count'),
+                child: Icon(count == 0 ? Icons.add_comment_outlined : Icons.comment_outlined, size: 20),
+              ),
+            ),
+    );
+  }
+}
+
+/// "Tu coach": grupo, mis ritmos y comentarios sin leer.
+class _CoachCard extends StatelessWidget {
+  final Map<String, dynamic> coach;
+  final VoidCallback onOpen;
+  const _CoachCard({required this.coach, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = (coach['unread'] as num? ?? 0).toInt();
+    final labels = ((coach['paces'] as Map?)?['labels'] as Map?) ?? const {};
+    final paces = [
+      if (labels['easy'] != null) 'Suave ${labels['easy']}',
+      if (labels['threshold'] != null) 'Tempo ${labels['threshold']}',
+      if (labels['interval'] != null) 'Series ${labels['interval']}',
+      if (labels['marathon'] != null) 'Carrera ${labels['marathon']}',
+    ];
+    final note = (coach['paces'] as Map?)?['note']?.toString() ?? '';
+    return RfCard(
+      onTap: onOpen,
+      color: unread > 0 ? AppTheme.primary.withValues(alpha: 0.12) : null,
+      child: Row(children: [
+        const Text('🧢', style: TextStyle(fontSize: 28)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+              unread > 0 ? 'Tu coach te dejó $unread comentario${unread == 1 ? '' : 's'}' : 'Tu coach · ${coach['group']['name']}',
+              style: AppTheme.titleMedium,
+            ),
+            Text(
+              paces.isEmpty ? 'Toca 💬 en una sesión para contarle cómo te fue.' : '🎯 ${paces.join(' · ')} /km',
+              style: AppTheme.bodySmall.copyWith(color: AppTheme.grey),
+            ),
+            if (note.isNotEmpty) Text(note, style: AppTheme.bodySmall.copyWith(color: AppTheme.grey, fontSize: 11), maxLines: 1, overflow: TextOverflow.ellipsis),
+          ]),
+        ),
+        const Icon(Icons.chevron_right),
+      ]),
     );
   }
 }

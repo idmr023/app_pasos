@@ -195,8 +195,12 @@ WakelockPlus.disable();  // Libera cuando se sale
 
 ## Importar / exportar rutinas en CSV
 
-Botón ⇅ junto a «GIMNASIO» → importar, exportar mis rutinas o descargar la plantilla
-(`lib/screens/gym/routine_import_screen.dart`).
+Botón «⇅ Importar» junto a «GIMNASIO» → **importar con tu IA** (copias un prompt, pegas la
+respuesta; trae gym + plan de carrera + series en un solo pegado, ver `docs/PANEL.md` fase 4),
+importar un .csv, exportar mis rutinas o descargar la plantilla
+(`lib/screens/gym/routine_import_screen.dart`; el formato queda tras «Ver formato»). La lógica de
+vista previa y guardado está en `backend/services/routineImport.js` (la usan
+`POST /api/gym/routines/import` y `POST /api/import`).
 
 **Formato** (`backend/services/routineCsv.js`): una fila por ejercicio. Columnas reconocidas por
 encabezado (en español o inglés): `Rutina`, `Ejercicio`/`Nombre`, `Series`, `Repeticiones`,

@@ -4,8 +4,9 @@ const QRCode = require('qrcode');
 const ClubEvent = require('../models/ClubEvent');
 const EventRegistration = require('../models/EventRegistration');
 const { PAYMENT_METHODS } = require('../utils/eventRegistration');
+const { rankResults } = require('../utils/eventResults');
 const {
-  countsByCategory, publicEventView, ownRegistrationView, createRegistration, saveProof,
+  countsByCategory, publicEventView, ownRegistrationView, createRegistration, saveProof, notifyRegistration,
 } = require('../services/clubEvents');
 
 // Inscripción pública a eventos de clubes, sin cuenta ni app: la usa la página
@@ -73,6 +74,7 @@ router.post('/events/:slug/register', registerLimiter, async (req, res) => {
     const ev = await loadPublicEvent(req, res);
     if (!ev) return;
     const reg = await createRegistration(ev, req.body || {});
+    notifyRegistration(reg.status === 'confirmed' ? 'confirmed' : 'registered', reg, ev, req);
     res.status(201).json({ success: true, registration: ownRegistrationView(reg, ev) });
   } catch (error) {
     fail(res, error);
@@ -112,8 +114,25 @@ router.post('/registrations/:code/payment', lookupLimiter, async (req, res) => {
     reg.payment.submittedAt = new Date();
     reg.status = 'payment_review';
     reg.note = '';
+    const firstProof = reg.isModified('status'); // reenviar en revisión no manda otro correo
     await reg.save();
+    if (firstProof) notifyRegistration('payment_received', reg, r.ev, req);
     res.json({ success: true, registration: ownRegistrationView(reg, r.ev) });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+// GET /api/public/events/:slug/results → clasificación (si el organizador la publicó).
+// Solo nombre, dorsal, categoría y tiempo: nada del formulario.
+router.get('/events/:slug/results', lookupLimiter, async (req, res) => {
+  try {
+    const ev = await loadPublicEvent(req, res);
+    if (!ev) return;
+    if (!ev.resultsPublishedAt) return res.status(404).json({ error: 'Los resultados aún no están publicados' });
+    const regs = await EventRegistration.find({ event: ev._id, status: 'confirmed', 'result.status': { $ne: null } })
+      .select('category bib data.fullName data.gender result').lean();
+    res.json({ success: true, title: ev.title, date: ev.date, publishedAt: ev.resultsPublishedAt, categories: rankResults(ev, regs) });
   } catch (error) {
     fail(res, error);
   }

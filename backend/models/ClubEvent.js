@@ -42,6 +42,7 @@ const clubEventSchema = new mongoose.Schema({
   }],
   waiver: { type: String, default: '' },
   status: { type: String, enum: ['draft', 'published', 'closed', 'cancelled'], default: 'draft' },
+  resultsPublishedAt: { type: Date, default: null }, // resultados visibles en /e/:slug
 }, { timestamps: true });
 
 clubEventSchema.index({ club: 1, date: -1 });

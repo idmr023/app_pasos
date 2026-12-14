@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../config/theme.dart';
 import '../../services/run_features_api.dart';
 import '../../utils/run_workout_format.dart';
+import '../import/smart_import_screen.dart';
 import '../run_features/rf_common.dart';
 import 'gpx_upload_screen.dart';
 import 'training_log_screen.dart';
@@ -52,6 +53,16 @@ class _RunWorkoutsScreenState extends State<RunWorkoutsScreen> {
         backgroundColor: AppTheme.surface,
         foregroundColor: AppTheme.white,
         elevation: 0,
+        actions: [
+          IconButton(
+            tooltip: 'Importar con tu IA',
+            icon: const Icon(Icons.auto_awesome),
+            onPressed: () async {
+              final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const SmartImportScreen()));
+              if (saved == true) _key.currentState?.reload();
+            },
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _create,
