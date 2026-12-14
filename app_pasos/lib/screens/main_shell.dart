@@ -25,7 +25,9 @@ import '../services/outing_reminders.dart';
 import 'run_features/outings/outing_detail_screen.dart';
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key});
+  /// Pestaña inicial (p. ej. [tabCoachPanel] al entrar por "Soy coach").
+  final int initialTab;
+  const MainShell({super.key, this.initialTab = 0});
 
   static const tabHome = 0;
   static const tabRun = 1;
@@ -68,7 +70,7 @@ class MainShellScope extends InheritedWidget {
 
 class _MainShellState extends State<MainShell>
     with SingleTickerProviderStateMixin {
-  int _currentIndex = 0;
+  late int _currentIndex = widget.initialTab;
 
   // Fundido corto al cambiar de tab. Se anima el IndexedStack completo con
   // FadeTransition (no reconstruye hijos) para conservar el estado de cada tab.
@@ -82,7 +84,7 @@ class _MainShellState extends State<MainShell>
   // 5 tabs al iniciar y cada uno pedía sus datos a la vez (~13 peticiones
   // simultáneas a un Render gratis con muy poca CPU): todo se sentía lento.
   // Ahora cada tab se construye al visitarlo y luego conserva su estado.
-  final Set<int> _visited = {0};
+  late final Set<int> _visited = {0, widget.initialTab};
 
   void _goToTab(int index) {
     if (index == _currentIndex) return;

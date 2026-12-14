@@ -529,7 +529,7 @@ flutter build web --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onr
 | S7 | Coach 2 | Comentarios del coach por sesión, plantillas de plan reutilizables, ritmos por atleta, reporte del grupo (PDF/Excel), marcar sesiones con Strava/GPX de la bitácora | ✅ |
 | S8 | Fase 5 (a) | Registro de peso y medidas, tendencia, objetivo; vista para el coach (opt-in) — ver `docs/BODY.md` | ✅ |
 | S9 | Fase 5 (b) | Nutrición: comidas/hidratación por día, plan de carrera (carga de carbohidratos, geles), con el mismo flujo del prompt — ver `docs/NUTRITION.md` | ✅ |
-| S10 | Fase 6 (a) | Home pública: qué es, cómo funciona (atletas, coaches, clubes), planes y precios, preguntas frecuentes, política de privacidad; **dos entradas directas**: "Soy atleta" y "Soy coach" (ver abajo) | |
+| S10 | Fase 6 (a) | Home pública: qué es, cómo funciona (atletas, coaches, clubes), planes y precios, preguntas frecuentes, política de privacidad; **dos entradas directas**: "Soy atleta" y "Soy coach" (ver abajo) — ver `docs/PUBLIC_WEB.md` | ✅ (falta completar la política de privacidad y publicar) |
 | S11 | Fase 6 (b) | Plan de pago para coaches: pasarela (Culqi / Mercado Pago / Stripe, por decidir), límites por plan, prueba gratis | |
 | S12 | Lanzamiento | Dominio, hosting web, SEO, analítica, onboarding de coaches | |
 

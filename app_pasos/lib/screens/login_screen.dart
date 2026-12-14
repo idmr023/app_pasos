@@ -6,9 +6,14 @@ import '../providers/auth_provider.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/neon_button.dart';
 import '../widgets/player_avatar.dart';
+import 'coach_entry.dart';
+import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  /// Entrada "Soy coach" (Sprint 10): al entrar marca la cuenta como coach y
+  /// abre el Panel del coach. Ver docs/PUBLIC_WEB.md.
+  final bool coach;
+  const LoginScreen({super.key, this.coach = false});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -44,6 +49,11 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       // Ofrece guardar usuario y contraseña en el gestor (Google Contraseñas,
       // llavero de iCloud). Debe ir antes de salir de la pantalla.
       TextInput.finishAutofillContext();
+      if (widget.coach) {
+        await auth.becomeCoach();
+        if (mounted) openCoachHome(context);
+        return;
+      }
       Navigator.pushReplacementNamed(context, '/main');
     }
   }
@@ -70,9 +80,9 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                   children: [
                     const PlayerAvatar(radius: 40, avatarType: 'runner', showGlow: true),
                     const SizedBox(height: 16),
-                    Text('APP PASOS', style: AppTheme.headlineLarge.copyWith(letterSpacing: 0.4)),
+                    Text(widget.coach ? 'PANEL DEL COACH' : 'APP PASOS', style: AppTheme.headlineLarge.copyWith(letterSpacing: 0.4)),
                     const SizedBox(height: 4),
-                    Text('Inicia sesión para competir', style: AppTheme.bodyMedium),
+                    Text(widget.coach ? 'Tus grupos, atletas y planes' : 'Inicia sesión para competir', style: AppTheme.bodyMedium),
                     const SizedBox(height: 40),
                     GlassCard(
                       padding: const EdgeInsets.all(24),
@@ -149,9 +159,13 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                     TextButton(
                       onPressed: () {
                         context.read<AuthProvider>().clearError();
-                        Navigator.pushNamed(context, '/register');
+                        if (widget.coach) {
+                          Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen(coach: true)));
+                        } else {
+                          Navigator.pushNamed(context, '/register');
+                        }
                       },
-                      child: Text('¿No tienes cuenta? CREAR CUENTA', style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w600, fontSize: 14)),
+                      child: Text(widget.coach ? '¿Nuevo? CREAR CUENTA DE COACH' : '¿No tienes cuenta? CREAR CUENTA', style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w600, fontSize: 14)),
                     ),
                   ],
                 ),

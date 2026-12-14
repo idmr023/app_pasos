@@ -7,7 +7,8 @@ Flutter app + Node.js backend para competencias de pasos entre amigos + gimnasio
 ```
 app_pasos/       → Flutter app (Android, iOS, Web, Windows, Linux, macOS)
 backend/         → Node.js/Express API + MongoDB
-docs/            → Documentación para el agente (DESIGN, ARCHITECTURE, NAVIGATION, GYM_MODULE, XP_LEVELS, THEME, GAME, LEAGUES, TRAINING, ROUTE_3D, COACH_RAG, LIVE_CHEERS, RUN_FEATURES, DATA_LAKE, PANEL, BODY, NUTRITION)
+web_public/      → Web pública estática (inicio, privacidad); se publica con la app web en dist/ (docs/PUBLIC_WEB.md)
+docs/            → Documentación para el agente (DESIGN, ARCHITECTURE, NAVIGATION, GYM_MODULE, XP_LEVELS, THEME, GAME, LEAGUES, TRAINING, ROUTE_3D, COACH_RAG, LIVE_CHEERS, RUN_FEATURES, DATA_LAKE, PANEL, BODY, NUTRITION, PUBLIC_WEB)
 ```
 
 ## Navegación Principal
@@ -98,7 +99,7 @@ flutter analyze
 
 | Ruta | Métodos |
 |---|---|
-| `/api/auth` | POST register, POST login, GET/PUT profile |
+| `/api/auth` | POST register (opcional `accountType: 'athlete'\|'coach'`), POST login, GET/PUT profile, POST coach (marca la cuenta como coach; entrada "Soy coach", ver `docs/PUBLIC_WEB.md`) |
 | `/api/challenges` | POST create (opcional `wager` en pasos), POST join (apuesta lo mismo), GET list/detail (liquidan apuestas de retos terminados), POST leave, DELETE (reembolsan) — ver `docs/WALLET.md` |
 | `/api/steps` | POST save, GET list/calendar, GET analytics |
 | `/api/xp` | GET xp+level+progress, GET rewards, POST claim, GET weight-rewards |

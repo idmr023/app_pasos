@@ -4,6 +4,8 @@ import '../config/theme.dart';
 import '../config/api.dart';
 import '../providers/auth_provider.dart';
 import 'tracking/tracking_spectator_screen.dart';
+import 'coach_entry.dart';
+import 'login_screen.dart';
 import 'package:app_pasos/config/http_client.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -86,6 +88,17 @@ class _SplashScreenState extends State<SplashScreen>
           ),
         ),
       );
+      return;
+    }
+
+    // Entrada "Soy coach" desde la web pública (/app/?entrada=coach).
+    if (isCoachEntry(uri)) {
+      if (auth.isAuthenticated) {
+        await auth.becomeCoach();
+        if (mounted) openCoachHome(context);
+      } else {
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen(coach: true)));
+      }
       return;
     }
 

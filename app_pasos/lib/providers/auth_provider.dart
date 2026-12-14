@@ -57,13 +57,13 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> register(String username, String password, String displayName) async {
+  Future<bool> register(String username, String password, String displayName, {String accountType = 'athlete'}) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
-      final result = await _authService.register(username, password, displayName);
+      final result = await _authService.register(username, password, displayName, accountType: accountType);
       _token = result['token'] as String;
       _user = result['user'] as User;
       _isLoading = false;
@@ -72,6 +72,22 @@ class AuthProvider extends ChangeNotifier {
     } catch (e) {
       _error = e.toString().replaceFirst('Exception: ', '');
       _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Entró por "Soy coach" con una cuenta de atleta: la marca como coach.
+  Future<bool> becomeCoach() async {
+    final token = _token;
+    if (token == null) return false;
+    if (_user?.isCoach == true) return true;
+    try {
+      _user = await _authService.becomeCoach(token);
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString().replaceFirst('Exception: ', '');
       notifyListeners();
       return false;
     }
@@ -114,16 +130,7 @@ class AuthProvider extends ChangeNotifier {
       final newLevel = data['level'] as int? ?? _user?.level ?? 0;
       final newTitle = data['title'] as String? ?? _user?.title ?? '';
       _user = _user?.copyWith(xp: newXp, level: newLevel, title: newTitle) ?? _user;
-      await _storage.write(key: _userKey, value: jsonEncode({
-        'id': _user!.id,
-        'username': _user!.username,
-        'displayName': _user!.displayName,
-        'role': _user!.role,
-        'avatar': _user!.avatar,
-        'xp': _user!.xp,
-        'level': _user!.level,
-        'title': _user!.title,
-      }));
+      await _storage.write(key: _userKey, value: jsonEncode(_user!.toStorageJson()));
       notifyListeners();
     } catch (_) {}
   }
@@ -154,20 +161,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       final user = await _authService.getProfile(_token!);
       _user = user;
-      await _storage.write(key: _userKey, value: jsonEncode({
-        'id': _user!.id,
-        'username': _user!.username,
-        'displayName': _user!.displayName,
-        'role': _user!.role,
-        'avatar': _user!.avatar,
-        'xp': _user!.xp,
-        'level': _user!.level,
-        'title': _user!.title,
-        'weight': _user!.weight,
-        'height': _user!.height,
-        'goal': _user!.goal,
-        'hasStrava': _user!.hasStrava,
-      }));
+      await _storage.write(key: _userKey, value: jsonEncode(_user!.toStorageJson()));
       notifyListeners();
     } catch (_) {}
   }

@@ -22,6 +22,18 @@ const userSchema = new mongoose.Schema({
     enum: ['user', 'admin'],
     default: 'user'
   },
+  // Cómo entra a la app (Sprint 10): "Soy atleta" (gratis) o "Soy coach"
+  // (directo al Panel del coach; la prueba gratis y el cobro llegan en S11).
+  // Es la misma cuenta: un coach también puede correr. Ver docs/PUBLIC_WEB.md.
+  accountType: {
+    type: String,
+    enum: ['athlete', 'coach'],
+    default: 'athlete'
+  },
+  coachSince: {
+    type: Date,
+    default: null
+  },
   avatar: {
     type: String,
     default: 'runner'

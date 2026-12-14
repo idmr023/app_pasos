@@ -5,9 +5,12 @@ import '../config/theme.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/neon_button.dart';
+import 'coach_entry.dart';
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  /// Registro desde "Soy coach": la cuenta nace como coach (Sprint 10).
+  final bool coach;
+  const RegisterScreen({super.key, this.coach = false});
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -46,12 +49,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _usernameController.text.trim(),
       _passwordController.text,
       _displayNameController.text.trim().isNotEmpty ? _displayNameController.text.trim() : _usernameController.text.trim(),
+      accountType: widget.coach ? 'coach' : 'athlete',
     );
 
     if (!mounted) return;
     if (success) {
       // Ofrece guardar la cuenta nueva en Google Contraseñas / llavero.
       TextInput.finishAutofillContext();
+      if (widget.coach) {
+        openCoachHome(context);
+        return;
+      }
       Navigator.pushReplacementNamed(context, '/main');
     }
   }
@@ -78,7 +86,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   Row(
                     children: [
                       IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
-                      Text('CREAR CUENTA', style: AppTheme.headlineMedium),
+                      Text(widget.coach ? 'CUENTA DE COACH' : 'CREAR CUENTA', style: AppTheme.headlineMedium),
                     ],
                   ),
                   const SizedBox(height: 24),

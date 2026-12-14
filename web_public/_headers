@@ -1,0 +1,9 @@
+# Cloudflare Pages / Netlify: caché larga para fuentes e íconos, corta para el HTML.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/icons/*
+  Cache-Control: public, max-age=604800
+/*.html
+  Cache-Control: public, max-age=300
+/
+  Cache-Control: public, max-age=300

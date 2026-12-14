@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../config/api.dart';
 import '../config/theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/xp_provider.dart';
@@ -107,6 +109,10 @@ class MenuScreen extends StatelessWidget {
           const SectionLabel('Cuenta'),
           RowGroup(children: [
             NavRow(icon: Icons.person_outline, title: 'Editar perfil', subtitle: 'Nombre, avatar y contraseña', onTap: () => pushScreen(context, const ProfileScreen())),
+            if (ApiConfig.webUrl != null) ...[
+              NavRow(icon: Icons.help_outline, title: 'Ayuda', subtitle: 'Preguntas frecuentes', onTap: () => _openWeb('#preguntas')),
+              NavRow(icon: Icons.privacy_tip_outlined, title: 'Privacidad', subtitle: 'Qué datos usamos y tus derechos', onTap: () => _openWeb('privacidad.html')),
+            ],
             NavRow(
               icon: Icons.logout,
               iconColor: AppTheme.error,
@@ -119,6 +125,9 @@ class MenuScreen extends StatelessWidget {
       ),
     );
   }
+
+  static Future<void> _openWeb(String path) =>
+      launchUrl(Uri.parse('${ApiConfig.webUrl}$path'), mode: LaunchMode.externalApplication);
 
   static Future<void> _logout(BuildContext context) async {
     final navigator = Navigator.of(context);
