@@ -12,6 +12,7 @@ const { clearRoomSession, setSessionIdForRoom } = require('../utils/roomSessions
 const { getCheersRecap, getCheerCountsByRoom } = require('../utils/powerUps');
 const { normalizePlannedRoute, samplePoints } = require('../utils/plannedRoute');
 const { normalizeBatch, shouldReopenSession, ingestLocationBatch } = require('../utils/locationIngest');
+const { linkRegistration } = require('../services/eventLive');
 const {
   TRASH_DAYS, purgeDateFor, daysLeft, purgeCutoff, hardDeleteSessions, purgeExpiredTrash,
 } = require('../utils/trackingTrash');
@@ -21,10 +22,21 @@ function generateRoomCode() {
   return Math.random().toString(36).substring(2, 8).toUpperCase();
 }
 
-// Crear nueva sesión de tracking en vivo
+// Crear nueva sesión de tracking en vivo.
+// Con `eventRegistration: {code, doc}` es la carrera de un evento con
+// seguimiento en vivo: sale en /e/:slug/vivo y el tiempo se calcula por GPS.
 router.post('/create', auth, async (req, res) => {
   try {
     const { title, isPublic, shoeId } = req.body;
+    const sport = ['run', 'trail', 'ride'].includes(req.body.sport) ? req.body.sport : 'run';
+    let eventLink = null;
+    if (req.body.eventRegistration) {
+      try {
+        eventLink = await linkRegistration(req.user._id, req.body.eventRegistration);
+      } catch (e) {
+        return res.status(e.status || 500).json({ error: e.message });
+      }
+    }
     let code = generateRoomCode();
 
     // Validar que el código no exista
@@ -37,8 +49,15 @@ router.post('/create', auth, async (req, res) => {
     const session = await TrackingSession.create({
       code,
       runner: req.user._id,
-      title: title || 'Carrera en Vivo',
-      isPublic: isPublic !== false,
+      title: eventLink?.title || title || (sport === 'ride' ? 'Salida en bici' : 'Carrera en Vivo'),
+      sport: eventLink ? 'run' : sport,
+      // La carrera de un evento siempre es pública: el público la sigue en el mapa del evento.
+      isPublic: eventLink ? true : isPublic !== false,
+      ...(eventLink ? {
+        event: eventLink.event._id,
+        eventRegistration: eventLink.registration._id,
+        plannedRoute: eventLink.plannedRoute,
+      } : {}),
       status: 'active',
       startedAt: new Date(),
       // Zapatilla elegida (si no, se usa la activa al cerrar).
@@ -50,6 +69,14 @@ router.post('/create', auth, async (req, res) => {
       success: true,
       roomCode: session.code,
       sessionId: session._id,
+      ...(eventLink ? {
+        event: {
+          title: eventLink.event.title,
+          slug: eventLink.event.slug,
+          bib: eventLink.registration.bib,
+          plannedRoute: eventLink.plannedRoute || null,
+        },
+      } : {}),
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -98,6 +125,7 @@ router.post('/join', async (req, res) => {
       runnerId: session.runner,
       startTime: session.startedAt,
       status: session.status,
+      sport: session.sport || 'run',
       ended,
     });
   } catch (error) {
@@ -116,7 +144,7 @@ router.get('/sessions', auth, async (req, res) => {
         .sort({ startedAt: -1 })
         .limit(limit)
         .select(
-          'code title status startedAt endedAt totalDistance avgSpeed maxSpeed avgPace pointCount'
+          'code title sport status startedAt endedAt totalDistance avgSpeed maxSpeed avgPace pointCount'
         )
         .lean(),
       TrackingSession.countDocuments({
@@ -255,6 +283,7 @@ router.get('/:roomCode', async (req, res) => {
       session: {
         code: session.code,
         title: session.title,
+        sport: session.sport || 'run',
         status: session.status,
         startedAt: session.startedAt,
         endedAt: session.endedAt || null,
@@ -423,7 +452,7 @@ router.post('/:roomCode/close', auth, async (req, res) => {
       },
       cheers,
       // Récords personales, segmentos, zapatilla y plan (runPostProcess).
-      ...(session.$locals.postProcess || { newRecords: [], segments: [], shoe: null, plan: null }),
+      ...(session.$locals.postProcess || { newRecords: [], segments: [], shoe: null, plan: null, event: null }),
     });
   } catch (error) {
     res.status(500).json({ error: error.message });

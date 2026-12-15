@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../utils/live_speed.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -325,11 +326,19 @@ class _RunDetailScreenState extends State<RunDetailScreen> {
   Widget _stats(RunAnalysis run) {
     final cheers = (_s['cheersCount'] as num?)?.toInt() ?? 0;
     final fastest = run.fastest;
+    final ride = _s['sport'] == 'ride';
     final tiles = <(String, String)>[
       ('Distancia', '${run.distanceKm.toStringAsFixed(2)} km'),
       ('Tiempo', formatRunDuration(run.duration)),
-      ('Ritmo medio', '${formatPace(run.avgPace)} /km'),
-      if (fastest != null) ('Mejor km', '${formatPace(fastest.pace)} (km ${fastest.number})'),
+      // En bici, velocidad (km/h) en vez de ritmo.
+      if (ride)
+        ('Velocidad media', liveSpeedOrPace(run.avgPace, 'ride').value)
+      else
+        ('Ritmo medio', '${formatPace(run.avgPace)} /km'),
+      if (fastest != null)
+        ride
+            ? ('Mejor km', '${liveSpeedOrPace(fastest.pace, 'ride').value} (km ${fastest.number})')
+            : ('Mejor km', '${formatPace(fastest.pace)} (km ${fastest.number})'),
       if (run.elevation.length >= 2) ('Subida', '+${run.elevationGain.round()} m'),
       if (cheers > 0) ('Ánimos', '🔥 $cheers'),
     ];
@@ -409,7 +418,10 @@ class _RunDetailScreenState extends State<RunDetailScreen> {
               ),
             ),
           const SizedBox(height: 4),
-          Text('Ritmo en min/km. ⚡ km más rápido · 🐢 más lento', style: AppTheme.bodySmall),
+          Text(
+            _s['sport'] == 'ride' ? 'Tiempo de cada km. ⚡ km más rápido · 🐢 más lento' : 'Ritmo en min/km. ⚡ km más rápido · 🐢 más lento',
+            style: AppTheme.bodySmall,
+          ),
         ],
       ),
     );

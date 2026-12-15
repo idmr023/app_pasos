@@ -92,6 +92,9 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
   Map<String, dynamic>? _sessionInfo;
   DateTime? _lastPointAt;
 
+  /// Deporte de la sala ('run' | 'trail' | 'ride'): en bici se muestra km/h.
+  String get sport => (_sessionInfo?['sport'] ?? 'run').toString();
+
   // --- Aviso fuera de ruta (corredor) ---
   // Histéresis: sale a > 50 m (2 fixes seguidos), vuelve a < 25 m. Solo
   // avisa después de haber estado sobre la ruta (llegar al punto de
@@ -413,6 +416,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
     return {
       'code': _roomCode,
       'title': info['title'] ?? 'Carrera en Vivo',
+      'sport': sport,
       'startedAt': info['startedAt'] ?? _sessionStartedAt?.toIso8601String(),
       'endedAt': info['endedAt'],
       'totalDistance': _finalStats?['totalDistance'] ?? info['totalDistance'],
@@ -936,6 +940,7 @@ class TrackingProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (session is Map) {
         _sessionInfo = Map<String, dynamic>.from(session);
         _sessionStartedAt = DateTime.tryParse(session['startedAt']?.toString() ?? '');
+        if (session['sport'] == 'ride') notifyListeners();
         if (session['plannedRoute'] is Map) {
           _applyPlannedRouteJson(session['plannedRoute']);
           notifyListeners();

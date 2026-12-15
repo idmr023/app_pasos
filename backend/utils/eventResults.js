@@ -112,7 +112,7 @@ function rankResults(event, registrations, { withPrivate = false } = {}) {
     const bucket = byCat.get(String(r.category));
     if (!bucket) continue;
     bucket.rows.push({
-      ...(withPrivate ? { _id: r._id, code: r.code } : {}),
+      ...(withPrivate ? { _id: r._id, code: r.code, source: res.source || null } : {}),
       bib: r.bib,
       name: r.data?.fullName || '',
       gender: r.data?.gender || null,

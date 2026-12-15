@@ -57,6 +57,7 @@ function publicEventView(event, counts, req) {
     waiver: event.waiver,
     privacy: PRIVACY_TEXT,
     hasResults: Boolean(event.resultsPublishedAt),
+    live: event.live?.enabled ? { enabled: true, startedAt: event.live.startedAt || null, url: req ? `${publicUrl(req, event)}/vivo` : undefined } : null,
   };
 }
 

@@ -5,6 +5,7 @@ const ClubEvent = require('../models/ClubEvent');
 const EventRegistration = require('../models/EventRegistration');
 const { PAYMENT_METHODS } = require('../utils/eventRegistration');
 const { rankResults } = require('../utils/eventResults');
+const { eventLiveSnapshot } = require('../services/eventLive');
 const {
   countsByCategory, publicEventView, ownRegistrationView, createRegistration, saveProof, notifyRegistration,
 } = require('../services/clubEvents');
@@ -26,6 +27,15 @@ const registerLimiter = rateLimit({
 const lookupLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Demasiadas consultas. Intenta en unos minutos.' },
+});
+
+// El mapa en vivo consulta cada 15 s: límite propio, más amplio.
+const liveLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 400,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Demasiadas consultas. Intenta en unos minutos.' },
@@ -133,6 +143,23 @@ router.get('/events/:slug/results', lookupLimiter, async (req, res) => {
     const regs = await EventRegistration.find({ event: ev._id, status: 'confirmed', 'result.status': { $ne: null } })
       .select('category bib data.fullName data.gender result').lean();
     res.json({ success: true, title: ev.title, date: ev.date, publishedAt: ev.resultsPublishedAt, categories: rankResults(ev, regs) });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+// GET /api/public/events/:slug/live?since=ISO&known=CODE1,CODE2
+//   → mapa en vivo del evento (como el del club: incremental con since/known).
+router.get('/events/:slug/live', liveLimiter, async (req, res) => {
+  try {
+    const ev = await loadPublicEvent(req, res);
+    if (!ev) return;
+    if (!ev.live?.enabled) return res.status(404).json({ error: 'Este evento no tiene seguimiento en vivo' });
+    const now = new Date();
+    const sinceRaw = req.query.since ? new Date(String(req.query.since)) : null;
+    const since = sinceRaw && !Number.isNaN(sinceRaw.getTime()) && now - sinceRaw < 60 * 60000 ? sinceRaw : null;
+    const known = new Set(String(req.query.known || '').toUpperCase().split(',').filter(Boolean).slice(0, 400));
+    res.json({ success: true, ...(await eventLiveSnapshot(ev, { since, known, now })) });
   } catch (error) {
     fail(res, error);
   }

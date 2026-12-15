@@ -160,7 +160,7 @@ async function athleteRows(group, tz, now = new Date()) {
   const today = localDateStr(now, tz);
   const since = new Date(now.getTime() - 42 * 86400000);
   const [runs, plans, unread] = await Promise.all([
-    TrackingSession.find({ runner: { $in: ids }, status: 'completed', deletedAt: null, startedAt: { $gte: since } })
+    TrackingSession.find({ runner: { $in: ids }, status: 'completed', deletedAt: null, sport: { $ne: 'ride' }, startedAt: { $gte: since } })
       .select('runner startedAt endedAt totalDistance avgPace').lean(),
     TrainingPlan.find({ user: { $in: ids }, active: true }).select('user group source sessions raceName raceDate createdAt').lean(),
     SessionComment.aggregate([
@@ -469,7 +469,7 @@ router.get('/groups/:gid/athletes/:uid', auth, async (req, res) => {
     const [athlete, plan, runs, body] = await Promise.all([
       User.findById(uid),
       TrainingPlan.findOne({ user: uid, active: true }),
-      TrackingSession.find({ runner: uid, status: 'completed', deletedAt: null, startedAt: { $gte: new Date(now - 90 * 86400000) } })
+      TrackingSession.find({ runner: uid, status: 'completed', deletedAt: null, sport: { $ne: 'ride' }, startedAt: { $gte: new Date(now - 90 * 86400000) } })
         .select('startedAt endedAt totalDistance avgPace').lean(),
       bodyForCoach(uid, { tz, now }), // null si el atleta no lo compartió (opt-in)
     ]);
@@ -546,7 +546,7 @@ router.put('/groups/:gid/athletes/:uid/paces', auth, async (req, res) => {
     if (!uid) return;
     let paces;
     if (req.body?.suggested === true) {
-      const runs = await TrackingSession.find({ runner: uid, status: 'completed', deletedAt: null, startedAt: { $gte: new Date(Date.now() - 90 * 86400000) } })
+      const runs = await TrackingSession.find({ runner: uid, status: 'completed', deletedAt: null, sport: { $ne: 'ride' }, startedAt: { $gte: new Date(Date.now() - 90 * 86400000) } })
         .select('startedAt totalDistance avgPace').lean();
       const s = suggestPaces(runs);
       if (!s) return fail(res, 400, 'Aún no hay una carrera de 3 km o más en los últimos 90 días para sugerir ritmos');

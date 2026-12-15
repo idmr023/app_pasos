@@ -89,7 +89,7 @@ app.use(cors(allowedOrigins.length > 0
 // gzip: el catálogo de ejercicios, historiales y rutas pesan 3–10 veces
 // menos. La app (dart:io) descomprime sola. No afecta a Socket.IO.
 app.use(compression({ threshold: 1024 }));
-// .gpx de una actividad larga (maratón a 1 punto/s ≈ 6–10 MB): límite propio.
+// .gpx de una actividad larga (maratón a 1 punto/s ≈ 6–10 MB) o .fit en base64: límite propio.
 app.use('/api/training/sessions/gpx', express.json({ limit: '15mb' }));
 // Comprobante de pago en base64 (≤ 1,5 MB de imagen ≈ 2 MB de texto).
 app.use('/api/public/registrations', express.json({ limit: '3mb' }));
@@ -197,6 +197,18 @@ app.get('/track/:code', (req, res) => {
 // Página pública de un evento: inscripción, pago y estado (sin app).
 app.get(['/e/:slug', '/e/:slug/r/:code'], (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'event.html'));
+});
+// Evento en vivo: todos los corredores en un mapa, búsqueda por dorsal y ánimos.
+app.get('/e/:slug/vivo', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'event-live.html'));
+});
+
+// Vincula el dominio con la app Android: Google Contraseñas comparte las
+// credenciales web ↔ app. Huellas en ANDROID_CERT_SHA256 (utils/assetLinks.js).
+const { buildAssetLinks } = require('./utils/assetLinks');
+app.get('/.well-known/assetlinks.json', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.json(buildAssetLinks());
 });
 
 app.get('/api/health', (req, res) => {

@@ -57,7 +57,7 @@ resto suaves; con ritmos VDOT si hay nivel, si no por RPE.
 | DELETE | `/sessions/:id` | Borra solo del módulo (no de Strava) |
 | GET | `/strava/activities?page` | Actividades de Strava con `imported`/`sessionId` |
 | POST | `/strava/import {activityIds}` | Importa ≤ 15; secuencial; corta al primer 429 y devuelve `failed` |
-| POST | `/sessions/gpx` | Sube un `.gpx` (texto, ≤ 15 MB): `{gpx, sport?, title?, sessionType?, rpe?, feeling?, notes?, runWorkoutId?, tzOffsetMin?}` → 201 `{session, stats, plan:{added, marked}}`; 409 `GPX_DUPLICATE` + `sessionId` si ya se subió |
+| POST | `/sessions/gpx` | Sube un `.gpx` (texto, ≤ 15 MB) o un `.fit` / `.zip` de Garmin Connect (base64): `{gpx \| fit, sport?, title?, sessionType?, rpe?, feeling?, notes?, runWorkoutId?, tzOffsetMin?}` → 201 `{session, stats, plan:{added, marked}}`; 409 `GPX_DUPLICATE` + `sessionId` si ya se subió |
 
 `POST /sessions` y `PUT /sessions/:id` aceptan también `runWorkoutId` (ligar a una rutina de
 correr; `null` la desliga). Si la sesión no trae tipo/título, toma los de la rutina.
@@ -79,19 +79,50 @@ Garmin/Coros/Strava) y calcula:
 Errores claros: sin `trkpt`, ruta planificada sin tiempos, menos de 50 m. Si hay plan activo
 (`TrainingPlan`) se agrega a su bitácora (`source: 'gpx'`) y se marca la sesión del día.
 
-## Rutinas de correr `/api/run-workouts`
+## Subir .fit (`backend/services/fitActivity.js`, puro)
 
-Plantillas como «Series 6×800» o «Rodaje 8K» (`models/RunWorkout.js`): `name` (único por
-usuario), `type` (`easy|long|tempo|intervals|fartlek|hills|recovery|race|technique|other`),
-`steps[{kind: warmup|run|interval|cooldown, repeat, distanceKm|durationMin, target,
-restDistanceKm|restDurationMin, restTarget, note}]`, `notes`.
+El formato nativo de Garmin, Coros, Suunto, Wahoo y Polar. Mientras el programa de API de
+Garmin no acepte solicitudes nuevas (pausado desde 09/2026), es la vía para traer actividades
+del reloj: Garmin Connect web → actividad → ⚙ → **Exportar original** (baja un `.zip` con el
+`.fit`; se acepta tal cual, guardado o deflate).
+
+- Lector propio del protocolo FIT, sin dependencias: definiciones (little/big-endian, campos
+  de desarrollador saltados), cabecera de hora comprimida y FIT encadenados. Lee `file_id`
+  (rechaza cursos, `type 6`), `session`/`sport` (running, trail por `sub_sport 3`, bici,
+  caminata, senderismo) y `record` (posición en semicírculos, `enhanced_altitude`, FC,
+  cadencia, distancia del reloj).
+- `fitToSession(buffer)` → mismo cálculo que el .gpx (`pointsToSession`). Si todos los puntos
+  traen la distancia del reloj, se usa esa (sirve también en cinta, sin GPS); si no, el GPS.
+- Se guarda con `source: 'gpx'` (= subida de archivo) y la misma huella `gpxHash`.
+- App: `pickActivityFile` (`lib/utils/gpx_picker.dart`) reconoce .gpx / .fit / .zip por el
+  contenido; .fit ≤ 10 MB. En la bitácora del plan, el .fit va por `POST /training/sessions/gpx`.
+
+## Rutinas de correr, trail, bici y natación `/api/run-workouts`
+
+Plantillas como «Series 6×800», «Rodada 1 h Z2» o «Nado 8×100» (`models/RunWorkout.js`): `name` (único por
+usuario), `sport` (`run|trail|ride|swim`, por defecto `run`; las rutinas viejas sin deporte cuentan como
+`run`), `poolLengthM` (25/50, solo natación), `type` (`easy|long|tempo|intervals|fartlek|hills|recovery|race|technique|other`),
+`steps[{kind: warmup|run|interval|cooldown|drill, repeat, distanceKm|durationMin, target,
+restDistanceKm|restDurationMin, restTarget, note, elevationGainM, stroke, equipment, sendOffSec}]`, `notes`.
+
+Campos por deporte (el servidor descarta los que no tocan):
+
+| Deporte | Objetivo (`target`) | Extra |
+|---|---|---|
+| `run` | ritmo min/km («4:30»), zona o texto | — |
+| `trail` | igual; sin objetivo estima con suave × 1,25 | `elevationGainM` (D+ del paso; cada 100 m suma el tiempo de 1 km) |
+| `ride` | velocidad («28 km/h»), zona o vatios; sin velocidad estima 25 km/h | `elevationGainM` |
+| `swim` | ritmo por 100 m («1:45»); sin ritmo estima 2:00/100 m | `stroke` (`free|back|breast|fly|im|kick|choice`), `equipment` (`pull|board|fins|paddles|snorkel`), `sendOffSec` («sales cada», solo series: fija el tiempo de cada repetición con el descanso incluido); `kind: drill` = técnica |
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/` | Lista con `summary` («15 min calentamiento @ suave · 6 × 800 m @ 4:30 (rec 2 min trote)…»), `estimate {km, min}` (ritmo suave del perfil de corredor), `timesDone`, `lastDone` |
+| GET | `/` | Lista (`?sport=` filtra) con `summary` («15 min calentamiento @ suave · 6 × 800 m @ 4:30 (rec 2 min trote)…»; al nadar «8 × 100 m libre con pull @ 1:45 (cada 2:00)»), `estimate {km, min}` (ritmo suave del perfil de corredor), `timesDone`, `lastDone` |
 | POST | `/` | Crea (409 si el nombre existe) |
-| GET | `/:id` | Rutina + `history[{date, km, paceMinKm, avgHr, rpe, feeling, source}]` + `trend {text, paceDeltaSec, hrDelta}` (primera mitad vs última; necesita ≥ 2 registros con ritmo) |
+| GET | `/:id` | Rutina + `history[{date, km, paceMinKm, avgHr, rpe, feeling, source}]` + `trend {text, paceDeltaSec, hrDelta}` (primera mitad vs última; necesita ≥ 2 registros con ritmo). En bici la tendencia va en km/h y al nadar en s/100 m |
 | PUT/DELETE | `/:id` | Editar / borrar (las sesiones quedan, solo se desligan) |
+
+Una sesión manual ligada a una rutina toma su deporte si no manda `sport`. La importación unificada
+(`/api/import`, `runs`) acepta `sport`/`deporte`, `m` (metros), `gain`, `stroke`/`estilo`, `equipment`, `sendOff` y `poolM`.
 
 Lógica pura en `services/runWorkouts.js` (`sanitizeWorkout`, `summarize`, `estimate`,
 `workoutProgress`); el mismo resumen/estimación en Dart: `lib/utils/run_workout_format.dart`.
@@ -104,16 +135,19 @@ compartido con `/api/routes/strava/sync`).
 - `lib/models/training.dart`, `lib/services/training_service.dart`, `lib/providers/training_provider.dart`
 - `lib/screens/training/`: `training_hub_screen.dart`, `strava_import_screen.dart`,
   `training_session_screen.dart`, `training_log_screen.dart`, `training_profile_sheet.dart`, `training_widgets.dart`
-- «Registrar» abre: **Subir .gpx** (`gpx_upload_screen.dart`: deporte, rutina, RPE, sensación →
-  resumen y «Ver análisis completo»), **A mano** y **Mis rutinas de correr**
-  (`run_workouts_screen.dart`: lista, editor por pasos con plantillas Rodaje/Series/Tempo/Fondo,
-  detalle con tendencia, gráfico de ritmo e historial; registrar con .gpx o a mano).
+- «Registrar» abre: **Subir .gpx o .fit** (`gpx_upload_screen.dart`: deporte, rutina, RPE, sensación →
+  resumen y «Ver análisis completo»), **A mano** y **Mis rutinas: correr, bici, nado**
+  (`run_workouts_screen.dart`: lista con filtro por deporte; editor con selector Correr/Trail/Bici/Natación,
+  plantillas de cada deporte, piscina 25/50 m y, por paso, D+ (trail/bici) o estilo, material y «sales cada»
+  (natación, distancias en metros); detalle con tendencia, gráfico de ritmo —velocidad en bici, /100 m al
+  nadar— e historial; registrar con .gpx o a mano con el deporte ya elegido).
 
 ## Tests
 
 `cd backend && npm test` → `tests/trainingAnalysisService.test.js` (VDOT, ritmos, carga, splits,
 clasificación, comparación, semanas, build/reduce/deload, objetivo) y
-`tests/gymRunImport.test.js` (GPX sintético con pausa, cuesta y FC; errores; rutinas de correr).
+`tests/gymRunImport.test.js` (GPX sintético con pausa, cuesta y FC; errores; rutinas de correr) y
+`tests/fitActivity.test.js` (FIT sintético: GPS, cinta, trail/bici, hora comprimida, .zip, errores).
 Flutter: `test/run_workout_format_test.dart`.
 
 ## Pendiente / ideas

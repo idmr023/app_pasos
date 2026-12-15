@@ -13,6 +13,7 @@ const ExerciseProgress = require('../models/ExerciseProgress');
 const { computeNext, parsePrescription } = require('../services/progressionService');
 const routineCsv = require('../services/routineCsv');
 const { mapRoutineExercise, mapRoutineExercises, previewRoutineImport, saveRoutineImport } = require('../services/routineImport');
+const { normalizeSetType, isWorkingSet, workoutVolume, workingSetCount, topWorkingWeight } = require('../utils/workoutSets');
 
 const EXERCISE_XP = 5;
 const STREAK_XP = 500;
@@ -40,7 +41,8 @@ function parseSetLogs(raw) {
       weightKg: Math.min(500, Math.max(0, parseFloat(s?.weightKg) || 0)),
       reps: Math.min(200, Math.max(0, parseInt(s?.reps) || 0)),
       seconds: Math.min(3600, Math.max(0, parseInt(s?.seconds) || 0)),
-      rir: Number.isInteger(rir) ? Math.min(10, Math.max(-1, rir)) : null
+      rir: Number.isInteger(rir) ? Math.min(10, Math.max(-1, rir)) : null,
+      type: normalizeSetType(s?.type)
     };
   });
 }
@@ -53,6 +55,10 @@ function progressToResponse(p) {
     currentSeconds: p.currentSeconds || 0,
     unit: p.unit || 'kg',
     loadNote: p.loadNote || '',
+    note: p.note || '',
+    lastSets: (p.lastSets || []).map(s => ({
+      weightKg: s.weightKg || 0, reps: s.reps || 0, seconds: s.seconds || 0, type: s.type || 'normal'
+    })),
     status: p.status || 'calibrating',
     bridgeTargetKg: p.bridgeTargetKg || 0,
     bridgeHeavySets: p.bridgeHeavySets || 0,
@@ -67,6 +73,16 @@ function progressToResponse(p) {
  * de ExerciseProgress. Devuelve la lista `progression` para la respuesta.
  */
 async function updateProgression(userId, routineId, exercises) {
+  // "Anterior": las series de hoy tal cual, calentamientos incluidos.
+  for (const e of exercises) {
+    if (!e.exercise || !e.allSets || !e.allSets.length) continue;
+    await ExerciseProgress.updateOne(
+      { user: userId, exercise: e.exercise },
+      { $set: { lastSets: e.allSets.map(s => ({ weightKg: s.weightKg, reps: s.reps, seconds: s.seconds, type: s.type })) } },
+      { upsert: true }
+    );
+  }
+
   const withLogs = exercises.filter(e => e.exercise && e.setLogs && e.setLogs.length > 0);
   if (!withLogs.length) return [];
 
@@ -345,6 +361,11 @@ router.get('/exercises/:id', auth, async (req, res) => {
 
     const ex = await Exercise.findOne({ externalId: id });
     if (ex) return res.json({ exercise: exerciseToResponse(ex) });
+    // Ejercicios del seed: su id es el _id de Mongo.
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      const byId = await Exercise.findById(id);
+      if (byId) return res.json({ exercise: exerciseToResponse(byId) });
+    }
 
     const data = await fetchJson(`${WGER_BASE}/exerciseinfo/${id}/`);
     const exercise = transformWgerExercise(data);
@@ -544,8 +565,10 @@ router.post('/workouts', auth, async (req, res) => {
           exercise: e.exerciseId,
           exerciseName: (e.exerciseName || '').toString().slice(0, 200),
           setsCompleted: setLogs.length,
-          repsCompleted: setLogs.map(s => (s.seconds > 0 && s.reps === 0 ? `${s.seconds}s` : String(s.reps))).join(',').slice(0, 50),
-          weightKg: Math.max(...setLogs.map(s => s.weightKg)),
+          repsCompleted: setLogs.filter(s => s.type !== 'warmup')
+            .map(s => (s.seconds > 0 && s.reps === 0 ? `${s.seconds}s` : String(s.reps))).join(',').slice(0, 50),
+          // Récords y resumen con series de trabajo: el calentamiento no cuenta.
+          weightKg: topWorkingWeight(setLogs),
           setLogs
         };
       }
@@ -578,8 +601,11 @@ router.post('/workouts', auth, async (req, res) => {
         const prescription = raw && typeof raw === 'object'
           ? mapRoutineExercise({ ...raw, exerciseId: mapped.exercise }, 0).value
           : undefined;
+        if (mapped.setLogs) {
+          // Al motor solo van las series de trabajo (sin calentamiento ni drop set).
+          return { ...mapped, prescription, allSets: mapped.setLogs, setLogs: mapped.setLogs.filter(isWorkingSet) };
+        }
         const e = { ...mapped, prescription };
-        if (e.setLogs) return e;
         // Versión antigua de la app: sesión aproximada solo si hay reps numéricas y peso.
         const reps = parseInt(e.repsCompleted);
         if (e.setsCompleted > 0 && e.weightKg > 0 && /^\d+$/.test(e.repsCompleted.trim()) && reps > 0) {
@@ -592,12 +618,19 @@ router.post('/workouts', auth, async (req, res) => {
       console.error('Error en progresión de carga:', err.message);
     }
 
+    const newRecords = [];
     if (mappedExercises.length > 0) {
       for (const e of mappedExercises) {
         const w = e.weightKg || 0;
         if (w > 0 && w <= 500 && e.exercise) {
           const prev = await PersonalRecord.findOne({ user: req.user._id, exercise: e.exercise });
           if (!prev || w > prev.maxWeightKg) {
+            newRecords.push({
+              exerciseId: e.exercise,
+              exerciseName: e.exerciseName || '',
+              weightKg: w,
+              previousKg: prev ? prev.maxWeightKg : 0
+            });
             await PersonalRecord.findOneAndUpdate(
               { user: req.user._id, exercise: e.exercise },
               { user: req.user._id, exercise: e.exercise, exerciseName: e.exerciseName || '', maxWeightKg: w },
@@ -637,7 +670,30 @@ router.post('/workouts', auth, async (req, res) => {
       await req.user.save();
     }
 
-    res.status(201).json({ workout, xpGained: totalXp, progression });
+    // Resumen: volumen, récords y comparación con la sesión anterior de la misma rutina.
+    let summary = null;
+    try {
+      const sameRoutine = validRoutineId
+        ? { routine: validRoutineId }
+        : (routineName ? { routineName } : null);
+      const prevSession = sameRoutine
+        ? await Workout.findOne({ user: req.user._id, ...sameRoutine, _id: { $ne: workout._id }, date: { $lt: workout.date } })
+          .sort({ date: -1 }).lean()
+        : null;
+      summary = {
+        volumeKg: workoutVolume(mappedExercises),
+        sets: workingSetCount(mappedExercises),
+        duration: workout.duration,
+        newRecords,
+        previous: prevSession
+          ? { date: prevSession.date, duration: prevSession.duration || 0, volumeKg: workoutVolume(prevSession.exercises), sets: workingSetCount(prevSession.exercises) }
+          : null
+      };
+    } catch (err) {
+      console.error('Error en resumen del workout:', err.message);
+    }
+
+    res.status(201).json({ workout, xpGained: totalXp, progression, summary });
   } catch (error) {
     res.status(500).json({ error: 'Error al registrar entrenamiento' });
   }
@@ -659,7 +715,7 @@ router.get('/progress', auth, async (req, res) => {
 // Ajuste manual de la base: reinicia estancamiento y puente.
 router.put('/progress/:exerciseId', auth, async (req, res) => {
   try {
-    const { currentWeightKg, unit, loadNote, exerciseName } = req.body;
+    const { currentWeightKg, unit, loadNote, exerciseName, note } = req.body;
     const set = {};
     if (currentWeightKg !== undefined) {
       const w = Number(currentWeightKg);
@@ -681,6 +737,7 @@ router.put('/progress/:exerciseId', auth, async (req, res) => {
       set.unit = unit;
     }
     if (loadNote !== undefined) set.loadNote = loadNote.toString().slice(0, 60);
+    if (note !== undefined && note !== null) set.note = note.toString().trim().slice(0, 500);
     if (exerciseName !== undefined) set.exerciseName = exerciseName.toString().slice(0, 200);
     if (!Object.keys(set).length) return res.status(400).json({ error: 'Nada que actualizar' });
 

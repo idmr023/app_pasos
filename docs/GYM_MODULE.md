@@ -60,8 +60,9 @@ Hay **1,327+ ejercicios** sincronizados desde la **WorkoutX API** (`api.workoutx
     exerciseName:  String,
     setsCompleted: Number,   // con setLogs, lo calcula el servidor
     repsCompleted: String,
-    weightKg:      Number,   // peso máximo (PR y logros)
-    setLogs: [{ weightKg, reps, seconds, rir }]  // series reales (opcional)
+    weightKg:      Number,   // peso máximo de las series de trabajo (PR y logros)
+    setLogs: [{ weightKg, reps, seconds, rir, type }]  // series reales (opcional)
+    // type: 'normal' | 'warmup' | 'drop' | 'failure' (backend/utils/workoutSets.js ↔ SetType en lib/models/workout.dart)
   }]
 }
 ```
@@ -78,6 +79,8 @@ Estado de progresión por usuario y ejercicio. Índice único `{ user: 1, exerci
   currentSeconds,    // ejercicios por tiempo
   unit: 'kg' | 'lb', // solo visualización, se recuerda por ejercicio
   loadNote,          // "por lado", "por mancuerna"...
+  note,              // nota fija del usuario (≤ 500), sale en cada entrenamiento
+  lastSets: [{ weightKg, reps, seconds, type }],  // última sesión tal cual (columna "Anterior")
   status: 'calibrating' | 'progressing' | 'bridge',
   bridgeTargetKg, bridgeHeavySets, stallCount,
   lastSession: { date, weightKg, reps: [Number] },
@@ -98,9 +101,9 @@ Estado de progresión por usuario y ejercicio. Índice único `{ user: 1, exerci
 | GET | `/api/gym/routines/:id` | Detalle de rutina |
 | PUT | `/api/gym/routines/:id` | Editar rutina |
 | DELETE | `/api/gym/routines/:id` | Eliminar rutina |
-| POST | `/api/gym/workouts` | Registrar sesión. Acepta `routineId` y por ejercicio `setLogs` + `prescription`; responde `progression[]` |
+| POST | `/api/gym/workouts` | Registrar sesión. Acepta `routineId` y por ejercicio `setLogs` (con `type`) + `prescription`; responde `progression[]` y `summary` (`volumeKg`, `sets`, `duration`, `newRecords[]`, `previous` = sesión anterior de la misma rutina) |
 | GET | `/api/gym/progress?exerciseIds=a,b` | Estado y sugerencia vigente por ejercicio |
-| PUT | `/api/gym/progress/:exerciseId` | Ajuste manual: `currentWeightKg` (reinicia puente y estancamiento), `unit`, `loadNote` |
+| PUT | `/api/gym/progress/:exerciseId` | Ajuste manual: `currentWeightKg` (reinicia puente y estancamiento), `unit`, `loadNote`, `note` |
 | GET | `/api/gym/streak` | Racha de semanas |
 | GET | `/api/gym/workouts?limit=` | Historial de entrenamientos |
 
@@ -125,7 +128,7 @@ Motor puro en `backend/services/progressionService.js` (`computeNext(prescriptio
 
 Acciones: `calibrate`, `increase`, `hold`, `bridge`, `decrease`, `deload`. Todo peso se redondea al incremento. Si el usuario usa otro peso del sugerido, manda lo que hizo de verdad.
 
-Flutter: `WorkoutScreen` carga `GET /progress` al abrir, precarga el peso por serie (en puente, las primeras `heavySets` con el peso nuevo), muestra "Objetivo de hoy" (`Selector<GymProvider, ExerciseProgress?>`), registra reps por serie (precargadas con el objetivo), pregunta reps en reserva mientras calibra y muestra "Próxima sesión" al terminar. El rango y el incremento se editan en `RoutineBuilderScreen`; la base se ajusta en `ExerciseDetailSheet` ("Tu progresión").
+Flutter: `WorkoutScreen` carga `GET /progress` al abrir, precarga el peso por serie (en puente, las primeras `heavySets` con el peso nuevo), muestra el objetivo y el incremento bajo cada ejercicio, registra reps por serie (el objetivo como sugerencia), pregunta reps en reserva mientras calibra y `WorkoutSummaryScreen` muestra "Próxima sesión" al terminar. El rango y el incremento se editan en `RoutineBuilderScreen`; la base se ajusta en `ExerciseDetailSheet` ("Tu progresión").
 
 ---
 
@@ -231,14 +234,48 @@ La app siempre previsualiza antes de guardar: el usuario puede cambiar el ejerci
 
 ---
 
+## Entrenamiento (flujo)
+
+Gimnasio → tocar rutina → `RoutineDetailScreen` → "Iniciar entrenamiento" → `WorkoutScreen` → "Terminar" → `WorkoutSummaryScreen`.
+
+- **Modo guiado (por defecto)**: un ejercicio por página (`PageView`, se desliza): animación/imagen y "Cómo se hace" de la ficha (`GymProvider.loadExerciseDetails` → `GET /exercises/:id`, también ids de Mongo del seed), la serie actual en grande con − / + (paso = incremento del ejercicio, 5 lb en libras; tocar la cifra la escribe), "Antes 60×8" (tocar copia), cuadros de series (tocar elige, + añade) y botón **Hecho**. Descanso a pantalla completa con círculo, −15/+15, Saltar y **Lo que viene**. Al terminar las series del ejercicio pasa solo al siguiente al acabar el descanso. Voz (TTS, se silencia arriba) anuncia ejercicio, serie, peso y reps. "Ver todo" alterna con la tabla.
+
+- **Tabla por ejercicio**: Serie · Anterior · kg · Reps (Seg si es por tiempo) · ✓. Los campos vacíos usan lo que muestran (anterior u objetivo). Tocar "Anterior" copia esos valores. Al marcar, la serie siguiente sin peso hereda el peso.
+- **Tipos de serie** (tocar el número): normal, calentamiento (C), drop set (D), al fallo (F). Calentamiento no cuenta para volumen, récords ni progresión; drop set suma volumen pero no va al motor ni a récords; al fallo es de trabajo.
+- **Descanso automático**: al marcar ✓ arranca con el `restTime` del ejercicio (−15/+15 s, Saltar; vibración y beep al terminar). No arranca antes de un drop set ni al terminar todo.
+- **Nota fija** por ejercicio: se guarda al salir del campo y al terminar (`PUT /progress/:id {note}`), sale en el detalle y en cada entrenamiento.
+- **Calibración**: sin peso base, tras cada serie con peso pregunta las reps en reserva y ajusta la siguiente.
+- Si guardar falla, el entrenamiento sigue abierto para reintentar (no se pierde nada). Salir con series marcadas pide confirmación.
+- Tests: `test/workout_screen_test.dart`, `test/plate_calculator_test.dart`, `backend/tests/workoutSets.test.js`.
+
+## Calentamientos
+
+Catálogo local en `lib/data/warmups.dart` (sin servidor, funciona sin datos): por zona del cuerpo
+(**Brazos y hombros**, **Piernas**, **Cuerpo completo**) y por deporte (**Antes de correr**, **Antes de nadar**
+—en seco y luego 200 m suaves—, **Antes de la bici** —en seco y pedaleo progresivo—). Cada movimiento va por
+tiempo (`seconds`) o por repeticiones (`reps`, `perSide`); sin ninguno se marca a mano (`detail`).
+
+- `WarmupsScreen` (Gimnasio → "Calentamientos") lista ambos grupos con la duración aproximada.
+- `WarmupPlayerScreen`: primero la lista de movimientos y "Empezar"; luego uno por uno con la explicación,
+  cuenta atrás por reloj (`DateTime`, avanza sola; pausa, anterior, saltar) o "Hecho", **Lo que viene**, voz
+  (TTS, se silencia) y pantalla encendida. Devuelve `true` al terminar.
+- `RoutineDetailScreen` sugiere uno según los nombres de los ejercicios (`suggestWarmupFor`: piernas, tren
+  superior o cuerpo completo si hay mezcla) con "Calentar primero"; al terminar abre el entrenamiento.
+- El detalle de una rutina de correr/trail/bici/natación ofrece el del deporte (`warmupForSport`; trail = correr).
+- Tests: `test/warmups_test.dart`.
+
 ## Pantallas Flutter del Módulo Gym
 
 | Archivo | Widget | Descripción |
 |---|---|---|
-| `lib/screens/gym/gym_screen.dart` | GymScreen | Tab principal: racha, acciones, lista rutinas |
+| `lib/screens/gym/gym_screen.dart` | GymScreen | Tab principal: racha, acciones (nueva rutina, ejercicios, calentamientos), lista rutinas |
 | `lib/screens/gym/exercise_library_screen.dart` | ExerciseLibraryScreen | Grid ejercicios con filtros, modo selección |
 | `lib/screens/gym/routine_builder_screen.dart` | RoutineBuilderScreen | Crear/editar rutina, elegir ejercicios, configurar |
-| `lib/screens/gym/workout_screen.dart` | WorkoutScreen | Ejecutar rutina paso a paso con timer |
+| `lib/screens/gym/routine_detail_screen.dart` | RoutineDetailScreen | Al tocar una rutina: ejercicios con "Hoy", "Última vez" y nota; editar y eliminar arriba a la derecha; "Iniciar entrenamiento" |
+| `lib/screens/gym/workout_screen.dart` | WorkoutScreen | Entrenamiento en lista: por ejercicio, tabla Serie · Anterior · kg · Reps · ✓, objetivo e incremento, nota fija, tipos de serie, añadir/eliminar series, calculadora de discos, descanso automático |
+| `lib/screens/gym/warmup_player_screen.dart` | WarmupsScreen, WarmupPlayerScreen | Calentamientos por zona y por deporte, guiados con temporizador y voz |
+| `lib/screens/gym/workout_summary_screen.dart` | WorkoutSummaryScreen | Resumen: duración, volumen, series, récords, contra la sesión anterior, próxima sesión, compartir |
+| `lib/widgets/plate_calculator_sheet.dart` + `lib/utils/plate_calculator.dart` | PlateCalculatorSheet | Discos por lado (barra 20/15/10 kg) |
 | `lib/screens/gym/routine_import_screen.dart` | RoutineImportScreen | Importar CSV con vista previa e imágenes; exportar y plantilla |
 | `lib/widgets/workout_timer.dart` | WorkoutTimer | Widget reutilizable de cronómetro |
 

@@ -15,6 +15,8 @@ const trackingSessionSchema = new mongoose.Schema({
     required: true,
     index: true,
   },
+  // Deporte: en bici la app muestra km/h en vez de ritmo (min/km).
+  sport: { type: String, enum: ['run', 'trail', 'ride'], default: 'run' },
   title: {
     type: String,
     default: 'Carrera en Vivo',
@@ -108,6 +110,9 @@ const trackingSessionSchema = new mongoose.Schema({
     }],
     default: [],
   },
+  // Carrera de un evento del club (seguimiento en vivo, utils/eventLive.js).
+  event: { type: mongoose.Schema.Types.ObjectId, ref: 'ClubEvent', default: null },
+  eventRegistration: { type: mongoose.Schema.Types.ObjectId, ref: 'EventRegistration', default: null },
   // Papelera: fecha en que el corredor la eliminó. null = visible. Pasados
   // TRASH_DAYS (utils/trackingTrash.js) se borra de verdad con sus puntos GPS.
   deletedAt: {
@@ -122,5 +127,7 @@ trackingSessionSchema.index({ runner: 1, status: 1 });
 trackingSessionSchema.index({ runner: 1, deletedAt: 1, startedAt: -1 });
 trackingSessionSchema.index({ deletedAt: 1 }, { partialFilterExpression: { deletedAt: { $type: 'date' } } });
 trackingSessionSchema.index({ createdAt: -1 });
+// Mapa en vivo y tiempos de un evento.
+trackingSessionSchema.index({ event: 1, status: 1 }, { partialFilterExpression: { event: { $type: 'objectId' } } });
 
 module.exports = mongoose.model('TrackingSession', trackingSessionSchema);

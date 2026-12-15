@@ -82,3 +82,8 @@ Lógica pura en `backend/services/coachCompanion.js` (`companionState`, `replyTo
 - **App**:
   - `app_pasos/test/coach_companion_test.dart` (avatar con cada ánimo y accesorio, estilo guardado, globo con escritura, diario);
   - `app_pasos/test/coach_reminders_test.dart` (qué recordatorios se programan, ajustes y autocompletar de contraseñas).
+
+## Días de gimnasio del plan
+
+`plannedFor` cuenta toda actividad con rutina, no solo correr: sesión de carrera del plan (con `gym` si el día es combinado, `sessions[].gymRoutine`), días solo de gimnasio del plan (`TrainingPlan.gymDays`, `kind: 'gym'`, título "Gym: <rutina>") y, si el plan no dice nada ese día, la semana tipo del perfil. Antes los días solo de gym de una importación se descartaban y el coach decía "hoy es descanso". `parsePlanTable` y `/api/import` ahora los guardan en `gymDays` (planes importados antes del cambio: volver a importar). Tests: `backend/tests/coachCompanion.test.js`, `backend/tests/planImportGym.test.js`.
+

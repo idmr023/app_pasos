@@ -1,12 +1,13 @@
 const mongoose = require('mongoose');
 
-// Rutina de correr (plantilla reutilizable): "15' suave + 6×800 m a 4:30
+// Rutina de resistencia (plantilla reutilizable) de correr, trail, bici o natación: "15' suave + 6×800 m a 4:30
 // rec 2' + 10' suave". Cada vez que la haces queda una sesión de
 // Entrenamiento ligada (`TrainingSession.runWorkout`) y así se ve el progreso
 // de la misma rutina en el tiempo. Ver docs/TRAINING.md.
 
 const stepSchema = new mongoose.Schema({
-  kind: { type: String, enum: ['warmup', 'run', 'interval', 'cooldown'], required: true },
+  // drill = técnica (sobre todo natación).
+  kind: { type: String, enum: ['warmup', 'run', 'interval', 'cooldown', 'drill'], required: true },
   repeat: { type: Number, min: 1, max: 50, default: 1 },     // solo interval
   distanceKm: { type: Number, min: 0, max: 100, default: null },
   durationMin: { type: Number, min: 0, max: 600, default: null },
@@ -15,11 +16,20 @@ const stepSchema = new mongoose.Schema({
   restDurationMin: { type: Number, min: 0, max: 30, default: null },
   restTarget: { type: String, maxlength: 40, default: '' },   // "trote", "caminando"
   note: { type: String, maxlength: 120, default: '' },
+  // Trail: desnivel positivo del paso.
+  elevationGainM: { type: Number, min: 0, max: 5000, default: null },
+  // Natación: estilo, material y "sales cada" (segundos, por repetición).
+  stroke: { type: String, enum: ['', 'free', 'back', 'breast', 'fly', 'im', 'kick', 'choice'], default: '' },
+  equipment: { type: [String], default: [] },
+  sendOffSec: { type: Number, min: 0, max: 900, default: null },
 }, { _id: false });
 
 const runWorkoutSchema = new mongoose.Schema({
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   name: { type: String, required: true, trim: true, maxlength: 60 },
+  // Deporte de la rutina (mismo nombre que TrainingSession.sport).
+  sport: { type: String, enum: ['run', 'trail', 'ride', 'swim'], default: 'run' },
+  poolLengthM: { type: Number, enum: [25, 50, null], default: null }, // solo natación
   type: {
     type: String,
     enum: ['easy', 'long', 'tempo', 'intervals', 'fartlek', 'hills', 'recovery', 'race', 'technique', 'other'],

@@ -91,11 +91,27 @@ function elevationGain(eles) {
  * Convierte el GPX en una sesión de Entrenamiento.
  * → { session: {...campos de TrainingSession}, stats: {points, paused}, hash } o { error }
  */
-function gpxToSession(xml, { sport: forcedSport } = {}) {
+function gpxToSession(xml, opts = {}) {
   const { name, type, points: raw } = parseGpxPoints(xml);
   if (raw.length < 2) return { error: 'El archivo no tiene un recorrido (trkpt). ¿Es un .gpx de una actividad?' };
   const pts = raw.filter((p) => p.t != null).sort((a, b) => a.t - b.t);
   if (pts.length < 2) return { error: 'El GPX no tiene horas en los puntos: parece una ruta planificada, no una actividad grabada.' };
+  return pointsToSession({ name, type, pts }, opts);
+}
+
+/** Distancia entre dos puntos: la del reloj si ambos la traen (.fit), si no la del GPS. */
+function stepDistance(a, b) {
+  if (a.dist != null && b.dist != null) return { d: Math.max(0, b.dist - a.dist), device: true };
+  if (a.lat == null || b.lat == null) return { d: 0, device: false };
+  return { d: haversine(a, b), device: false };
+}
+
+/**
+ * Sesión de Entrenamiento a partir de puntos con hora, ya ordenados.
+ * Punto: {lat, lon, ele, t, hr, cad, dist?} (dist = metros acumulados del reloj).
+ * La usan el .gpx y el .fit (services/fitActivity.js).
+ */
+function pointsToSession({ name, type, pts }, { sport: forcedSport } = {}) {
 
   // Recorrido: distancia acumulada, tiempo en movimiento (velocidad ≥ 0,5 m/s y huecos ≤ 2 min).
   const cum = [0];
@@ -111,8 +127,9 @@ function gpxToSession(xml, { sport: forcedSport } = {}) {
     const a = pts[i - 1];
     const b = pts[i];
     const dt = (b.t - a.t) / 1000;
-    let d = haversine(a, b);
-    if (dt > 0 && d / dt > 50) d = 0; // salto del GPS
+    const step = stepDistance(a, b);
+    let d = step.d;
+    if (!step.device && dt > 0 && d / dt > 50) d = 0; // salto del GPS
     cum.push(cum[i - 1] + d);
     const isMoving = dt > 0 && dt <= 120 && d / dt >= 0.5;
     if (isMoving) {
@@ -215,4 +232,4 @@ function gpxToSession(xml, { sport: forcedSport } = {}) {
   };
 }
 
-module.exports = { gpxToSession, parseGpxPoints, haversine, elevationGain, sportFromType };
+module.exports = { gpxToSession, pointsToSession, parseGpxPoints, haversine, elevationGain, sportFromType };

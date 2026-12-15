@@ -43,6 +43,24 @@ const clubEventSchema = new mongoose.Schema({
   waiver: { type: String, default: '' },
   status: { type: String, enum: ['draft', 'published', 'closed', 'cancelled'], default: 'draft' },
   resultsPublishedAt: { type: Date, default: null }, // resultados visibles en /e/:slug
+  // Seguimiento en vivo del día (utils/eventLive.js): mapa público /e/:slug/vivo
+  // y tiempos por GPS. Salida/meta las marca el organizador o salen de la ruta .gpx.
+  live: {
+    enabled: { type: Boolean, default: false },
+    start: { lat: Number, lng: Number },
+    finish: { lat: Number, lng: Number },
+    radiusM: { type: Number, default: 60 },
+    startedAt: { type: Date, default: null }, // largada (tiempo de pistola)
+    route: {
+      type: {
+        name: { type: String, default: 'Ruta', maxlength: 80 },
+        points: { type: [[Number]], default: undefined }, // [lat, lng, ele?]
+        totalDistance: { type: Number, default: 0 }, // m
+        elevationGain: { type: Number, default: 0 },
+      },
+      default: undefined,
+    },
+  },
 }, { timestamps: true });
 
 clubEventSchema.index({ club: 1, date: -1 });

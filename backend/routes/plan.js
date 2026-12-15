@@ -84,7 +84,7 @@ router.post('/', auth, async (req, res) => {
     const today = localDateStr(new Date(), tz);
     // Volumen actual: media de las últimas 4 semanas de carreras grabadas.
     const since = new Date(Date.now() - 28 * 86400000);
-    const runs = await TrackingSession.find({ runner: req.user._id, status: 'completed', deletedAt: null, startedAt: { $gte: since } })
+    const runs = await TrackingSession.find({ runner: req.user._id, status: 'completed', deletedAt: null, sport: { $ne: 'ride' }, startedAt: { $gte: since } })
       .select('totalDistance').lean();
     const currentWeeklyKm = runs.reduce((a, r) => a + (r.totalDistance || 0), 0) / 4;
 
@@ -131,10 +131,10 @@ router.post('/import', auth, async (req, res) => {
     const today = localDateStr(new Date(), tz);
     const year = parseInt((req.body?.raceDate || today).slice(0, 4), 10);
     // Las hojas suelen empezar antes del año de la carrera (p. ej. ene–may).
-    const { sessions, skipped } = parsePlanTable(text, { defaultYear: Number.isFinite(year) ? year : undefined });
+    const { sessions, skipped, gymDays } = parsePlanTable(text, { defaultYear: Number.isFinite(year) ? year : undefined });
     let gen;
     try {
-      gen = buildImportedPlan(sessions, { raceDate: req.body?.raceDate, goalKm: req.body?.goalKm });
+      gen = buildImportedPlan(sessions, { raceDate: req.body?.raceDate, goalKm: req.body?.goalKm, gymDays });
     } catch (e) {
       return res.status(400).json({ error: e.message, skipped });
     }

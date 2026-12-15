@@ -175,3 +175,26 @@ test('upcomingDays: semana para los recordatorios', () => {
   assert.equal(d[4].kind, 'rest');
   assert.equal(upcomingDays({ today: '2027-03-09', days: 3 })[0].kind, null);
 });
+
+test('plannedFor: días de gimnasio del plan no son descanso', () => {
+  const p = {
+    sessions: [{ date: '2027-03-09', type: 'easy', distanceKm: 8, title: 'Rodaje', gymRoutine: 'Core' }],
+    gymDays: [{ date: '2027-03-13', routine: 'Pierna' }],
+  };
+  const sab = plannedFor('2027-03-13', { plan: p, profile: null });
+  assert.equal(sab.kind, 'gym');
+  assert.equal(sab.title, 'Gym: Pierna');
+  const mar = plannedFor('2027-03-09', { plan: p, profile: null });
+  assert.equal(mar.kind, 'run');
+  assert.equal(mar.gym, 'Core');
+  assert.equal(plannedFor('2027-03-14', { plan: p, profile: null }).kind, 'rest');
+
+  const s = companionState({ today: '2027-03-13', hour: 8, plan: p, profile: null });
+  assert.equal(s.stage, 'pre');
+  assert.match(s.bubble, /Pierna/);
+  const run = companionState({ today: '2027-03-09', hour: 8, plan: p, profile: null });
+  assert.match(run.bubble, /\+ gym \(Core\)/);
+  const up = upcomingDays({ today: '2027-03-09', plan: p, profile: null, days: 5 });
+  assert.equal(up[0].title, 'Rodaje + gym (Core)');
+  assert.equal(up[4].kind, 'gym');
+});

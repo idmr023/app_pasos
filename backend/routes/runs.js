@@ -45,7 +45,7 @@ router.get('/stats', auth, async (req, res) => {
     const weeks = Math.min(Math.max(parseInt(req.query.weeks, 10) || 12, 4), 52);
     const since = new Date(Date.now() - 400 * 86400000);
     const runs = await TrackingSession.find({
-      runner: req.user._id, status: 'completed', deletedAt: null, startedAt: { $gte: since },
+      runner: req.user._id, status: 'completed', deletedAt: null, sport: { $ne: 'ride' }, startedAt: { $gte: since },
     }).select('startedAt endedAt totalDistance avgPace').lean();
     res.json({ success: true, stats: buildRunStats(runs, { weeks, tzOffsetMin: tzFrom(req) }) });
   } catch (error) {
@@ -136,6 +136,7 @@ router.get('/feed', auth, async (req, res) => {
     const sessions = await TrackingSession.find({
       runner: { $in: [...friends, req.user._id] },
       deletedAt: null,
+      sport: { $ne: 'ride' }, // el feed muestra ritmo de carrera
       isPublic: true,
       startedAt: { $gte: since },
       $or: [{ status: 'active' }, { status: 'completed', totalDistance: { $gt: 0.2 } }],

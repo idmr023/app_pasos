@@ -10,23 +10,27 @@ import '../../utils/run_workout_format.dart';
 import '../run_features/rf_common.dart';
 import 'training_session_screen.dart';
 
-/// Sube un .gpx (reloj, Strava, Garmin, Coros, Komoot…) a Entrenamiento: el
+/// Sube un .gpx, un .fit o el .zip de Garmin Connect (reloj, Strava, Garmin,
+/// Coros, Komoot…) a Entrenamiento: el
 /// servidor calcula distancia, ritmo, parciales por km, mejores marcas, FC y
 /// desnivel, y lo suma al plan de maratón si hay uno activo.
 class GpxUploadScreen extends StatefulWidget {
   /// Rutina de correr a la que se liga la sesión (opcional).
   final String? runWorkoutId;
-  const GpxUploadScreen({super.key, this.runWorkoutId});
+
+  /// Deporte preseleccionado (null = el que diga el archivo).
+  final String? sport;
+  const GpxUploadScreen({super.key, this.runWorkoutId, this.sport});
 
   @override
   State<GpxUploadScreen> createState() => _GpxUploadScreenState();
 }
 
 class _GpxUploadScreenState extends State<GpxUploadScreen> {
-  ({String text, String baseName})? _file;
+  ActivityFile? _file;
   final _title = TextEditingController();
   final _notes = TextEditingController();
-  String? _sport; // null = el que diga el archivo
+  late String? _sport = widget.sport; // null = el que diga el archivo
   String? _workoutId;
   List<Map<String, dynamic>> _workouts = [];
   int? _rpe;
@@ -56,12 +60,8 @@ class _GpxUploadScreenState extends State<GpxUploadScreen> {
   }
 
   Future<void> _pick() async {
-    final f = await pickGpxText(context);
+    final f = await pickActivityFile(context);
     if (f == null || !mounted) return;
-    if (f.text.length > 15 * 1024 * 1024) {
-      rfSnack(context, 'El .gpx es demasiado grande (máx. 15 MB)');
-      return;
-    }
     setState(() {
       _file = f;
       _result = null;
@@ -74,7 +74,8 @@ class _GpxUploadScreenState extends State<GpxUploadScreen> {
     setState(() => _busy = true);
     try {
       final r = await RunFeaturesApi.instance.post('/training/sessions/gpx', {
-        'gpx': f.text,
+        if (f.gpx != null) 'gpx': f.gpx,
+        if (f.fitBase64 != null) 'fit': f.fitBase64,
         if (_sport != null) 'sport': _sport,
         if (_title.text.trim().isNotEmpty) 'title': _title.text.trim(),
         if (_workoutId != null) 'runWorkoutId': _workoutId,
@@ -91,7 +92,7 @@ class _GpxUploadScreenState extends State<GpxUploadScreen> {
       if (e.code == 'GPX_DUPLICATE' && e.data['sessionId'] != null) {
         final id = e.data['sessionId'].toString();
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: const Text('Ese .gpx ya estaba subido'),
+          content: const Text('Esa actividad ya estaba subida'),
           action: SnackBarAction(label: 'Ver', onPressed: () => _openSession(id)),
         ));
       } else {
@@ -112,7 +113,7 @@ class _GpxUploadScreenState extends State<GpxUploadScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Subir .gpx'),
+        title: const Text('Subir actividad'),
         backgroundColor: AppTheme.surface,
         foregroundColor: AppTheme.white,
         elevation: 0,
@@ -133,12 +134,12 @@ class _GpxUploadScreenState extends State<GpxUploadScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(f == null ? 'Elegir archivo .gpx' : '${f.baseName}.gpx', style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(f == null ? 'Elegir archivo .gpx o .fit' : '${f.baseName}.${f.ext}', style: const TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 2),
               Text(
                 f == null
-                    ? 'Expórtalo desde tu reloj, Strava, Garmin Connect, Coros o Komoot'
-                    : '${(f.text.length / 1024).toStringAsFixed(0)} KB · toca para cambiar',
+                    ? 'Garmin Connect (web): actividad → ⚙ → Exportar original. También .fit o .gpx de Coros, Strava o Komoot'
+                    : '${(f.bytes / 1024).toStringAsFixed(0)} KB · toca para cambiar',
                 style: TextStyle(fontSize: 12, color: AppTheme.white.withValues(alpha: 0.6)),
               ),
             ]),

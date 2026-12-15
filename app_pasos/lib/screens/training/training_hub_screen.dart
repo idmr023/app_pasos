@@ -65,7 +65,7 @@ class _TrainingHubScreenState extends State<TrainingHubScreen> {
             const SizedBox(height: 8),
             ListTile(
               leading: const Icon(Icons.upload_file, color: AppTheme.primary),
-              title: const Text('Subir archivo .gpx'),
+              title: const Text('Subir archivo .gpx o .fit'),
               subtitle: const Text('De tu reloj, Strava, Garmin o Coros: ritmo, parciales, FC y desnivel'),
               onTap: () => go(const GpxUploadScreen()),
             ),
@@ -77,8 +77,8 @@ class _TrainingHubScreenState extends State<TrainingHubScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.list_alt, color: AppTheme.tertiary),
-              title: const Text('Mis rutinas de correr'),
-              subtitle: const Text('Series, tempo, rodajes… y cómo mejoras en cada una'),
+              title: const Text('Mis rutinas: correr, bici, nado'),
+              subtitle: const Text('Series, tempo, rodadas, piscina… y cómo mejoras en cada una'),
               onTap: () => go(const RunWorkoutsScreen()),
             ),
             const SizedBox(height: 8),
@@ -105,7 +105,7 @@ class _TrainingHubScreenState extends State<TrainingHubScreen> {
         elevation: 0,
         actions: [
           IconButton(
-            tooltip: 'Rutinas de correr',
+            tooltip: 'Rutinas por deporte',
             icon: const Icon(Icons.list_alt),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RunWorkoutsScreen())),
           ),

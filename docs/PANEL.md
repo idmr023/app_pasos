@@ -309,6 +309,49 @@ Tests: `backend/tests/coachPanel.test.js`, `app_pasos/test/coach_panel_test.dart
 | `PATCH …/registrations/:rid` `{result: {status, time} \| null}` | Corregir un resultado |
 | `GET /api/public/events/:slug/results` | Resultados publicados (404 si no) |
 
+### Evento en vivo (mapa público y tiempos por GPS)
+
+Para carreras pequeñas sin chip: todos los corredores en un mapa público, la
+familia busca por dorsal y anima, y el tiempo sale del GPS.
+
+- **Organizador** (tarjeta *Seguimiento en vivo* en la gestión del evento,
+  `event_live_card.dart`): activar; ruta `.gpx` opcional (fija salida = primer
+  punto y meta = último); **Salida aquí** / **Meta aquí** con el GPS del celular;
+  **Dar la largada** (reloj oficial, se puede borrar); copiar el enlace
+  `/e/:slug/vivo`; **Calcular tiempos por GPS** (recalcula todo, p. ej. si la
+  largada se marcó tarde). La página `/e/:slug` muestra el aviso del vivo.
+- **Corredor**: Correr → **Correr un evento (con dorsal)** con el código de
+  inscripción + documento (igual que en la web). Solo inscripciones
+  confirmadas, desde 12 h antes hasta 24 h después de la hora del evento. La
+  primera vez la inscripción queda vinculada a su cuenta (otra cuenta → 403).
+  La carrera es pública, se titula `Evento · #dorsal`, trae la ruta del evento y
+  al cerrar muestra el tiempo oficial.
+- **Público** (`public/event-live.html`, sin app): mapa con un pin por dorsal,
+  recorridos, salida/meta y ruta; lista *En carrera* (por km) / *Llegaron* (por
+  tiempo) / *Sin terminar*; buscador por dorsal o nombre, filtro por categoría y
+  enlace `?dorsal=1001` que centra en ese corredor. **Animar** abre
+  `/track/:code` (chat y ánimos de siempre). Solo nombre corto ("Ana P."),
+  dorsal y categoría: nunca el nombre completo ni el documento. Consulta cada
+  15 s, incremental (`since`/`known`, como el mapa del club).
+- **Tiempo por GPS** (`gpsRaceTime` en `backend/utils/eventLive.js`): salida
+  neta = último punto dentro del radio de salida (60 m) antes de dejarla, solo
+  en el primer km; llegada = primer punto en el radio de meta tras cubrir ≥ 80 %
+  de los km de la categoría (sin meta: al completar los km, interpolado).
+  Oficial = desde la largada si la hay (si no, el neto). Ignora fixes > 50 m.
+  Se calcula al cerrar la carrera (`runPostProcess` → `services/eventLive.js`);
+  si corrió dos veces vale el mejor. Un tiempo cargado o quitado a mano
+  (`result.source: 'manual'`) nunca se reemplaza. Revisar y publicar como
+  siempre en **Resultados y tiempos**.
+
+| Endpoint | Qué hace |
+|---|---|
+| `PUT /api/clubs/:id/events/:eid/live` `{enabled?, start?, finish?, route?, radiusM?, startedAt?: 'now' \| ISO \| null}` | Configurar el vivo (organizadores) |
+| `POST …/events/:eid/results/gps` | Recalcular tiempos por GPS → `{saved, skippedManual, notFinished, runs}` |
+| `POST /api/tracking/create` `{eventRegistration: {code, doc}}` | Carrera vinculada al evento → `roomCode` + `event {title, slug, bib, plannedRoute}` |
+| `GET /api/public/events/:slug/live?since&known` | Mapa público (límite propio 400/15 min por IP) |
+
+Tests: `backend/tests/eventLive.test.js`.
+
 ### Correo de confirmación
 
 Al inscribirse (gratis → "confirmada"; con precio → datos de pago), al subir el

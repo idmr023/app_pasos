@@ -1,3 +1,5 @@
+import 'workout.dart';
+
 /// Sugerencia del motor de progresión de carga (backend/services/progressionService.js).
 class ProgressSuggestion {
   /// calibrate | increase | hold | bridge | decrease | deload
@@ -47,6 +49,10 @@ class ExerciseProgress {
   final int bridgeHeavySets;
   final int stallCount;
   final ProgressSuggestion? next;
+  /// Nota fija del usuario para este ejercicio (sale en cada entrenamiento).
+  final String note;
+  /// Series de la última sesión, tal cual (columna "Anterior").
+  final List<WorkoutSet> lastSets;
 
   const ExerciseProgress({
     required this.exerciseId,
@@ -60,6 +66,8 @@ class ExerciseProgress {
     this.bridgeHeavySets = 0,
     this.stallCount = 0,
     this.next,
+    this.note = '',
+    this.lastSets = const [],
   });
 
   factory ExerciseProgress.fromJson(Map<String, dynamic> json) => ExerciseProgress(
@@ -76,6 +84,11 @@ class ExerciseProgress {
         next: json['next'] is Map<String, dynamic>
             ? ProgressSuggestion.fromJson(json['next'] as Map<String, dynamic>)
             : null,
+        note: json['note']?.toString() ?? '',
+        lastSets: (json['lastSets'] as List? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(WorkoutSet.fromJson)
+            .toList(),
       );
 
   bool get isCalibrating => currentWeightKg <= 0 && status == 'calibrating';
