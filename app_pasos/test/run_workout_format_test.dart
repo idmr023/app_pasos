@@ -66,4 +66,61 @@ void main() {
     await tester.pump();
     expect(find.textContaining('calentamiento'), findsNothing);
   });
+
+  group('deportes', () {
+    test('natación: metros, estilo, material y sales cada', () {
+      final steps = [
+        RunStep(kind: 'warmup', distanceKm: 0.3, stroke: 'free'),
+        RunStep(kind: 'interval', repeat: 8, distanceKm: 0.1, stroke: 'free', target: '1:45', sendOffSec: 120, equipment: ['pull']),
+        RunStep(kind: 'drill', distanceKm: 0.2, stroke: 'kick', equipment: ['board']),
+        RunStep(kind: 'cooldown', distanceKm: 1.5),
+      ];
+      // Igual que el backend (tests/runWorkoutSports.test.js).
+      expect(
+        summarizeRunSteps(steps, sport: 'swim'),
+        '300 m calentamiento libre · 8 × 100 m libre con pull @ 1:45 (cada 2:00) · 200 m técnica patada con tabla · 1500 m enfriamiento',
+      );
+      final est = estimateRunSteps([
+        RunStep(kind: 'warmup', distanceKm: 0.4),
+        RunStep(kind: 'interval', repeat: 8, distanceKm: 0.1, target: '1:45', sendOffSec: 120),
+      ], sport: 'swim');
+      expect(est.km, 1.2);
+      expect(est.min, 24);
+    });
+
+    test('bici por km/h y trail con desnivel', () {
+      expect(estimateRunSteps([RunStep(distanceKm: 30, target: '30 km/h')], sport: 'ride').min, 60);
+      expect(estimateRunSteps([RunStep(durationMin: 60)], sport: 'ride').km, 25);
+      expect(estimateRunSteps([RunStep(distanceKm: 10, elevationGainM: 500)], easyPace: 6, sport: 'trail').min, 113);
+      expect(summarizeRunSteps([RunStep(distanceKm: 12, elevationGainM: 600)], sport: 'trail'), '12 km D+ 600 m');
+      expect(speedOf('Z2 28,5 km/h'), 28.5);
+    });
+
+    test('ritmo en la unidad de cada deporte', () {
+      expect(fmtSportPace(2.4, 'ride'), '25 km/h');
+      expect(fmtSportPace(20, 'swim'), '2:00/100 m');
+      expect(fmtSportPace(5.5, 'run'), '5:30/km');
+    });
+
+    test('toJson guarda solo los campos del deporte', () {
+      final j = RunStep(kind: 'interval', repeat: 4, distanceKm: 0.05, stroke: 'fly', equipment: ['fins'], sendOffSec: 70).toJson();
+      expect(j['stroke'], 'fly');
+      expect(j['equipment'], ['fins']);
+      expect(j['sendOffSec'], 70);
+      final back = RunStep.fromJson(j);
+      expect(back.sendOffSec, 70);
+      expect(back.equipment, ['fins']);
+      expect(RunStep(distanceKm: 5).toJson().containsKey('stroke'), isFalse);
+    });
+
+    testWidgets('editor: al elegir Natación arranca con series en metros', (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: RunWorkoutEditorScreen()));
+      await tester.tap(find.text('Natación'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nado 8×100'), findsOneWidget);
+      expect(find.textContaining('8 × 100 m libre @ 1:50 (cada 2:10)'), findsWidgets);
+      expect(find.text('25 m'), findsOneWidget);
+      expect(find.text('≈ 1500 m · 31 min'), findsOneWidget);
+    });
+  });
 }

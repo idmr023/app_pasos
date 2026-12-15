@@ -1,3 +1,21 @@
+/// Tipo de serie (backend/utils/workoutSets.js, mantener sincronizado).
+/// Calentamiento y drop set no cuentan para récords ni progresión.
+enum SetType {
+  normal('normal', '', 'Normal'),
+  warmup('warmup', 'C', 'Calentamiento'),
+  drop('drop', 'D', 'Drop set'),
+  failure('failure', 'F', 'Al fallo');
+
+  final String id;
+  /// Letra en la tabla (las normales muestran su número).
+  final String letter;
+  final String label;
+  const SetType(this.id, this.letter, this.label);
+
+  static SetType fromId(String? id) =>
+      SetType.values.firstWhere((t) => t.id == id, orElse: () => SetType.normal);
+}
+
 /// Serie real registrada en un entrenamiento.
 class WorkoutSet {
   final double weightKg;
@@ -5,14 +23,16 @@ class WorkoutSet {
   final int seconds;
   /// Repeticiones en reserva (solo en calibración); -1 = no llegó.
   final int? rir;
+  final SetType type;
 
-  const WorkoutSet({this.weightKg = 0, this.reps = 0, this.seconds = 0, this.rir});
+  const WorkoutSet({this.weightKg = 0, this.reps = 0, this.seconds = 0, this.rir, this.type = SetType.normal});
 
   factory WorkoutSet.fromJson(Map<String, dynamic> json) => WorkoutSet(
         weightKg: (json['weightKg'] as num?)?.toDouble() ?? 0,
         reps: (json['reps'] as num?)?.toInt() ?? 0,
         seconds: (json['seconds'] as num?)?.toInt() ?? 0,
         rir: (json['rir'] as num?)?.toInt(),
+        type: SetType.fromId(json['type']?.toString()),
       );
 
   Map<String, dynamic> toJson() => {
@@ -20,6 +40,7 @@ class WorkoutSet {
         'reps': reps,
         'seconds': seconds,
         if (rir != null) 'rir': rir,
+        'type': type.id,
       };
 }
 

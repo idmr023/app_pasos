@@ -76,7 +76,7 @@ async function buildDailyContext(userId) {
     parts.push(`RETOS ACTIVOS:\n${lines.join('\n')}`);
   }
 
-  const runs = await TrackingSession.find({ runner: userId, status: 'completed' })
+  const runs = await TrackingSession.find({ runner: userId, status: 'completed', sport: { $ne: 'ride' } })
     .sort({ endedAt: -1 })
     .limit(3)
     .select('totalDistance avgPace endedAt')

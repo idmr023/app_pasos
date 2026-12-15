@@ -88,7 +88,7 @@ router.post('/', auth, async (req, res) => {
     const seg = await Segment.create({ name, creator: req.user._id, points: norm.points, distance: norm.distance, ...box });
 
     // Retro-detección en las últimas 20 carreras del creador.
-    const recent = await TrackingSession.find({ runner: req.user._id, status: 'completed', deletedAt: null })
+    const recent = await TrackingSession.find({ runner: req.user._id, status: 'completed', deletedAt: null, sport: { $ne: 'ride' } })
       .sort({ startedAt: -1 }).limit(20).select('code startedAt').lean();
     let found = 0;
     for (const s of recent) {

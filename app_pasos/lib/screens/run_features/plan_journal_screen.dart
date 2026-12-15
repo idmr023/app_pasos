@@ -28,7 +28,7 @@ String journalSourceIcon(String? source) => switch (source) {
 
 String journalSourceLabel(String? source) => switch (source) {
       'app' => 'Grabada en la app',
-      'gpx' => 'Archivo .gpx',
+      'gpx' => 'Archivo .gpx / .fit',
       'strava' => 'Strava',
       _ => 'Manual',
     };
@@ -123,11 +123,13 @@ class _PlanJournalScreenState extends State<PlanJournalScreen> {
   }
 
   Future<void> _uploadGpx() async {
-    final picked = await pickGpxText(context);
+    final picked = await pickActivityFile(context);
     if (picked == null || !mounted) return;
+    final fit = picked.fitBase64;
+    if (fit != null) return _uploadFit(fit);
     GpxActivity act;
     try {
-      act = summarizeGpxActivity(picked.text, fallbackName: picked.baseName.isEmpty ? 'Entreno GPX' : picked.baseName, tzOffsetMin: RunFeaturesApi.tzOffsetMin);
+      act = summarizeGpxActivity(picked.gpx!, fallbackName: picked.baseName.isEmpty ? 'Entreno GPX' : picked.baseName, tzOffsetMin: RunFeaturesApi.tzOffsetMin);
     } on GpxParseException catch (e) {
       rfSnack(context, e.message);
       return;
@@ -144,6 +146,25 @@ class _PlanJournalScreenState extends State<PlanJournalScreen> {
         'externalId': confirmed.externalId,
       }),
       ok: (d) => _addedMessage(d, confirmed.km),
+    );
+  }
+
+  /// .fit / .zip de Garmin: lo lee el servidor. Entra en Entrenamiento y, si
+  /// es una carrera, en la bitácora del plan (POST /training/sessions/gpx).
+  Future<void> _uploadFit(String fitBase64) async {
+    await _run(
+      () async {
+        final r = await _api.post('/training/sessions/gpx', {'fit': fitBase64, 'tzOffsetMin': RunFeaturesApi.tzOffsetMin});
+        final j = await _api.get('/plan/journal', {'tz': '${RunFeaturesApi.tzOffsetMin}'});
+        return {...j, 'upload': r};
+      },
+      ok: (d) {
+        final s = (d['upload'] as Map?)?['session'] as Map?;
+        final km = ((s?['distance'] as num?) ?? 0) / 1000;
+        final plan = (d['upload'] as Map?)?['plan'] as Map?;
+        if (plan == null) return 'Guardado en Entrenamiento (${km.toStringAsFixed(1)} km), pero no suma al plan: no es una carrera o es de fuera de sus fechas.';
+        return plan['marked'] == true ? '✅ ${km.toStringAsFixed(1)} km · cumpliste una sesión del plan' : '✅ ${km.toStringAsFixed(1)} km agregados a tu bitácora';
+      },
     );
   }
 
@@ -198,7 +219,7 @@ class _PlanJournalScreenState extends State<PlanJournalScreen> {
                     const RfEmpty(
                       icon: Icons.directions_run,
                       title: 'Todavía no hay entrenos',
-                      subtitle: 'Corre con la app, sube un .gpx o sincroniza Strava y aquí verás tu avance hacia la carrera.',
+                      subtitle: 'Corre con la app, sube un .gpx o .fit, o sincroniza Strava y aquí verás tu avance hacia la carrera.',
                     ),
                   for (final e in (j['entries'] as List).cast<Map>()) _EntryTile(entry: e, onDelete: e['source'] == 'app' ? null : () => _delete(e)),
                 ],
@@ -341,7 +362,7 @@ class _Actions extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              FilledButton.icon(onPressed: busy ? null : onGpx, icon: const Icon(Icons.upload_file), label: const Text('Subir .gpx')),
+              FilledButton.icon(onPressed: busy ? null : onGpx, icon: const Icon(Icons.upload_file), label: const Text('Subir .gpx / .fit')),
               FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFC4C02)),
                 onPressed: busy ? null : onStrava,

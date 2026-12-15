@@ -46,6 +46,10 @@ const eventRegistrationSchema = new mongoose.Schema({
     status: { type: String, enum: ['finished', 'dnf', 'dns', 'dq', null], default: null },
     timeSec: { type: Number, default: null },
     recordedAt: Date,
+    // 'gps' = lo calculó el seguimiento en vivo (utils/eventLive.js); un
+    // tiempo cargado a mano por el organizador nunca se reemplaza.
+    source: { type: String, enum: ['manual', 'gps', null], default: null },
+    netSec: { type: Number, default: null },
   },
 }, { timestamps: true });
 

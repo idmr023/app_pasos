@@ -59,6 +59,22 @@ class GymService {
     return data;
   }
 
+  Future<Map<String, dynamic>> getExercise(String id) async {
+    final response = await apiHttp.get(
+      Uri.parse('${ApiConfig.baseUrl}/gym/exercises/${Uri.encodeComponent(id)}'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+    ).timeout(ApiConfig.timeout);
+
+    final data = _parseJson(response);
+    if (response.statusCode != 200) {
+      throw Exception(data['error'] ?? 'Error al obtener ejercicio');
+    }
+    return data;
+  }
+
   Future<Map<String, dynamic>> getRoutine(String id) async {
     final response = await apiHttp.get(
       Uri.parse('${ApiConfig.baseUrl}/gym/routines/$id'),

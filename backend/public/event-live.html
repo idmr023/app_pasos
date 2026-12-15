@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0b0c" />
+  <title>En vivo · App Pasos</title>
+  <!-- Evento en vivo (docs/PANEL.md): todos los corredores del evento en un
+       mapa, búsqueda por dorsal o nombre y "Animar" (abre /track/:code con
+       chat y ánimos). Consulta /api/public/events/:slug/live cada 15 s.
+       Todo el texto del servidor va con textContent (nunca innerHTML). -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body { font-family: 'Inter Tight', 'Inter', system-ui, sans-serif; background: #0b0b0c; color: #f2f2f2; display: flex; flex-direction: column; }
+    header { padding: 12px 16px 8px; border-bottom: 1px solid #2a2a2d; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; color: #a1a1a6; }
+    .brand i { width: 18px; height: 18px; background: #ff5a1f; border-radius: 4px; display: inline-block; }
+    .live { color: #ff5a1f; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 700; }
+    h1 { font-size: 22px; margin: 6px 0 2px; letter-spacing: -0.02em; line-height: 1.15; }
+    .clock { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; color: #d0d0d4; }
+    .wrap { flex: 1; display: flex; min-height: 0; }
+    #map { flex: 1; min-height: 280px; background: #141415; }
+    aside { width: 380px; display: flex; flex-direction: column; border-left: 1px solid #2a2a2d; min-height: 0; }
+    .tools { padding: 10px 12px; border-bottom: 1px solid #2a2a2d; }
+    input { width: 100%; padding: 10px 12px; border-radius: 4px; border: 1px solid #2a2a2d; background: #141415; color: #f2f2f2; font: inherit; font-size: 16px; }
+    input:focus { outline: none; border-color: #f2f2f2; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .tab { padding: 6px 10px; font-size: 13px; background: #141415; border: 1px solid #2a2a2d; color: #f2f2f2; border-radius: 4px; cursor: pointer; font: inherit; }
+    .tab.on { background: #ff5a1f; border-color: #ff5a1f; }
+    #list { flex: 1; overflow: auto; }
+    .h { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #a1a1a6; text-transform: uppercase; padding: 10px 12px 4px; }
+    .row { display: grid; grid-template-columns: 54px 1fr auto; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid #1d1d20; cursor: pointer; }
+    .row.sel { background: #1f1410; }
+    .bib { font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; font-size: 15px; }
+    .name { font-weight: 600; }
+    .sub { font-size: 12px; color: #a1a1a6; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .stale { color: #e8b021; }
+    .done { color: #2fbf71; }
+    a.cheer { display: inline-block; padding: 7px 10px; border-radius: 4px; background: #ff5a1f; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; white-space: nowrap; }
+    .empty { padding: 20px 12px; color: #a1a1a6; font-size: 14px; }
+    .banner { margin: 16px; background: #141415; border: 1px solid #2a2a2d; border-left: 3px solid #e5484d; padding: 12px 14px; border-radius: 4px; font-weight: 600; }
+    .pin { background: #ff5a1f; color: #fff; border: 2px solid #fff; border-radius: 4px; font: 700 11px 'JetBrains Mono', ui-monospace, monospace; padding: 1px 4px; white-space: nowrap; transform: translate(-50%, -50%); position: absolute; }
+    .pin.stale { background: #6b6b70; }
+    .pin.done { background: #2fbf71; }
+    .pin.sel { background: #fff; color: #0b0b0c; border-color: #ff5a1f; z-index: 1000; }
+    .flag { font-size: 20px; transform: translate(-50%, -80%); position: absolute; }
+    .hidden { display: none !important; }
+    @media (max-width: 820px) {
+      .wrap { flex-direction: column; }
+      #map { flex: none; height: 45vh; }
+      aside { width: auto; border-left: 0; border-top: 1px solid #2a2a2d; flex: 1; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand"><i></i><span>App Pasos</span> <span class="live">● EN VIVO</span></div>
+  <h1 id="title">Cargando…</h1>
+  <div class="clock" id="clock"></div>
+</header>
+<div id="notfound" class="banner hidden">No encontramos el seguimiento en vivo de este evento. Revisa el enlace.</div>
+<div class="wrap" id="wrap">
+  <div id="map"></div>
+  <aside>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Busca por dorsal o nombre" autocomplete="off" />
+      <div class="tabs" id="cats"></div>
+    </div>
+    <div id="list"></div>
+  </aside>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(() => {
+  const slug = (location.pathname.split('/').filter(Boolean)[1] || '').toLowerCase();
+  const params = new URLSearchParams(location.search);
+  const POLL_MS = 15000;
+  const $ = (id) => document.getElementById(id);
+
+  const map = L.map('map', { zoomControl: true }).setView([-12.0464, -77.0428], 13);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19, attribution: 'Tiles © Esri',
+  }).addTo(map);
+
+  const runners = new Map(); // code → { data, trail: [[lat,lng]], marker, line }
+  let event = null;
+  let since = null;
+  let selected = (params.get('dorsal') || '').trim();
+  let cat = '';
+  let fitted = false;
+  let routeDrawn = false;
+  let centeredSel = false;
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function fmtDur(sec) {
+    if (!(sec >= 0)) return '';
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = Math.floor(sec % 60);
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+  }
+  function fmtPace(p) {
+    if (!p) return '';
+    const m = Math.floor(p), s = Math.round((p - m) * 60);
+    return m + ':' + String(s === 60 ? 59 : s).padStart(2, '0') + ' /km';
+  }
+
+  function drawRoute(live) {
+    if (routeDrawn) return;
+    routeDrawn = true;
+    const flag = (pt, txt) => pt && L.marker([pt.lat, pt.lng], { icon: L.divIcon({ className: '', html: el('div', 'flag', txt), iconSize: [0, 0] }), interactive: false }).addTo(map);
+    if (live.route && live.route.points.length > 1) {
+      const line = L.polyline(live.route.points, { color: '#ffffff', weight: 6, opacity: 0.5, dashArray: '8 8' }).addTo(map);
+      map.fitBounds(line.getBounds(), { padding: [24, 24] });
+      fitted = true;
+    } else if (live.start) {
+      map.setView([live.start.lat, live.start.lng], 15);
+      fitted = true;
+    }
+    const sameSpot = live.start && live.finish && Math.abs(live.start.lat - live.finish.lat) < 1e-4 && Math.abs(live.start.lng - live.finish.lng) < 1e-4;
+    flag(live.start, sameSpot ? '🏁' : '🟢');
+    if (!sameSpot) flag(live.finish, '🏁');
+  }
+
+  function pinFor(r) {
+    const d = el('div', 'pin' + (r.finished ? ' done' : r.stale ? ' stale' : '') + (isSel(r) ? ' sel' : ''), r.bib != null ? String(r.bib) : r.name);
+    return L.divIcon({ className: '', html: d, iconSize: [0, 0] });
+  }
+  const isSel = (r) => selected && (String(r.bib) === selected || r.code === selected);
+
+  function merge(list) {
+    for (const r of list) {
+      let cur = runners.get(r.code);
+      if (!cur) { cur = { trail: [] }; runners.set(r.code, cur); }
+      cur.trail = r.full ? r.trail : cur.trail.concat(r.trail);
+      if (cur.trail.length > 1500) cur.trail = cur.trail.slice(-1500);
+      cur.data = r;
+      if (r.position) {
+        if (!cur.marker) cur.marker = L.marker(r.position, { icon: pinFor(r) }).addTo(map).on('click', () => select(String(r.bib ?? r.code)));
+        else { cur.marker.setLatLng(r.position); cur.marker.setIcon(pinFor(r)); }
+      }
+      if (cur.trail.length > 1) {
+        const style = { color: isSel(r) ? '#ff5a1f' : '#ff8a4c', weight: isSel(r) ? 5 : 3, opacity: isSel(r) ? 0.95 : 0.55 };
+        if (!cur.line) cur.line = L.polyline(cur.trail, style).addTo(map);
+        else { cur.line.setLatLngs(cur.trail); cur.line.setStyle(style); }
+      }
+    }
+  }
+
+  function renderCats() {
+    const box = $('cats');
+    const names = [...new Set([...runners.values()].map((x) => x.data.category).filter(Boolean))];
+    box.replaceChildren();
+    if (names.length < 2) return;
+    for (const [label, value] of [['Todas', ''], ...names.map((n) => [n, n])]) {
+      const b = el('button', 'tab' + (cat === value ? ' on' : ''), label);
+      b.onclick = () => { cat = value; renderCats(); renderList(); };
+      box.appendChild(b);
+    }
+  }
+
+  function row(r) {
+    const d = el('div', 'row' + (isSel(r) ? ' sel' : ''));
+    d.appendChild(el('div', 'bib', r.bib != null ? '#' + r.bib : '—'));
+    const mid = el('div');
+    mid.appendChild(el('div', 'name', r.name));
+    let sub;
+    if (r.finished) sub = el('div', 'sub done', '🏁 ' + r.finished.time + (r.category ? ' · ' + r.category : ''));
+    else {
+      const parts = [r.distanceKm.toFixed(2) + ' km'];
+      if (r.pace) parts.push(fmtPace(r.pace));
+      if (r.category) parts.push(r.category);
+      sub = el('div', 'sub' + (r.stale && r.active ? ' stale' : ''), (r.stale && r.active ? 'sin señal · ' : '') + parts.join(' · '));
+    }
+    mid.appendChild(sub);
+    d.appendChild(mid);
+    if (r.active) {
+      const a = el('a', 'cheer', 'Animar');
+      a.href = '/track/' + encodeURIComponent(r.code);
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.onclick = (e) => e.stopPropagation();
+      d.appendChild(a);
+    } else d.appendChild(el('span'));
+    d.onclick = () => select(String(r.bib ?? r.code));
+    return d;
+  }
+
+  function renderList() {
+    const q = $('q').value.trim().toLowerCase();
+    const all = [...runners.values()].map((x) => x.data)
+      .filter((r) => !cat || r.category === cat)
+      .filter((r) => !q || String(r.bib ?? '').startsWith(q) || r.name.toLowerCase().includes(q));
+    const running = all.filter((r) => !r.finished && r.active).sort((a, b) => b.distanceKm - a.distanceKm);
+    const done = all.filter((r) => r.finished).sort((a, b) => a.finished.timeSec - b.finished.timeSec);
+    const other = all.filter((r) => !r.finished && !r.active);
+    const list = $('list');
+    list.replaceChildren();
+    if (!all.length) {
+      list.appendChild(el('div', 'empty', runners.size ? 'Nadie coincide con la búsqueda.' : 'Aún no hay corredores con el seguimiento activo. Los inscritos aparecen aquí cuando empiezan a correr con la app.'));
+      return;
+    }
+    const section = (title, items) => {
+      if (!items.length) return;
+      list.appendChild(el('div', 'h', title + ' · ' + items.length));
+      items.forEach((r) => list.appendChild(row(r)));
+    };
+    section('En carrera', running);
+    section('Llegaron (tiempo por GPS)', done);
+    section('Sin terminar', other);
+  }
+
+  function select(key) {
+    selected = selected === key ? '' : key;
+    const url = new URL(location.href);
+    if (selected) url.searchParams.set('dorsal', selected); else url.searchParams.delete('dorsal');
+    history.replaceState(null, '', url);
+    for (const cur of runners.values()) {
+      if (cur.marker) cur.marker.setIcon(pinFor(cur.data));
+      if (cur.line) cur.line.setStyle({ color: isSel(cur.data) ? '#ff5a1f' : '#ff8a4c', weight: isSel(cur.data) ? 5 : 3, opacity: isSel(cur.data) ? 0.95 : 0.55 });
+    }
+    const sel = [...runners.values()].find((x) => isSel(x.data));
+    if (sel?.data.position) map.setView(sel.data.position, Math.max(map.getZoom(), 15));
+    renderList();
+  }
+
+  function tick() {
+    const live = event?.live;
+    if (!live) return;
+    const clock = $('clock');
+    if (live.startedAt) clock.textContent = '⏱ ' + fmtDur((Date.now() - new Date(live.startedAt).getTime()) / 1000) + ' desde la largada';
+    else clock.textContent = 'Aún no se da la largada';
+  }
+
+  async function poll() {
+    try {
+      const qs = new URLSearchParams();
+      if (since) { qs.set('since', since); qs.set('known', [...runners.keys()].join(',')); }
+      const res = await fetch('/api/public/events/' + encodeURIComponent(slug) + '/live?' + qs, { cache: 'no-store' });
+      if (res.status === 404) { $('notfound').classList.remove('hidden'); $('wrap').classList.add('hidden'); $('title').textContent = 'Evento no encontrado'; return; }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const d = await res.json();
+      event = d.event;
+      since = d.now;
+      document.title = event.title + ' · En vivo';
+      $('title').textContent = event.title;
+      if (!routeDrawn) drawRoute(event.live);
+      merge(d.runners);
+      if (!fitted) {
+        const pts = d.runners.filter((r) => r.position).map((r) => r.position);
+        if (pts.length) { map.fitBounds(L.latLngBounds(pts).pad(0.3)); fitted = true; }
+      }
+      // Enlace con ?dorsal=1001: centra en ese corredor apenas aparece.
+      if (selected && !centeredSel) {
+        const sel = [...runners.values()].find((x) => isSel(x.data));
+        if (sel?.data.position) { map.setView(sel.data.position, 15); centeredSel = true; }
+      }
+      renderCats();
+      renderList();
+      tick();
+    } catch (e) {
+      $('clock').textContent = 'Reconectando…';
+    }
+    setTimeout(poll, POLL_MS);
+  }
+
+  $('q').addEventListener('input', renderList);
+  setInterval(tick, 1000);
+  poll();
+})();
+</script>
+</body>
+</html>

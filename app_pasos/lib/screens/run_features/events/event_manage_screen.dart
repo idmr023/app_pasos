@@ -11,6 +11,7 @@ import '../../gym/routine_import_screen.dart' show shareCsv;
 import '../rf_common.dart';
 import 'event_common.dart';
 import 'event_form_screen.dart';
+import 'event_live_card.dart';
 import 'event_results_screen.dart';
 import 'qr_scan_screen.dart';
 
@@ -253,7 +254,27 @@ class _EventManageScreenState extends State<EventManageScreen> {
     return LayoutBuilder(
       builder: (context, box) {
         final wide = box.maxWidth >= Breakpoints.wide;
-        final side = [_summary(), const SizedBox(height: 16), _checkinBox(), const SizedBox(height: 16), _categories()];
+        final live = _detail!['liveConfig'];
+        final side = [
+          _summary(),
+          const SizedBox(height: 16),
+          if (live is Map) ...[
+            EventLiveCard(
+              clubId: widget.clubId,
+              eventId: widget.eventId,
+              config: Map<String, dynamic>.from(live),
+              eventUrl: _event['url']?.toString(),
+              onChanged: () async {
+                _changed = true;
+                await _load();
+              },
+            ),
+            const SizedBox(height: 16),
+          ],
+          _checkinBox(),
+          const SizedBox(height: 16),
+          _categories(),
+        ];
         if (wide) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,

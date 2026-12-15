@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Vincula la app con la web (Google Contraseñas comparte credenciales).
+         El dominio publica la otra mitad en /.well-known/assetlinks.json
+         (backend/utils/assetLinks.js). -->
+    <string name="asset_statements" translatable="false">
+    [{
+        \"include\": \"https://app-pasos-za8s.onrender.com/.well-known/assetlinks.json\"
+    }]
+    </string>
+</resources>

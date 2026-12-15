@@ -13,7 +13,10 @@ import 'training_widgets.dart';
 class TrainingLogScreen extends StatefulWidget {
   final String? runWorkoutId;
   final String? runWorkoutName;
-  const TrainingLogScreen({super.key, this.runWorkoutId, this.runWorkoutName});
+
+  /// Deporte preseleccionado (el de la rutina).
+  final String? sport;
+  const TrainingLogScreen({super.key, this.runWorkoutId, this.runWorkoutName, this.sport});
 
   @override
   State<TrainingLogScreen> createState() => _TrainingLogScreenState();
@@ -29,7 +32,7 @@ class _TrainingLogScreenState extends State<TrainingLogScreen> {
   final _elevation = TextEditingController();
   final _notes = TextEditingController();
 
-  String _sport = 'run';
+  late String _sport = widget.sport ?? 'run';
   String _type = 'auto';
   int _rpe = 5;
   bool _rpeSet = false;

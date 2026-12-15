@@ -17,6 +17,15 @@ const exerciseProgressSchema = new mongoose.Schema({
   currentSeconds: { type: Number, default: 0 },  // ejercicios por tiempo
   unit: { type: String, enum: ['kg', 'lb'], default: 'kg' }, // solo visualización
   loadNote: { type: String, default: '' },       // "por lado", "por mancuerna"...
+  note: { type: String, default: '', maxlength: 500 }, // nota fija del usuario (sale en cada entrenamiento)
+  // Series de la última sesión, tal cual (columna "Anterior" del entrenamiento).
+  lastSets: [{
+    _id: false,
+    weightKg: Number,
+    reps: Number,
+    seconds: Number,
+    type: { type: String, default: 'normal' }
+  }],
   status: {
     type: String,
     enum: ['calibrating', 'progressing', 'bridge'],

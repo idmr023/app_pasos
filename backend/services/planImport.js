@@ -73,6 +73,7 @@ function kmOf(cells, dateCellIdx) {
 function parsePlanTable(text, { defaultYear = new Date().getUTCFullYear() } = {}) {
   const sessions = [];
   const skipped = [];
+  const gymDays = [];
   let year = defaultYear;
   let lastMonth = null;
   const lines = String(text || '').split(/\r?\n/);
@@ -97,11 +98,13 @@ function parsePlanTable(text, { defaultYear = new Date().getUTCFullYear() } = {}
     if (!date) { skipped.push({ line: i + 1, text: line.slice(0, 80), reason: 'fecha inválida' }); return; }
     const rest = cells.filter((_, k) => k !== idx).join(' ').trim();
     const type = typeOf(rest);
-    if (type === 'rest' || type === 'gym') return; // no son sesiones de carrera
-    const km = kmOf(cells, idx);
-    if (!km) { skipped.push({ line: i + 1, text: line.slice(0, 80), reason: 'sin km' }); return; }
+    if (type === 'rest') return;
     const weekday = /^(lun|mar|mi[eé]|jue|vie|s[aá]b|dom)[a-z]*\.?$/i;
     const description = cells.filter((_, k) => k !== idx).filter((c) => c && !/^\d+(?:[.,]\d+)?$/.test(c) && !weekday.test(c)).join(' · ').slice(0, 200);
+    // Gimnasio: no es sesión de carrera, pero es día de entreno (no descanso).
+    if (type === 'gym') { gymDays.push({ date, routine: description.slice(0, 60) || 'Gimnasio' }); return; }
+    const km = kmOf(cells, idx);
+    if (!km) { skipped.push({ line: i + 1, text: line.slice(0, 80), reason: 'sin km' }); return; }
     sessions.push({ date, type, distanceKm: Math.round(km * 10) / 10, title: TITLE[type], description });
   });
   // Una sesión por día: si hay dos, se suman.
@@ -115,7 +118,20 @@ function parsePlanTable(text, { defaultYear = new Date().getUTCFullYear() } = {}
       if (s.type === 'long' || s.type === 'race') { prev.type = s.type; prev.title = s.title; }
     }
   }
-  return { sessions: [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1)), skipped };
+  return { sessions: [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1)), skipped, gymDays: mergeGymDays(gymDays) };
+}
+
+/** Un registro por fecha; si hay dos rutinas el mismo día, se juntan. */
+function mergeGymDays(list) {
+  const byDate = new Map();
+  for (const g of list || []) {
+    if (!g || !/^\d{4}-\d{2}-\d{2}$/.test(g.date)) continue;
+    const name = String(g.routine || g.gym || 'Gimnasio').trim().slice(0, 60) || 'Gimnasio';
+    const prev = byDate.get(g.date);
+    if (!prev) byDate.set(g.date, { date: g.date, routine: name });
+    else if (!prev.routine.split(' + ').includes(name)) prev.routine = `${prev.routine} + ${name}`.slice(0, 60);
+  }
+  return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
 function mondayStr(dateStr) {
@@ -125,7 +141,7 @@ function mondayStr(dateStr) {
 }
 
 /** Arma el documento TrainingPlan a partir de las sesiones importadas. */
-function buildImportedPlan(sessions, { raceDate, goalKm, goalLabel } = {}) {
+function buildImportedPlan(sessions, { raceDate, goalKm, goalLabel, gymDays = [] } = {}) {
   if (!sessions.length) throw new Error('No encontré sesiones con fecha y km');
   const race = sessions.filter((s) => s.type === 'race').pop();
   const end = raceDate || race?.date || sessions[sessions.length - 1].date;
@@ -149,8 +165,9 @@ function buildImportedPlan(sessions, { raceDate, goalKm, goalLabel } = {}) {
     daysPerWeek: Math.round(out.length / Math.max(1, weeksMap.size)),
     weeks: [...weeksMap.values()].sort((a, b) => a.index - b.index),
     sessions: out,
+    gymDays: mergeGymDays(gymDays).filter((g) => g.date >= mondayStr(start) && g.date <= end),
     source: 'imported',
   };
 }
 
-module.exports = { parsePlanTable, buildImportedPlan, findDate, typeOf };
+module.exports = { parsePlanTable, buildImportedPlan, mergeGymDays, findDate, typeOf };

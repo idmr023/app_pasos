@@ -126,6 +126,13 @@ async function processPlan(session) {
   return { date, title: marked.title, distanceKm: marked.distanceKm, doneKm: marked.doneKm };
 }
 
+/** Carrera de un evento con seguimiento en vivo: tiempo oficial por GPS. */
+async function processEvent(session, points) {
+  if (!session.event) return null;
+  const { applyGpsResult } = require('./eventLive');
+  return applyGpsResult(session, points);
+}
+
 async function safe(label, fn) {
   try {
     return await fn();
@@ -136,17 +143,20 @@ async function safe(label, fn) {
 }
 
 /**
- * Devuelve { newRecords, segments, shoe, plan } y guarda en la sesión los
+ * Devuelve { newRecords, segments, shoe, plan, event } y guarda en la sesión los
  * logros (para el feed y el detalle).
  */
 async function runPostProcess(session, points) {
   if (!session || !(session.totalDistance > 0.05)) {
-    return { newRecords: [], segments: [], shoe: null, plan: null };
+    return { newRecords: [], segments: [], shoe: null, plan: null, event: null };
   }
-  const newRecords = (await safe('records', () => processRecords(session, points))) || [];
-  const segments = (await safe('segments', () => processSegments(session, points))) || [];
-  const shoe = await safe('shoe', () => processShoe(session));
-  const plan = await safe('plan', () => processPlan(session));
+  // En bici no hay récords de carrera, zapatilla, plan de carrera ni segmentos de correr.
+  const ride = session.sport === 'ride';
+  const newRecords = ride ? [] : (await safe('records', () => processRecords(session, points))) || [];
+  const segments = ride ? [] : (await safe('segments', () => processSegments(session, points))) || [];
+  const shoe = ride ? null : await safe('shoe', () => processShoe(session));
+  const plan = ride ? null : await safe('plan', () => processPlan(session));
+  const event = await safe('event', () => processEvent(session, points));
 
   await safe('save', async () => {
     session.achievements = {
@@ -155,7 +165,7 @@ async function runPostProcess(session, points) {
     };
     await session.save();
   });
-  return { newRecords, segments, shoe, plan };
+  return { newRecords, segments, shoe, plan, event };
 }
 
 module.exports = { runPostProcess };

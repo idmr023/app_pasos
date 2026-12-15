@@ -73,6 +73,12 @@
     <div class="meta"><span id="when"></span><span id="where"></span></div>
     <p id="desc" class="muted" style="white-space:pre-wrap"></p>
     <div id="blocker" class="banner hidden"></div>
+    <div id="liveBox" class="panel accent hidden" style="margin:14px 0">
+      <b>🔴 Seguimiento en vivo</b>
+      <p class="muted">El día del evento puedes ver a todos los corredores en el mapa, buscar a alguien por su dorsal y mandarle ánimos.</p>
+      <a id="liveLink" href="#">Abrir el mapa en vivo →</a>
+      <p class="small">¿Estás inscrito? Corre con la app App Pasos (Correr → Correr un evento, con tu código y documento) para salir en el mapa y tener tu tiempo por GPS.</p>
+    </div>
   </section>
 
   <!-- Resultado / consulta de una inscripción -->
@@ -215,6 +221,7 @@
     $('where').textContent = event.place ? '📍 ' + event.place : '';
     $('desc').textContent = event.description || '';
     if (event.blocker) { $('blocker').textContent = event.blocker; show($('blocker')); }
+    if (event.live && event.live.enabled) { $('liveLink').href = '/e/' + slug + '/vivo'; show($('liveBox')); }
     show($('event'));
 
     const cats = $('cats');

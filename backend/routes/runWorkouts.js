@@ -4,9 +4,9 @@ const auth = require('../middleware/auth');
 const RunWorkout = require('../models/RunWorkout');
 const TrainingSession = require('../models/TrainingSession');
 const RunnerProfile = require('../models/RunnerProfile');
-const { sanitizeWorkout, summarize, estimate, workoutProgress, paceToMin } = require('../services/runWorkouts');
+const { sanitizeWorkout, summarize, estimate, workoutProgress, paceToMin, SPORTS } = require('../services/runWorkouts');
 
-// Rutinas de correr (plantillas): CRUD + progreso de cada rutina con las
+// Rutinas de resistencia (correr, trail, bici, natación; plantillas): CRUD + progreso de cada rutina con las
 // sesiones de Entrenamiento ligadas. Ver docs/TRAINING.md.
 
 const router = express.Router();
@@ -19,14 +19,21 @@ async function easyPaceOf(userId) {
   return a && b ? (a + b) / 2 : 6.5;
 }
 
+// ?sport=run también trae las rutinas viejas sin deporte.
+function sportFilter(user, sport) {
+  if (!SPORTS.includes(sport)) return { user };
+  return sport === 'run' ? { user, sport: { $in: ['run', null] } } : { user, sport };
+}
+
 function view(w, easyPace, extra = {}) {
-  return { ...w, summary: summarize(w.steps), estimate: estimate(w.steps, easyPace), ...extra };
+  const sport = w.sport || 'run';
+  return { ...w, sport, summary: summarize(w.steps, sport), estimate: estimate(w.steps, easyPace, sport), ...extra };
 }
 
 router.get('/', auth, async (req, res) => {
   try {
     const [list, easyPace, stats] = await Promise.all([
-      RunWorkout.find({ user: req.user._id }).sort({ updatedAt: -1 }).lean(),
+      RunWorkout.find(sportFilter(req.user._id, req.query.sport)).sort({ updatedAt: -1 }).lean(),
       easyPaceOf(req.user._id),
       TrainingSession.aggregate([
         { $match: { user: req.user._id, runWorkout: { $ne: null } } },
@@ -61,7 +68,7 @@ router.get('/:id', auth, async (req, res) => {
     const sessions = await TrainingSession.find({ user: req.user._id, runWorkout: w._id })
       .sort({ startDate: -1 }).limit(60)
       .select('title startDate distance movingTime averageHeartRate rpe feeling source').lean();
-    const progress = workoutProgress(sessions);
+    const progress = workoutProgress(sessions, w.sport || 'run');
     res.json({ workout: view(w, await easyPaceOf(req.user._id), { timesDone: sessions.length }), ...progress });
   } catch (error) {
     res.status(500).json({ error: 'Error al obtener la rutina' });

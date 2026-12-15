@@ -10,7 +10,9 @@ import '../../widgets/neon_button.dart';
 import 'exercise_library_screen.dart';
 import 'routine_config_screen.dart';
 import 'routine_confirm_screen.dart';
-import 'routine_builder_screen.dart';
+import 'routine_detail_screen.dart';
+import '../../widgets/ui_kit.dart' show pushScreen;
+import 'warmup_player_screen.dart';
 import 'routine_import_screen.dart';
 
 class GymScreen extends StatefulWidget {
@@ -227,7 +229,8 @@ class _GymScreenState extends State<GymScreen> {
   Widget _buildActions() {
     return Padding(
       padding: const EdgeInsets.only(bottom: 24),
-      child: Row(
+      child: Column(children: [
+        Row(
         children: [
           Expanded(
             child: NeonButton(
@@ -251,7 +254,18 @@ class _GymScreenState extends State<GymScreen> {
             ),
           ),
         ],
-      ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.self_improvement, size: 18),
+            label: const Text('Calentamientos: brazos, piernas, correr, nadar, bici'),
+            onPressed: () => pushScreen(context, const WarmupsScreen()),
+          ),
+        ),
+      ]),
     );
   }
 
@@ -281,12 +295,12 @@ class _GymScreenState extends State<GymScreen> {
     return GlassCard(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 12),
+      // Ver la rutina (ejercicios, editar, eliminar, iniciar). El provider se
+      // actualiza solo al editar o eliminar.
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) => RoutineBuilderScreen(editRoutine: routine),
-        ),
-        ).then((_) => _loadData()),
+        MaterialPageRoute(builder: (_) => RoutineDetailScreen(routine: routine)),
+      ),
       child: Row(
         children: [
           Container(

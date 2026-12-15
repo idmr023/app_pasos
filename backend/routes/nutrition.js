@@ -32,7 +32,7 @@ function fail(res, status, error) {
 /** Ritmo medio (min/km) de las últimas 10 carreras de 30 días. */
 async function recentPace(userId, now = new Date()) {
   const runs = await TrackingSession.find({
-    runner: userId, status: 'completed', deletedAt: null, totalDistance: { $gte: 1 }, startedAt: { $gte: new Date(now - 30 * 86400000) },
+    runner: userId, status: 'completed', deletedAt: null, sport: { $ne: 'ride' }, totalDistance: { $gte: 1 }, startedAt: { $gte: new Date(now - 30 * 86400000) },
   }).sort({ startedAt: -1 }).limit(10).select('avgPace').lean();
   const paces = runs.map((r) => r.avgPace).filter((p) => Number.isFinite(p) && p >= 2.5 && p <= 15);
   return paces.length ? paces.reduce((s, p) => s + p, 0) / paces.length : null;

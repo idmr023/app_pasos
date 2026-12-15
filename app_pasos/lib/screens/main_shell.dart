@@ -102,7 +102,7 @@ class _MainShellState extends State<MainShell>
     super.dispose();
   }
 
-  // Orden de las pestañas (ver MainShell.tab*): Inicio · Correr · Gimnasio ·
+  // Orden de las pestañas (ver MainShell.tab*): Inicio · Deportes · Gimnasio ·
   // Coach · Perfil. Cada dominio tiene su pestaña; lo secundario vive dentro.
   final List<Widget> _screens = const [
     HomeScreen(),
@@ -121,7 +121,7 @@ class _MainShellState extends State<MainShell>
 
   static const List<SideNavItem> _sideNavItems = [
     SideNavItem(icon: Icons.home_outlined, selectedIcon: Icons.home, label: 'Inicio'),
-    SideNavItem(icon: Icons.directions_run_outlined, selectedIcon: Icons.directions_run, label: 'Correr'),
+    SideNavItem(icon: Icons.directions_run_outlined, selectedIcon: Icons.directions_run, label: 'Deportes'),
     SideNavItem(icon: Icons.fitness_center_outlined, selectedIcon: Icons.fitness_center, label: 'Gimnasio'),
     SideNavItem(icon: Icons.chat_bubble_outline, selectedIcon: Icons.chat_bubble, label: 'Coach'),
     SideNavItem(icon: Icons.person_outline, selectedIcon: Icons.person, label: 'Perfil'),
@@ -257,7 +257,7 @@ class _MainShellState extends State<MainShell>
               key: ValueKey('bottomNavTracking'),
               icon: Icon(Icons.directions_run_outlined),
               selectedIcon: Icon(Icons.directions_run),
-              label: 'Correr',
+              label: 'Deportes',
             ),
             NavigationDestination(
               icon: Icon(Icons.fitness_center_outlined),

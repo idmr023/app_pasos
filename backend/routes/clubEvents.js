@@ -13,6 +13,9 @@ const {
   countsByCategory, publicUrl, publicEventView, registrationView, ownRegistrationView, notifyRegistration,
 } = require('../services/clubEvents');
 const { STATUSES, parseTime, parseResultsText, rankResults, fmtTime } = require('../utils/eventResults');
+const { normalizeLiveInput, liveView } = require('../utils/eventLive');
+const { recomputeGpsResults } = require('../services/eventLive');
+const TrackingSession = require('../models/TrackingSession');
 
 // Eventos del club con inscripción (fase 2 del Panel). Montado en
 // /api/clubs/:id. Crear y gestionar: organizadores. Ver: miembros.
@@ -113,6 +116,8 @@ router.get('/events/:eid', auth, async (req, res) => {
     if (manager) {
       const regs = await EventRegistration.find({ event: ev._id }).select('category status amount checkedInAt').lean();
       out.stats = eventStats(ev, regs);
+      out.liveConfig = liveView(ev, { routePoints: 300 });
+      out.liveConfig.running = await TrackingSession.countDocuments({ event: ev._id, status: 'active', deletedAt: null });
     }
     const mine = await EventRegistration.findOne({ event: ev._id, user: req.user._id, status: { $in: ACTIVE_REG_STATUSES } }).lean();
     out.mine = mine ? ownRegistrationView(mine, ev) : null;
@@ -231,13 +236,14 @@ router.patch('/events/:eid/registrations/:rid', auth, async (req, res) => {
       reg.status = body.status;
     }
     if (body.result !== undefined) {
-      if (body.result === null) reg.result = { status: null, timeSec: null };
+      // Quitado a mano: el cálculo por GPS ya no lo vuelve a poner.
+      if (body.result === null) reg.result = { status: null, timeSec: null, source: 'manual' };
       else {
         const status = STATUSES.includes(body.result.status) ? body.result.status : 'finished';
         const timeSec = status === 'finished' ? (typeof body.result.time === 'string' ? parseTime(body.result.time) : Math.round(Number(body.result.timeSec)) || null) : null;
         if (status === 'finished' && !timeSec) return res.status(400).json({ error: 'Tiempo inválido (usa 45:12 o 1:02:03)' });
         if (reg.status !== 'confirmed') return res.status(400).json({ error: 'Solo las inscripciones confirmadas tienen resultado' });
-        reg.result = { status, timeSec, recordedAt: new Date() };
+        reg.result = { status, timeSec, recordedAt: new Date(), source: 'manual' };
       }
     }
     if (body.bib !== undefined) {
@@ -371,9 +377,41 @@ router.put('/events/:eid/results', auth, async (req, res) => {
       await EventRegistration.updateMany({ event: m.ev._id, _id: { $nin: matched.map((x) => x._id) } }, { $set: { result: { status: null, timeSec: null } } });
     }
     await EventRegistration.bulkWrite(matched.map((x) => ({
-      updateOne: { filter: { _id: x._id }, update: { $set: { result: { status: x.status, timeSec: x.timeSec, recordedAt: now } } } },
+      updateOne: { filter: { _id: x._id }, update: { $set: { result: { status: x.status, timeSec: x.timeSec, recordedAt: now, source: 'manual' } } } },
     })));
     res.json({ success: true, saved: matched.length, unknown, skipped });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+/**
+ * PUT /api/clubs/:id/events/:eid/live (organizadores), cambios parciales:
+ * { enabled?, start?, finish?, route? ({name, points} | null), radiusM?, startedAt? ('now' | ISO | null) }
+ * Seguimiento en vivo del día: salida, meta, ruta y largada. Ver utils/eventLive.js.
+ */
+router.put('/events/:eid/live', auth, async (req, res) => {
+  try {
+    const m = await managed(req, res);
+    if (!m) return;
+    const changes = normalizeLiveInput(req.body || {});
+    const cur = m.ev.toObject().live || {};
+    m.ev.live = { ...cur, ...changes };
+    if (changes.route === null) m.ev.live.route = undefined;
+    m.ev.markModified('live');
+    await m.ev.save();
+    res.json({ success: true, live: liveView(m.ev, { routePoints: 300 }) });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+// POST /api/clubs/:id/events/:eid/results/gps → recalcula los tiempos por GPS (no toca los cargados a mano)
+router.post('/events/:eid/results/gps', auth, async (req, res) => {
+  try {
+    const m = await managed(req, res);
+    if (!m) return;
+    res.json({ success: true, ...(await recomputeGpsResults(m.ev)) });
   } catch (error) {
     fail(res, error);
   }

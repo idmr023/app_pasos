@@ -151,7 +151,7 @@ async function todayInput(user, tz, now = new Date()) {
   const [profile, plan, appRuns, tSessions, gym, checks, weekly] = await Promise.all([
     RunnerProfile.findOne({ user: user._id }).lean(),
     TrainingPlan.findOne({ user: user._id, active: true }).lean(),
-    TrackingSession.find({ runner: user._id, status: 'completed', deletedAt: null, startedAt: { $gte: from, $lt: to } })
+    TrackingSession.find({ runner: user._id, status: 'completed', deletedAt: null, sport: { $ne: 'ride' }, startedAt: { $gte: from, $lt: to } })
       .select('totalDistance avgPace').lean(),
     TrainingSession.find({ user: user._id, startDate: { $gte: from, $lt: to }, sport: { $in: ['run', 'trail'] } })
       .select('distance movingTime averageHeartRate source').lean(),

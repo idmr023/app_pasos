@@ -24,7 +24,9 @@ const workoutExerciseSchema = new mongoose.Schema({
     weightKg: { type: Number, default: 0 },
     reps: { type: Number, default: 0 },
     seconds: { type: Number, default: 0 },
-    rir: { type: Number, default: null } // repeticiones en reserva (solo calibración); -1 = no llegó
+    rir: { type: Number, default: null }, // repeticiones en reserva (solo calibración); -1 = no llegó
+    // Calentamiento y drop set no cuentan para récords ni progresión (utils/workoutSets.js).
+    type: { type: String, enum: ['normal', 'warmup', 'drop', 'failure'], default: 'normal' }
   }]
 });
 

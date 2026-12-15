@@ -22,6 +22,12 @@ class GymProvider extends ChangeNotifier {
   Map<String, dynamic>? _currentQuote;
   final Map<String, ExerciseProgress> _progress = {};
   List<MapEntry<String, ProgressSuggestion>> _lastProgression = [];
+  Map<String, dynamic>? _lastSummary;
+
+  /// Resumen del último `logWorkout` (volumen, récords, sesión anterior).
+  Map<String, dynamic>? get lastSummary => _lastSummary;
+  int _lastXpGained = 0;
+  int get lastXpGained => _lastXpGained;
 
   /// Estado de progresión por exerciseId.
   ExerciseProgress? progressFor(String exerciseId) => _progress[exerciseId];
@@ -41,6 +47,34 @@ class GymProvider extends ChangeNotifier {
   Map<String, dynamic>? get currentQuote => _currentQuote;
 
   double getPrForExercise(String exerciseId) => _personalRecords[exerciseId] ?? 0;
+
+  final Map<String, Exercise> _exerciseDetails = {};
+
+  /// Ficha del ejercicio (imagen, descripción): de la librería cargada o de
+  /// [loadExerciseDetails]. La librería va paginada y puede no tenerlo.
+  Exercise? exerciseDetail(String id) {
+    final cached = _exerciseDetails[id];
+    if (cached != null) return cached;
+    for (final e in _exercises) {
+      if (e.id == id) return e;
+    }
+    return null;
+  }
+
+  /// Pide las fichas que falten (en paralelo, errores silenciosos).
+  Future<void> loadExerciseDetails(List<String> ids) async {
+    if (_service == null) return;
+    final missing = ids.where((id) => id.isNotEmpty && exerciseDetail(id) == null).toSet();
+    if (missing.isEmpty) return;
+    await Future.wait(missing.map((id) async {
+      try {
+        final data = await _service!.getExercise(id);
+        final ex = data['exercise'];
+        if (ex is Map<String, dynamic>) _exerciseDetails[id] = Exercise.fromJson(ex);
+      } catch (_) {}
+    }));
+    notifyListeners();
+  }
 
   void setToken(String token) {
     _service = GymService(token);
@@ -194,14 +228,24 @@ class GymProvider extends ChangeNotifier {
   Future<bool> logWorkout(Map<String, dynamic> body) async {
     if (_service == null) return false;
     _lastProgression = [];
+    _lastSummary = null;
     try {
       final data = await _service!.logWorkout(body);
+      _lastSummary = data['summary'] as Map<String, dynamic>?;
+      _lastXpGained = (data['xpGained'] as num?)?.toInt() ?? 0;
       _lastProgression = (data['progression'] as List? ?? [])
           .whereType<Map<String, dynamic>>()
           .map((p) => MapEntry(p['exerciseId']?.toString() ?? '', ProgressSuggestion.fromJson(p)))
           .where((e) => e.key.isNotEmpty)
           .toList();
-      final ids = _lastProgression.map((e) => e.key).toList();
+      // Todos los ejercicios del workout: "Anterior" se actualiza aunque no haya sugerencia.
+      final ids = {
+        ..._lastProgression.map((e) => e.key),
+        ...((body['exercises'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map((e) => e['exerciseId']?.toString() ?? '')
+            .where((id) => id.isNotEmpty),
+      }.toList();
       if (ids.isNotEmpty) await loadProgress(ids);
       await loadStreak();
       await loadPersonalRecords();

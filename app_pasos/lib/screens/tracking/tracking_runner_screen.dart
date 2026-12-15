@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../utils/live_speed.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -32,6 +33,7 @@ class TrackingRunnerScreen extends StatefulWidget {
   final double goalDistance; // Meta en km (0 = sin meta)
   final GpxRoute? plannedRoute; // Ruta .gpx elegida antes de empezar
   final SimulatedPace? simulation; // != null: GPS simulado (modo desarrollo)
+  final String sport; // 'run' | 'trail' | 'ride': en bici se muestra km/h
 
   const TrackingRunnerScreen({
     super.key,
@@ -40,6 +42,7 @@ class TrackingRunnerScreen extends StatefulWidget {
     this.goalDistance = 5.0,
     this.plannedRoute,
     this.simulation,
+    this.sport = 'run',
   });
 
   @override
@@ -267,6 +270,8 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
             'segments': data['segments'],
             'shoe': data['shoe'],
             'plan': data['plan'],
+            // Carrera de un evento: tiempo oficial por GPS (services/eventLive.js).
+            'event': data['event'],
           };
         }
         return null;
@@ -358,7 +363,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Ritmo: ${avgPace > 0 ? '${_formatPace(avgPace)} /km' : '--'}',
+                  '${liveSpeedOrPace(avgPace, widget.sport).label}: ${liveSpeedOrPace(avgPace, widget.sport).value}',
                   style: AppTheme.bodyMedium,
                 ),
                 if (cheersTotal > 0) ...[
@@ -373,9 +378,10 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
             TextButton(
               onPressed: () {
                 final paceText =
-                    avgPace > 0 ? '${_formatPace(avgPace)} min/km' : '';
+                    avgPace <= 0 ? '' : (widget.sport == 'ride' ? liveSpeedOrPace(avgPace, 'ride').value : '${_formatPace(avgPace)} min/km');
+                final intro = widget.sport == 'ride' ? '¡Terminé mi salida en bici! 🚴' : '¡Terminé mi carrera! 🏃‍♂️';
                 Share.share(
-                  '¡Terminé mi carrera! 🏃‍♂️ '
+                  '$intro '
                   '${distanceKm.toStringAsFixed(2)} km en '
                   '${_formatDuration(elapsed)}'
                   '${paceText.isNotEmpty ? ' ($paceText)' : ''}'
@@ -458,6 +464,10 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
             : '⛰️ "${sg['name']}": $t · puesto #$rank${sg['isPR'] == true ? ' · tu mejor 💪' : ''}',
         rank == 1 ? AppTheme.gold : AppTheme.tertiary,
       ));
+    }
+    final ev = a['event'];
+    if (ev is Map && ev['time'] != null) {
+      lines.add(line('🏁 Tiempo oficial por GPS: ${ev['time']}${ev['bib'] != null ? ' · dorsal #${ev['bib']}' : ''}', AppTheme.gold));
     }
     final plan = a['plan'];
     if (plan is Map) {
@@ -787,10 +797,10 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
                       'Distancia',
                       '${distanceKm.toStringAsFixed(2)} km',
                     ),
-                    // Solo ritmo (min/km), no km/h: es como se mide al correr.
+                    // Al correr solo ritmo (min/km); en bici, km/h.
                     _buildMetric(
-                      'Ritmo',
-                      pace > 0 ? '${_formatPace(pace)} /km' : '--',
+                      liveSpeedOrPace(pace, widget.sport).label,
+                      liveSpeedOrPace(pace, widget.sport).value,
                       valueKey: const ValueKey('trackingPaceText'),
                     ),
                   ],

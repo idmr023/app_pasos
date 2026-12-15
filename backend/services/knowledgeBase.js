@@ -451,7 +451,7 @@ async function resolveIntent(intent, user, models) {
   if (!intent) return null;
   const profile = { weight: user?.weight > 0 ? user.weight : null, height: user?.height > 0 ? user.height : null };
   const name = user?.displayName || user?.username || '';
-  const runFilter = { runner: user._id, status: 'completed', deletedAt: null, totalDistance: { $gt: 0.05 } };
+  const runFilter = { runner: user._id, status: 'completed', deletedAt: null, sport: { $ne: 'ride' }, totalDistance: { $gt: 0.05 } };
 
   switch (intent.name) {
     case 'greeting':

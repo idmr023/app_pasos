@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../utils/live_speed.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:app_pasos/services/map_tile_cache.dart';
@@ -525,8 +526,8 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
                             '${distanceKm.toStringAsFixed(2)} km',
                           ),
                           _buildStat(
-                            'Ritmo',
-                            pace > 0 ? '${_formatPace(pace)} /km' : '--',
+                            liveSpeedOrPace(pace, provider.sport).label,
+                            liveSpeedOrPace(pace, provider.sport).value,
                           ),
                         ],
                       )
@@ -763,13 +764,6 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
     );
   }
 
-  String _formatPace(double paceMinPerKm) {
-    if (paceMinPerKm <= 0 || !paceMinPerKm.isFinite) return '--';
-    final totalSeconds = (paceMinPerKm * 60).round();
-    final min = totalSeconds ~/ 60;
-    final sec = totalSeconds % 60;
-    return '$min:${sec.toString().padLeft(2, '0')}';
-  }
 
   Widget _buildStat(String label, String value) {
     return Column(

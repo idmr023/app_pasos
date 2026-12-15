@@ -28,16 +28,26 @@ const paceToMin = (p) => {
 const weekdayIdx = (dateStr) => (new Date(`${dateStr}T12:00:00Z`).getUTCDay() + 6) % 7; // 0 = lunes
 
 /**
- * Qué toca un día: sesión del plan activo; si no hay plan, la semana tipo del
- * perfil. Devuelve {kind, type, title, km, description, source} o null si no
- * hay con qué saberlo. kind: run | gym | rest | cross.
+ * Qué toca un día, contando toda la actividad con rutina: carrera del plan
+ * (y su gimnasio si es día combinado), días solo de gimnasio del plan
+ * (`gymDays`) y, si el plan no dice nada, la semana tipo del perfil.
+ * Devuelve {kind, type, title, km, description, gym, source} o null si no hay
+ * con qué saberlo. kind: run | gym | rest | cross. `gym` = rutina de gimnasio
+ * del día (también en días de correr).
  */
 function plannedFor(dateStr, { plan, profile }) {
   const tplDay = profile?.weekTemplate?.length === 7 ? profile.weekTemplate[weekdayIdx(dateStr)] : null;
   if (plan) {
     const s = (plan.sessions || []).find((x) => x.date === dateStr);
+    const gymDay = (plan.gymDays || []).find((g) => g.date === dateStr);
     if (s && RUN_TYPES.has(s.type) && (s.distanceKm || 0) > 0) {
-      return { kind: 'run', type: s.type, title: s.title || TYPE_ES[s.type], km: s.distanceKm, description: s.description || '', done: !!s.done, source: 'plan' };
+      const gym = s.gymRoutine || gymDay?.routine || null;
+      return { kind: 'run', type: s.type, title: s.title || TYPE_ES[s.type], km: s.distanceKm, description: s.description || '', gym, done: !!s.done, source: 'plan' };
+    }
+    // Día solo de gimnasio en el plan: es día de entreno, no de descanso.
+    if (gymDay || s?.gymRoutine) {
+      const name = gymDay?.routine || s.gymRoutine;
+      return { kind: 'gym', type: 'gym', title: `Gym: ${name}`, km: 0, gym: name, source: 'plan' };
     }
     // El plan no tiene nada ese día: si la semana tipo dice gym, es gym.
     if (tplDay?.kind === 'gym') return { kind: 'gym', type: 'gym', title: tplDay.label || 'Gym', km: 0, source: 'template' };
@@ -165,7 +175,7 @@ function companionState(input) {
 
   // Toca entrenar y no hay nada registrado aún.
   const what = planned.kind === 'run'
-    ? `${planned.title}${planned.km ? ` ${kmTxt(planned.km)}` : ''}`
+    ? `${planned.title}${planned.km ? ` ${kmTxt(planned.km)}` : ''}${planned.gym ? ` + gym (${planned.gym})` : ''}`
     : planned.title;
   const hint = planned.kind === 'run' ? intensityHint(planned.type, profile) : null;
   const tips = [];
@@ -309,7 +319,7 @@ function upcomingDays({ today, plan, profile, days = 7, answeredToday = false, w
       date,
       kind: p?.kind || null,
       type: p?.type || null,
-      title: p?.title || null,
+      title: p?.title ? `${p.title}${p.kind === 'run' && p.gym ? ` + gym (${p.gym})` : ''}` : null,
       km: p?.km || 0,
       hint: p?.kind === 'run' ? intensityHint(p.type, profile) : null,
       done: !!p?.done,

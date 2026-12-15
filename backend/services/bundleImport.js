@@ -4,7 +4,7 @@
 // opcionales que se separan solas:
 //   plan → plan de carrera día a día (un día puede llevar también "gym")
 //   gym  → rutinas de gimnasio (pasan por el emparejado con el catálogo)
-//   runs → rutinas de correr reutilizables (series, tempo…)
+//   runs → rutinas de resistencia reutilizables: correr, trail, bici, natación
 //   nutrition → plan de comidas por tipo de día + gel (Sprint 9, docs/NUTRITION.md)
 // Si lo pegado no es JSON se intenta como antes: filas de hoja (plan) o CSV
 // de rutinas. Funciones puras; la ruta (routes/importBundle.js) guarda.
@@ -39,7 +39,7 @@ const PROMPT_PARTS = {
   plan: `- "plan": mi plan de carrera día a día. Solo los días en que corro; si ese día además hay gimnasio, pon el nombre de la rutina en "gym". Omite los días de descanso.
   type: easy (rodaje suave), long (fondo), tempo, intervals (series), quality (cuestas, fartlek, calidad), technique, recovery (regenerativo), race (la carrera objetivo). km es un número.`,
   gym: `- "gym": cada rutina de gimnasio con sus ejercicios en orden. reps puede ser "8-10", "12", "al fallo" o "30s". weightKg es el peso que uso ahora (número) o null si es con peso corporal o no lo sé. restSec es el descanso en segundos.`,
-  runs: `- "runs": rutinas de correr que repito (series, tempo, cuestas). Cada paso: kind = warmup | run | interval | cooldown; usa km o min; en interval pon repeat y la recuperación en restKm o restMin; target es el ritmo o zona ("4:30", "Z2", "suave").`,
+  runs: `- "runs": rutinas de resistencia que repito (series, tempo, cuestas). sport = run | trail | ride (bici) | swim (natación), por defecto run. Cada paso: kind = warmup | run | interval | cooldown | drill (técnica); usa km o min (al nadar puedes usar m, metros); en interval pon repeat y la recuperación en restKm o restMin; target es el ritmo o zona ("4:30" por km; al nadar "1:45" por 100 m; en bici "28 km/h" o "Z2"). Trail y bici: gain = desnivel positivo en m. Natación: poolM (25 o 50), stroke = free | back | breast | fly | im | kick | choice, equipment = [pull, board, fins, paddles, snorkel] y sendOff = "sales cada" en segundos.`,
   nutrition: `- "nutrition": mi plan de comidas por tipo de día en "days": rest (descanso), easy (día suave), hard (series, tempo, calidad), long (fondo), carbLoad (carga de carbohidratos antes de la carrera), race (día de carrera). Cada comida: meal (desayuno, media mañana, almuerzo, merienda, cena, pre, post), time "HH:MM", food (qué como y cuánto), y kcal, carbsG, proteinG, fatG en números si los sé o null. Pon solo los tipos de día que tenga. "gel": el gel o carbohidrato que tomo corriendo y sus gramos de carbohidratos.`,
 };
 const PROMPT_EXAMPLE = {
@@ -59,6 +59,11 @@ const PROMPT_EXAMPLE = {
       { "kind": "warmup", "min": 15, "target": "suave" },
       { "kind": "interval", "repeat": 6, "km": 0.8, "target": "4:30", "restMin": 2 },
       { "kind": "cooldown", "min": 10 }
+    ] },
+    { "name": "Nado 8x100", "sport": "swim", "poolM": 25, "type": "intervals", "steps": [
+      { "kind": "warmup", "m": 300, "stroke": "free" },
+      { "kind": "interval", "repeat": 8, "m": 100, "stroke": "free", "target": "1:45", "sendOff": 120 },
+      { "kind": "cooldown", "m": 200, "stroke": "choice" }
     ] }
   ]`,
   nutrition: `"nutrition": {
@@ -82,7 +87,7 @@ const PROMPT_EXAMPLE = {
  */
 function buildPrompt({ only = null, today = new Date().toISOString().slice(0, 10) } = {}) {
   const parts = only && PROMPT_PARTS[only] ? [only] : ['plan', 'gym', 'runs', 'nutrition'];
-  const what = { plan: 'plan de carrera', gym: 'rutina de gimnasio', runs: 'rutinas de correr', nutrition: 'plan de comidas' };
+  const what = { plan: 'plan de carrera', gym: 'rutina de gimnasio', runs: 'rutinas de correr, bici o natación', nutrition: 'plan de comidas' };
   return `Convierte mi entrenamiento al formato JSON de la app Pasos. Responde SOLO con el JSON, sin explicaciones ni texto antes o después.
 
 Reglas:
@@ -223,13 +228,32 @@ function gymToCsv(list) {
   return lines.length > 1 ? `${lines.join('\n')}\n` : '';
 }
 
-/** Rutinas de correr del JSON → [{ name, value } | { name, error }]. */
+const SPORT_ALIASES = {
+  run: 'run', correr: 'run', running: 'run', carrera: 'run',
+  trail: 'trail', trailrunning: 'trail', montana: 'trail',
+  ride: 'ride', bici: 'ride', bicicleta: 'ride', ciclismo: 'ride', bike: 'ride', cycling: 'ride',
+  swim: 'swim', natacion: 'swim', nadar: 'swim', swimming: 'swim', piscina: 'swim',
+};
+const STROKE_ALIASES = {
+  free: 'free', libre: 'free', crol: 'free', crawl: 'free', back: 'back', espalda: 'back',
+  breast: 'breast', pecho: 'breast', braza: 'breast', fly: 'fly', mariposa: 'fly',
+  im: 'im', combinado: 'im', estilos: 'im', kick: 'kick', patada: 'kick', choice: 'choice', eleccion: 'choice',
+};
+const KIND_ALIASES = { tecnica: 'drill', drills: 'drill', calentamiento: 'warmup', enfriamiento: 'cooldown', series: 'interval' };
+const meters = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v) / 1000);
+
+/** Rutinas de resistencia del JSON → [{ name, value } | { name, error }]. */
 function normalizeRuns(list) {
   return (Array.isArray(list) ? list : []).slice(0, MAX_RUNS).map((r) => {
+    const sport = SPORT_ALIASES[norm(pick(r, ['sport', 'deporte'])).replace(/ /g, '')] || 'run';
     const steps = (Array.isArray(pick(r, ['steps', 'pasos'])) ? pick(r, ['steps', 'pasos']) : []).map((s) => ({
-      kind: norm(s?.kind || s?.tipo).replace(/ /g, ''),
+      kind: ((k) => KIND_ALIASES[k] || k)(norm(s?.kind || s?.tipo).replace(/ /g, '')),
       repeat: pick(s, ['repeat', 'repeticiones', 'reps']),
-      distanceKm: pick(s, ['km', 'distanceKm']),
+      distanceKm: pick(s, ['km', 'distanceKm']) ?? meters(pick(s, ['m', 'metros', 'meters'])),
+      elevationGainM: pick(s, ['gain', 'desnivel', 'elevationGainM']),
+      stroke: STROKE_ALIASES[norm(pick(s, ['stroke', 'estilo'])).replace(/ /g, '')] || '',
+      equipment: Array.isArray(pick(s, ['equipment', 'material'])) ? pick(s, ['equipment', 'material']) : [],
+      sendOffSec: pick(s, ['sendOff', 'sendOffSec', 'salida']),
       durationMin: pick(s, ['min', 'durationMin', 'minutos']),
       target: pick(s, ['target', 'ritmo', 'zona']),
       restDistanceKm: pick(s, ['restKm', 'restDistanceKm']),
@@ -238,7 +262,7 @@ function normalizeRuns(list) {
       note: pick(s, ['note', 'nota', 'notes']),
     }));
     const type = norm(pick(r, ['type', 'tipo'])) === 'series' ? 'intervals' : norm(pick(r, ['type', 'tipo']));
-    const out = sanitizeWorkout({ name: pick(r, ['name', 'nombre']), type, steps, notes: pick(r, ['notes', 'notas']) });
+    const out = sanitizeWorkout({ name: pick(r, ['name', 'nombre']), type, sport, poolLengthM: pick(r, ['poolM', 'piscina', 'poolLengthM']), steps, notes: pick(r, ['notes', 'notas']) });
     return out.error ? { name: str(pick(r, ['name', 'nombre']), 60) || 'Sin nombre', error: out.error } : { name: out.value.name, value: out.value };
   });
 }
@@ -286,7 +310,7 @@ function parseBundle(text, { defaultYear = new Date().getUTCFullYear() } = {}) {
   }
   const table = parsePlanTable(text, { defaultYear });
   if (table.sessions.length >= 2) {
-    return { format: 'plan-table', plan: { meta: {}, sessions: table.sessions, skipped: table.skipped, gymOnlyDays: [] }, gymCsv: '', runs: [], nutrition: null, empty: false };
+    return { format: 'plan-table', plan: { meta: {}, sessions: table.sessions, skipped: table.skipped, gymOnlyDays: (table.gymDays || []).map((g) => ({ date: g.date, gym: g.routine })) }, gymCsv: '', runs: [], nutrition: null, empty: false };
   }
   const csv = routineCsv.parseRoutineCsv(text);
   if (looksLikeRoutineTable(text, csv)) return { format: 'gym-csv', plan: null, gymCsv: String(text), runs: [], nutrition: null, empty: false };
@@ -303,7 +327,8 @@ function planFromBundle(plan, overrides = {}) {
   const goalKm = Number(overrides.goalKm) || plan.meta.goalKm || undefined;
   let gen;
   try {
-    gen = buildImportedPlan(plan.sessions, { raceDate, goalKm });
+    // Los días solo de gimnasio se guardan para que el coach no los tome como descanso.
+    gen = buildImportedPlan(plan.sessions, { raceDate, goalKm, gymDays: plan.gymOnlyDays.map((g) => ({ date: g.date, routine: g.gym })) });
   } catch (e) {
     return { error: e.message };
   }
@@ -320,7 +345,7 @@ function planFromBundle(plan, overrides = {}) {
       totalKm: Math.round(gen.sessions.reduce((a, x) => a + x.distanceKm, 0)),
       weeks: gen.weeks,
       combinedDays: gen.sessions.filter((x) => x.gymRoutine).length,
-      gymOnlyDays: plan.gymOnlyDays.length,
+      gymOnlyDays: gen.gymDays.length,
       skipped: plan.skipped,
       firstSessions: gen.sessions.slice(0, 7),
     },

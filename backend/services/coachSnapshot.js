@@ -69,7 +69,7 @@ async function buildSnapshot(userId, { weekStart, tz = -300, runner = null, now 
   const [sessions, tProfile, appRuns, plan, shoes] = await Promise.all([
     TrainingSession.find({ user: userId, startDate: { $gte: new Date(asOf.getTime() - 180 * DAY_MS), $lte: asOf } }).select('-laps').lean(),
     TrainingProfile.findOne({ user: userId }).lean(),
-    TrackingSession.find({ runner: userId, status: 'completed', deletedAt: null, startedAt: { $gte: new Date(asOf.getTime() - 400 * DAY_MS), $lte: asOf } })
+    TrackingSession.find({ runner: userId, status: 'completed', deletedAt: null, sport: { $ne: 'ride' }, startedAt: { $gte: new Date(asOf.getTime() - 400 * DAY_MS), $lte: asOf } })
       .select('code title startedAt endedAt totalDistance avgPace').lean(),
     TrainingPlan.findOne({ user: userId, active: true }).lean(),
     Shoe.find({ user: userId, retired: { $ne: true } }).lean(),
