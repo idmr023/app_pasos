@@ -10,7 +10,7 @@ import '../../widgets/neon_button.dart';
 import 'exercise_library_screen.dart';
 import 'routine_config_screen.dart';
 import 'routine_confirm_screen.dart';
-import 'routine_builder_screen.dart';
+import 'routine_detail_screen.dart';
 import 'routine_import_screen.dart';
 
 class GymScreen extends StatefulWidget {
@@ -284,7 +284,7 @@ class _GymScreenState extends State<GymScreen> {
       onTap: () => Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => RoutineBuilderScreen(editRoutine: routine),
+          builder: (_) => RoutineDetailScreen(routine: routine),
         ),
         ).then((_) => _loadData()),
       child: Row(

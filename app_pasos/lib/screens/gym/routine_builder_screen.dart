@@ -508,7 +508,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                         children: [
                           const Icon(Icons.play_arrow, size: 20),
                           const SizedBox(width: 6),
-                          const Text('INICIAR', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.4)),
+                          const Text('ENTRENAR', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.4)),
                         ],
                       ),
                     ),

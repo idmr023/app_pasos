@@ -117,7 +117,8 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   @override
   void initState() {
     super.initState();
-    WakelockPlus.enable();
+    // Mantener la pantalla encendida; si el navegador no lo permite, seguir igual.
+    WakelockPlus.enable().catchError((_) {});
     _totalTimer.start();
     _confettiController = AnimationController(
       vsync: this,
@@ -171,7 +172,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   @override
   void dispose() {
-    WakelockPlus.disable();
+    WakelockPlus.disable().catchError((_) {});
     _totalTimer.stop();
     _confettiController.dispose();
     for (final c in _weightControllers.values) {
@@ -727,32 +728,34 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                     padding: const EdgeInsets.all(2),
                   ),
                   Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: TextFormField(
-                        controller: controller,
-                        style: TextStyle(
-                          fontSize: 20,
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                        ),
-                        textAlign: TextAlign.center,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(
-                          border: InputBorder.none,
-                          isDense: true,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                        // onChanged (no solo al enviar): si el usuario toca
-                        // "Completar serie" con el teclado abierto, el peso no se pierde.
-                        onChanged: (v) {
-                          final parsed = double.tryParse(v.replaceAll(',', '.')) ?? 0;
-                          setState(() {
-                            _setWeights[key] = _useLbs ? parsed * _kgPerLb : parsed;
-                            _touchedWeights.add(key);
-                          });
-                        },
+                    // Sin FittedBox: un TextField necesita un ancho finito; dentro
+                    // de un FittedBox no lo tiene y la pantalla quedaba en negro.
+                    child: TextFormField(
+                      controller: controller,
+                      style: TextStyle(
+                        fontSize: 20,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
                       ),
+                      textAlign: TextAlign.center,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                      // onChanged (no solo al enviar): si el usuario toca
+                      // "Completar serie" con el teclado abierto, el peso no se pierde.
+                      onChanged: (v) {
+                        final parsed = double.tryParse(v.replaceAll(',', '.')) ?? 0;
+                        setState(() {
+                          _setWeights[key] = _useLbs ? parsed * _kgPerLb : parsed;
+                          _touchedWeights.add(key);
+                        });
+                      },
                     ),
                   ),
                   Text(
@@ -772,7 +775,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
               ),
             ],
           ),
-          if (currentWeight > 0 && _exercisePr != null && currentWeight > _exercisePr!)
+          if (currentWeight > 0 && (_exercisePr ?? 0) > 0 && currentWeight > _exercisePr!)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Row(
@@ -824,8 +827,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       children: [
         Icon(Icons.repeat, color: AppTheme.primary, size: 18),
         const SizedBox(width: 8),
-        Text('REPS LOGRADAS', style: AppTheme.labelLarge),
-        const Spacer(),
+        Expanded(child: Text('REPS LOGRADAS', style: AppTheme.labelLarge, overflow: TextOverflow.ellipsis)),
         IconButton(
           icon: const Icon(Icons.remove, color: AppTheme.primary, size: 18),
           onPressed: reps > 0 ? () => change(-1) : null,
