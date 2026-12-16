@@ -506,6 +506,10 @@ flutter build web --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onr
 
 ## Hoja de ruta
 
+Estrategia, planes y precios: [`PLAN_NEGOCIO.md`](PLAN_NEGOCIO.md). Ideas de
+producto priorizadas (diseños para compartir, entrenamiento gratis, coach):
+[`IMPLEMENTACIONES_FUTURAS.md`](IMPLEMENTACIONES_FUTURAS.md).
+
 | Fase | Contenido | Estado |
 |---|---|---|
 | 0 | Layout de escritorio, PWA, Panel de clubes, roles de club | ✅ |
