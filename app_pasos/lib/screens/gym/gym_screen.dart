@@ -11,7 +11,8 @@ import 'exercise_library_screen.dart';
 import 'routine_config_screen.dart';
 import 'routine_confirm_screen.dart';
 import 'routine_detail_screen.dart';
-import '../../widgets/ui_kit.dart' show pushScreen;
+import '../../widgets/ui_kit.dart' show NavRow, RowGroup, pushScreen;
+import '../run_features/week_calendar_screen.dart';
 import 'warmup_player_screen.dart';
 import 'routine_import_screen.dart';
 
@@ -256,15 +257,20 @@ class _GymScreenState extends State<GymScreen> {
         ],
         ),
         const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          height: 48,
-          child: OutlinedButton.icon(
-            icon: const Icon(Icons.self_improvement, size: 18),
-            label: const Text('Calentamientos: brazos, piernas, correr, nadar, bici'),
-            onPressed: () => pushScreen(context, const WarmupsScreen()),
+        RowGroup(margin: EdgeInsets.zero, children: [
+          NavRow(
+            icon: Icons.self_improvement,
+            title: 'Calentamientos',
+            subtitle: 'Brazos, piernas, cuerpo completo, correr, nadar y bici',
+            onTap: () => pushScreen(context, const WarmupsScreen()),
           ),
-        ),
+          NavRow(
+            icon: Icons.calendar_today_outlined,
+            title: 'Mi semana',
+            subtitle: 'Gimnasio y carreras en un calendario',
+            onTap: () => pushScreen(context, const WeekCalendarScreen()),
+          ),
+        ]),
       ]),
     );
   }

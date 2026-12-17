@@ -4,6 +4,7 @@ import '../config/theme.dart';
 import '../screens/main_shell.dart';
 import '../screens/routes/routes_screen.dart';
 import '../screens/run_features/social_runs_screen.dart';
+import '../screens/run_features/week_calendar_screen.dart';
 import 'ui_kit.dart';
 
 /// Accesos directos de Inicio a lo que no se ve en la barra inferior.
@@ -14,29 +15,42 @@ class HomeShortcuts extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 8,
-          children: [
-            _Shortcut(
-              icon: Icons.directions_run,
-              label: 'Salir a correr',
-              accent: true,
-              onTap: () => MainShellScope.of(context)?.goToTab(MainShell.tabRun),
+      child: Column(
+        spacing: 8,
+        children: [
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                _Shortcut(
+                  icon: Icons.directions_run,
+                  label: 'Salir a correr',
+                  accent: true,
+                  onTap: () => MainShellScope.of(context)?.goToTab(MainShell.tabRun),
+                ),
+                _Shortcut(
+                  icon: Icons.groups_outlined,
+                  label: 'Social runs cerca',
+                  onTap: () => pushScreen(context, const SocialRunsScreen()),
+                ),
+                _Shortcut(
+                  icon: Icons.auto_awesome_outlined,
+                  label: 'Crear portada',
+                  onTap: () => pushScreen(context, const RoutesScreen()),
+                ),
+              ],
             ),
-            _Shortcut(
-              icon: Icons.groups_outlined,
-              label: 'Social runs cerca',
-              onTap: () => pushScreen(context, const SocialRunsScreen()),
+          ),
+          RowGroup(margin: EdgeInsets.zero, children: [
+            NavRow(
+              icon: Icons.calendar_today_outlined,
+              title: 'Mi semana',
+              subtitle: 'Gimnasio y carreras en un calendario',
+              onTap: () => pushScreen(context, const WeekCalendarScreen()),
             ),
-            _Shortcut(
-              icon: Icons.auto_awesome_outlined,
-              label: 'Crear portada',
-              onTap: () => pushScreen(context, const RoutesScreen()),
-            ),
-          ],
-        ),
+          ]),
+        ],
       ),
     );
   }

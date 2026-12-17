@@ -57,6 +57,9 @@ class CoverStyle {
 
   final List<CoverSticker> stickers;
 
+  /// true = no pinta foto ni fondo (el diseño va encima de un video).
+  final bool hideBackground;
+
   const CoverStyle({
     this.photoBytes,
     this.photoFit = BoxFit.cover,
@@ -70,6 +73,7 @@ class CoverStyle {
     this.fontFamily,
     this.customTitle,
     this.stickers = const [],
+    this.hideBackground = false,
   });
 
   bool get hasPhoto => photoBytes != null;
@@ -91,6 +95,7 @@ class CoverStyle {
     bool clearFont = false,
     String? customTitle,
     List<CoverSticker>? stickers,
+    bool? hideBackground,
   }) {
     return CoverStyle(
       photoBytes: clearPhoto ? null : (photoBytes ?? this.photoBytes),
@@ -105,6 +110,7 @@ class CoverStyle {
       fontFamily: clearFont ? null : (fontFamily ?? this.fontFamily),
       customTitle: customTitle ?? this.customTitle,
       stickers: stickers ?? this.stickers,
+      hideBackground: hideBackground ?? this.hideBackground,
     );
   }
 }

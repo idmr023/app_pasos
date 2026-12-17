@@ -153,6 +153,24 @@ class AuthService {
     return User.fromJson(data['user']);
   }
 
+  /// Elimina la cuenta y sus datos en el servidor y cierra la sesión local.
+  Future<void> deleteAccount(String token, String password) async {
+    final response = await apiHttp.post(
+      Uri.parse('${ApiConfig.baseUrl}/auth/delete-account'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({'password': password}),
+    ).timeout(const Duration(seconds: 90));
+
+    final data = _parseJson(response);
+    if (response.statusCode != 200) {
+      throw Exception(data['error'] ?? 'No se pudo eliminar la cuenta');
+    }
+    await logout();
+  }
+
   Future<String> changePassword(String token, String currentPassword, String newPassword) async {
     final response = await apiHttp.put(
       Uri.parse('${ApiConfig.baseUrl}/auth/password'),

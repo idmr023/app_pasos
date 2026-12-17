@@ -55,6 +55,7 @@ El coach no se queda esperando en el chat: aparece en **Inicio** como un avatar 
 | `DELETE /api/coach/today?tz` | Borra la respuesta de hoy (para cambiarla). |
 | `GET /api/coach/days?limit` | Diario (más reciente primero). |
 | `GET /api/coach/upcoming?days&tz` | Próximos días `[{date, kind, type, title, km, hint, done, answered, weeklyCheckin}]` para los recordatorios. |
+| `GET /api/coach/calendar?week&tz` | Semana de lunes a domingo `{weekStart, weekEnd, today, days: [{date, rest, items}], totals}` para la pantalla «Mi semana» |
 
 Lógica pura en `backend/services/coachCompanion.js` (`companionState`, `replyToDaily`, `plannedFor`, `sanitizeAnswer`, `answerSummary`, `dailyContextText`).
 
@@ -75,6 +76,17 @@ Lógica pura en `backend/services/coachCompanion.js` (`companionState`, `replyTo
   - Android: `RECEIVE_BOOT_COMPLETED` y los receptores `ScheduledNotificationReceiver` / `ScheduledNotificationBootReceiver` en `AndroidManifest.xml` (reprograma tras reiniciar). `POST_NOTIFICATIONS` y el desugaring ya estaban.
   - iOS: delegado `UNUserNotificationCenter` en `AppDelegate.swift`.
 - **Web**: no programa nada (la campana no aparece).
+
+## Mi semana (calendario)
+
+`WeekCalendarScreen` (Inicio y Gimnasio) muestra todos los entrenamientos de una semana. La lógica está en `backend/services/weekCalendar.js`:
+
+- **Hecho**: rutinas de gimnasio (`Workout`), carreras de la app (`TrackingSession`), Strava / archivo / manual (`TrainingSession`) y la bitácora del plan.
+- **Sin duplicados**: mismo deporte, inicio a ≤ 15 min y distancia parecida (≥ 80 %) cuentan una vez; se queda la carrera de la app.
+- **Por hacer**: plan activo o, solo desde la semana actual, la semana tipo. Lo hecho reemplaza a lo planeado del mismo tipo ese día. Un día pasado sin registro sale como «Sin registrar».
+- Los días se cortan en la hora local del usuario (`tz`).
+
+Pruebas: `backend/tests/weekCalendar.test.js` y `app_pasos/test/week_calendar_test.dart`.
 
 ## Pruebas
 

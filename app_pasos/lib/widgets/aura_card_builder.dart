@@ -158,6 +158,14 @@ class AuraData {
   /// la carrera no trae horas. Lo usa "Ritmo en Color".
   final List<double> pointPaces;
 
+  /// Km acumulado en cada punto de [coordinates] (escalado a [distanceKm]).
+  /// Se calcula antes de ocultar inicio y fin, así los km siguen siendo los
+  /// reales. Vacío = se calcula del trazado ([kmAlong]).
+  final List<double> pointKm;
+
+  /// Parciales de cada km (vacío si la carrera no trae horas).
+  final List<ShareSplit> kmSplits;
+
   /// Ánimos recibidos en vivo (recap de `/tracking/:code/cheers`).
   final int cheersTotal;
   final int cheersSupporters;
@@ -179,6 +187,8 @@ class AuraData {
     this.coordinates = const [],
     this.routeTexture,
     this.pointPaces = const [],
+    this.pointKm = const [],
+    this.kmSplits = const [],
     this.cheersTotal = 0,
     this.cheersSupporters = 0,
     this.cheersByType = const {},
@@ -187,6 +197,10 @@ class AuraData {
   });
 
   bool get hasCheers => cheersTotal > 0;
+
+  /// Km acumulado de cada punto ([pointKm] o calculado del trazado).
+  List<double> get kmAlong =>
+      pointKm.length == coordinates.length ? pointKm : pointKmAlong(coordinates, distanceKm);
 
   /// Construye los datos desde una carrera finalizada (tracking en vivo u
   /// otra fuente sin `UserRoute`). [pace] en formato `m:ss` (sin "/km");
@@ -215,6 +229,7 @@ class AuraData {
     }
     final tops = cheers?['topSupporters'];
     final top = tops is List && tops.isNotEmpty && tops.first is Map ? tops.first as Map : null;
+    final kms = pointKmAlong(coords, distanceKm);
     final computedPace = distanceKm > 0 && secs > 0
         ? AuraCardComposer.formatPace(secs / distanceKm)
         : '--';
@@ -229,6 +244,8 @@ class AuraData {
       date: date ?? DateTime.now(),
       coordinates: coords,
       pointPaces: routeTimes.length == coords.length ? rollingPaces(coords, routeTimes) : const [],
+      pointKm: kms,
+      kmSplits: kmSplitsFromTimes(kms, routeTimes),
       cheersTotal: (cheers?['total'] as num?)?.toInt() ?? 0,
       cheersSupporters: (cheers?['supporters'] as num?)?.toInt() ?? 0,
       cheersByType: byType,
@@ -242,6 +259,7 @@ class AuraData {
     bool clearTexture = false,
     List<Coordinate>? coordinates,
     List<double>? pointPaces,
+    List<double>? pointKm,
   }) {
     return AuraData(
       title: title,
@@ -255,6 +273,8 @@ class AuraData {
       coordinates: coordinates ?? this.coordinates,
       routeTexture: clearTexture ? null : (routeTexture ?? this.routeTexture),
       pointPaces: pointPaces ?? this.pointPaces,
+      pointKm: pointKm ?? this.pointKm,
+      kmSplits: kmSplits,
       cheersTotal: cheersTotal,
       cheersSupporters: cheersSupporters,
       cheersByType: cheersByType,
@@ -272,6 +292,7 @@ class AuraData {
       clearTexture: true,
       coordinates: coordinates.sublist(start, end),
       pointPaces: pointPaces.length == coordinates.length ? pointPaces.sublist(start, end) : const [],
+      pointKm: kmAlong.sublist(start, end),
     );
   }
 

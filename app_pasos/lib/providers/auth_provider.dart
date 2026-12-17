@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -138,6 +139,23 @@ class AuthProvider extends ChangeNotifier {
   void clearError() {
     _error = null;
     notifyListeners();
+  }
+
+  /// Elimina la cuenta. Devuelve null si salió bien o el mensaje de error.
+  Future<String?> deleteAccount(String password) async {
+    final token = _token;
+    if (token == null) return 'Inicia sesión de nuevo';
+    try {
+      await _authService.deleteAccount(token, password);
+    } on TimeoutException {
+      return 'El servidor tardó demasiado. Cierra sesión y entra de nuevo: si ya no puedes, la cuenta se eliminó.';
+    } catch (e) {
+      return e.toString().replaceFirst('Exception: ', '');
+    }
+    _token = null;
+    _user = null;
+    notifyListeners();
+    return null;
   }
 
   Future<bool> changePassword(String currentPassword, String newPassword) async {

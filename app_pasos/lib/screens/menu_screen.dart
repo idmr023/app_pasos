@@ -10,6 +10,7 @@ import '../widgets/player_avatar.dart';
 import '../widgets/ui_kit.dart';
 import 'analytics_screen.dart';
 import 'body/body_screen.dart';
+import 'delete_account_screen.dart';
 import 'nutrition/nutrition_screen.dart';
 import 'games/game_hub_screen.dart';
 import 'wallet/wallet_screen.dart';
@@ -110,6 +111,13 @@ class MenuScreen extends StatelessWidget {
               title: 'Cerrar sesión',
               trailing: const SizedBox.shrink(),
               onTap: () => _logout(context),
+            ),
+            NavRow(
+              icon: Icons.delete_outline,
+              iconColor: AppTheme.error,
+              title: 'Eliminar cuenta',
+              subtitle: 'Borra tu cuenta y tus datos',
+              onTap: () => pushScreen(context, const DeleteAccountScreen()),
             ),
           ]),
         ],

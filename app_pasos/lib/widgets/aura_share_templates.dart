@@ -19,6 +19,14 @@ import 'aura_cover_templates.dart';
 const kShareFontSans = 'InterTight';
 const kShareFontMono = 'JetBrainsMono';
 
+/// Fuentes a mano y de papel (bocetos de portadas).
+const kShareFontMarker = 'PermanentMarker';
+const kShareFontHand = 'Caveat';
+const kShareFontSerif = 'DMSerifDisplay';
+
+/// Fuentes empaquetadas en la app (no se descargan de Google Fonts).
+const kSharePackagedFonts = {kShareFontSans, kShareFontMono, kShareFontMarker, kShareFontHand, kShareFontSerif};
+
 /// Marca discreta que llevan todos los diseños para compartir.
 const kShareBrand = 'HybridPace';
 

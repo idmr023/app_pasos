@@ -114,7 +114,7 @@ class NavRow extends StatelessWidget {
                   Text(title, style: AppTheme.titleMedium),
                   if (subtitle != null) ...[
                     const SizedBox(height: 2),
-                    Text(subtitle!, style: AppTheme.bodySmall.copyWith(color: AppTheme.grey), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(subtitle!, style: AppTheme.bodySmall.copyWith(color: AppTheme.grey), maxLines: 2, overflow: TextOverflow.ellipsis),
                   ],
                 ],
               ),

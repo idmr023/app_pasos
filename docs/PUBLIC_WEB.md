@@ -65,6 +65,26 @@ Antes de anunciarla:
 3. Agregar el dominio de la Static Site a `CORS_ORIGINS` del backend (si está
    vacío, acepta cualquier origen). La web solo llama a `/api/health`.
 
+## Eliminar la cuenta
+
+Google Play y App Store piden poder eliminar la cuenta dentro de la app; Google
+Play pide además un enlace web. Ese enlace es `eliminar-cuenta.html`.
+
+- **App**: Perfil → Cuenta → Eliminar cuenta (`DeleteAccountScreen`). Pide la
+  contraseña, llama a `POST /api/auth/delete-account {password}` y limpia el
+  teléfono (`lib/services/local_data_cleaner.dart`).
+- **Servidor**: `backend/services/accountDeletion.js`. `OWNED` son las
+  colecciones que se borran enteras; `SHARED`, las que tienen tratamiento
+  propio: los retos quedan para el rival (la apuesta se liquida o se
+  devuelve), el club pasa a otro organizador o se borra si queda vacío, y las
+  inscripciones a eventos quedan con el organizador sin vínculo a la cuenta.
+- **409** si la persona está sola en un club con un evento próximo con
+  inscritos: antes debe cancelarlo o sumar a alguien.
+- **Modelo nuevo con datos de usuario**: agregarlo a `OWNED` o `SHARED`; si no,
+  falla `tests/accountDeletion.test.js`. La prueba completa necesita MongoDB:
+  `TEST_MONGODB_URI=mongodb://127.0.0.1:27017 node --test tests/accountDeletion.db.test.js`
+  (crea una base temporal; no usar la de producción).
+
 ## Descargar la app (APK desde la web)
 
 Mientras no esté en Play Store, la app Android se descarga desde la web. La

@@ -487,29 +487,7 @@ panel). Tests: `backend/tests/coachTools.test.js`,
 
 ## Publicar la versión web (PWA)
 
-### GitHub Pages (recomendado, automático)
-
-URL: **https://idmr023.github.io/hybridPace/**
-
-El workflow `.github/workflows/web-pages.yml` compila la web con Flutter
-3.50.3 y la publica en GitHub Pages **cada vez que se suben cambios de
-`app_pasos/` a `main`**. Para publicar a mano:
-
-```bash
-bash scripts/publicar-web.sh   # = gh workflow run web-pages.yml --ref main
-```
-
-(o en GitHub → Actions → "Publicar web (GitHub Pages)" → *Run workflow*).
-
-Configuración, una sola vez:
-1. GitHub → Settings → Pages → *Build and deployment* → Source:
-   **GitHub Actions**.
-2. Si en Render está definida `CORS_ORIGINS`, agrégale
-   `https://idmr023.github.io` (vacía = acepta cualquier origen).
-3. Opcional: para apuntar a otra API, crea la variable de Actions
-   `WEB_BACKEND_URL` (por defecto `https://app-pasos-za8s.onrender.com/api`).
-
-### En el mismo servicio de Render que el backend
+### En el mismo servicio de Render que el backend (así está publicada)
 
 El backend sirve la app web en la raíz (`https://<backend>/`) si existe
 `backend/public/app/index.html`. Esa carpeta **no está en git** (pesa ~46 MB):
@@ -536,8 +514,7 @@ caso conviene compilar en GitHub Actions y entregarle el resultado a Render.
 ```bash
 cd app_pasos
 flutter build web --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onrender.com/api
-# Resultado en build/web → Firebase Hosting, Netlify, Vercel o GitHub Pages.
-# En GitHub Pages (https://<usuario>.github.io/app_pasos/) agrega --base-href /app_pasos/
+# Resultado en build/web → Firebase Hosting, Netlify o Vercel.
 ```
 
 - Si la web queda en otro dominio, agrégalo a `CORS_ORIGINS` del backend en

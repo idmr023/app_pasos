@@ -21,12 +21,17 @@ import '../../widgets/aura_card_builder.dart';
 import '../../widgets/route_texture_renderer.dart';
 import '../../widgets/template_selector.dart';
 import '../../widgets/wallet_widgets.dart';
+import '../../services/video_cover_renderer.dart';
+import 'video_cover_sheet.dart';
 
 /// Editor de portadas (Share Aura v4).
 ///
-/// - Galería (vista inicial): todos los diseños a la vez, agrupados (Sin fondo,
-///   Profesionales, Portadas, Clásicas). Tocar uno abre una hoja con la vista
-///   grande y Descargar / Compartir / Editar.
+/// - Galería (vista inicial): todos los diseños a la vez, con burbujas arriba
+///   para filtrar por grupo ([ShareGroup]: Serio, Minimalista, Con tu foto,
+///   Sobre video, Sin fondo, Creativo, Hecho en Perú, Clásicas). Tocar uno
+///   abre una hoja con la vista grande y Descargar / Compartir / Editar.
+/// - «Sobre video» (Android/iOS/macOS): eliges un video, el diseño va encima
+///   y se descarga o comparte el .mp4 ([VideoCoverSheet]).
 /// - Editor: carrusel animado (PageView) con TODAS las plantillas.
 /// - Foto de fondo / foto pequeña desde galería o cámara (solo en el
 ///   dispositivo, en memoria como bytes: funciona también en web).
@@ -104,14 +109,22 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> with TickerProvid
     Alignment(0.7, -0.8),
   ];
 
-  // Primero los sin fondo y los profesionales; "Ánimos" solo si hubo ánimos.
+  // Primero los bocetos nuevos, los sin fondo y los profesionales. "Ánimos"
+  // solo si hubo ánimos; "Pulso de ritmo" solo con parciales por km.
   late final List<TemplateType> _templates = [
+    ...TemplateType.values.where((t) => t.index >= TemplateType.rutaFirma.index && _available(t)),
     ...TemplateType.values.where((t) => t.isTransparent),
-    ...TemplateType.values.where(
-        (t) => t.supportsFormats && !t.isTransparent && (t != TemplateType.animos || widget.data.hasCheers)),
+    ...TemplateType.values.where((t) =>
+        t.supportsFormats && !t.isTransparent && t.index < TemplateType.rutaFirma.index && _available(t)),
     ...TemplateType.values.where((t) => t.isCover && !t.supportsFormats),
     ...TemplateType.values.where((t) => !t.isCover),
   ];
+
+  bool _available(TemplateType t) {
+    if (t == TemplateType.animos) return widget.data.hasCheers;
+    if (t == TemplateType.pulsoRitmo) return widget.data.kmSplits.length >= 2;
+    return true;
+  }
   late final List<GlobalKey> _keys = List.generate(_templates.length, (_) => GlobalKey());
   late PageController _pageController;
   late bool _editing;
@@ -131,6 +144,19 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> with TickerProvid
   CoverStyle _style = const CoverStyle();
   AuraMetricsConfig _config = const AuraMetricsConfig();
   bool _isProcessing = false;
+
+  /// Filtro de la galería (burbujas de arriba).
+  ShareGroup _group = ShareGroup.todos;
+
+  /// Video del grupo «Sobre video» (null = aún no elegido).
+  CoverVideo? _video;
+  bool _loadingVideo = false;
+
+  bool get _videoMode => _group == ShareGroup.video;
+
+  /// Estilo con el que se dibuja [t]: en modo video, sin fondo.
+  CoverStyle _styleFor(TemplateType t) =>
+      _videoMode && t.supportsVideo ? _style.copyWith(hideBackground: true) : _style;
 
   TemplateType get _current => _templates[_index];
 
@@ -226,6 +252,31 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> with TickerProvid
     final bytes = await _pick(ImageSource.gallery);
     if (bytes == null || !mounted) return;
     setState(() => _style = _style.copyWith(insetBytes: bytes));
+  }
+
+  /// Elige un video de la galería. true si quedó uno listo.
+  Future<bool> _pickVideo() async {
+    if (_loadingVideo) return false;
+    XFile? file;
+    try {
+      file = await _picker.pickVideo(source: ImageSource.gallery);
+    } catch (_) {
+      _snack('No se pudo abrir la galería de videos', error: true);
+      return false;
+    }
+    if (file == null || !mounted) return false;
+    setState(() => _loadingVideo = true);
+    try {
+      final video = await VideoCoverRenderer.inspect(file.path);
+      if (!mounted) return false;
+      setState(() => _video = video);
+      return true;
+    } catch (_) {
+      _snack('No se pudo leer ese video', error: true);
+      return false;
+    } finally {
+      if (mounted) setState(() => _loadingVideo = false);
+    }
   }
 
   // ───────────── Stickers ─────────────
@@ -459,7 +510,12 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> with TickerProvid
                 children: [_photoTab(), _styleTab(), _dataTab(), _stickerTab()],
               ),
             ),
-            locked.contains(_current) ? _buildUnlockAction() : _buildActions(uiAccent),
+            if (locked.contains(_current))
+              _buildUnlockAction()
+            else if (_videoMode && _current.supportsVideo)
+              _buildVideoAction()
+            else
+              _buildActions(uiAccent),
           ],
         ),
       ),
@@ -468,31 +524,23 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> with TickerProvid
 
   // ───────────── Galería ─────────────
 
-  /// Secciones de la galería: (título, nota, diseños). En 4:5 y 1:1 solo
-  /// salen los diseños que admiten esos formatos.
-  List<(String, String, List<TemplateType>)> get _sections {
-    final story = _format == ShareFormat.story;
-    final all = [
-      (
-        'Sin fondo',
-        'PNG transparente: en Instagram añádelo como sticker encima de tu foto o video.',
-        _templates.where((t) => t.isTransparent).toList(),
-      ),
-      (
-        'Profesionales',
-        'Con «Tu foto» van sobre tu imagen; sin foto usan un fondo sobrio.',
-        _templates.where((t) => t.supportsFormats && !t.isTransparent).toList(),
-      ),
-      if (story) ...[
-        ('Portadas', 'Historia 9:16.', _templates.where((t) => t.isCover && !t.supportsFormats).toList()),
-        ('Clásicas', 'Historia 9:16.', _templates.where((t) => !t.isCover).toList()),
-      ],
-    ];
-    return [for (final s in all) if (s.$3.isNotEmpty) s];
-  }
+  /// Grupos que se ofrecen arriba (sin «Sobre video» donde no se puede
+  /// codificar video, p. ej. en la web).
+  List<ShareGroup> get _groups => [
+        for (final g in ShareGroup.values)
+          if (g != ShareGroup.video || VideoCoverRenderer.supported)
+            if (_templates.any(g.types.contains)) g,
+      ];
+
+  /// Diseños del grupo elegido. En 4:5 y 1:1 solo los que admiten el formato.
+  List<TemplateType> get _visible => [
+        for (final t in _templates)
+          if (_group.types.contains(t) && (_format == ShareFormat.story || t.supportsFormats)) t,
+      ];
 
   Widget _buildGallery(BuildContext context) {
     final locked = context.watch<WalletProvider>().lockedTemplates;
+    final items = _visible;
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
@@ -512,63 +560,111 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> with TickerProvid
           IconButton(
             tooltip: 'Editar título, color y datos',
             icon: const Icon(Icons.tune_rounded),
-            onPressed: () => _openEditor(_current),
+            onPressed: () => _openEditor(items.contains(_current) || items.isEmpty ? _current : items.first),
           ),
         ],
       ),
       body: SafeArea(
-        child: LayoutBuilder(builder: (context, box) {
-          const pad = 16.0;
-          const gap = 12.0;
-          final cols = box.maxWidth >= 900 ? 4 : (box.maxWidth >= 600 ? 3 : 2);
-          final cellW = (box.maxWidth - pad * 2 - gap * (cols - 1)) / cols;
-          return CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(child: _galleryToolbar()),
-              for (final (title, note, items) in _sections) ...[
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(pad, 18, pad, 10),
-                  sliver: SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title.toUpperCase(), style: AppTheme.labelLarge),
-                        const SizedBox(height: 4),
-                        Text(note, style: AppTheme.bodySmall.copyWith(color: AppTheme.grey)),
-                      ],
+        child: Column(
+          children: [
+            _groupBubbles(),
+            Expanded(
+              child: LayoutBuilder(builder: (context, box) {
+                const pad = 16.0;
+                const gap = 12.0;
+                final cols = box.maxWidth >= 900 ? 4 : (box.maxWidth >= 600 ? 3 : 2);
+                final cellW = (box.maxWidth - pad * 2 - gap * (cols - 1)) / cols;
+                return CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(child: _galleryToolbar()),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(pad, 14, pad, 10),
+                      sliver: SliverToBoxAdapter(
+                        child: Text(
+                          items.isEmpty
+                              ? 'Ningún diseño de «${_group.label}» sale en ${_format.title} ${_format.label}: prueba Historia 9:16.'
+                              : '${_group.note} ${items.length} diseño${items.length == 1 ? '' : 's'}.',
+                          style: AppTheme.bodySmall.copyWith(color: AppTheme.grey),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: pad),
-                  sliver: SliverGrid(
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: cols,
-                      mainAxisSpacing: gap,
-                      crossAxisSpacing: gap,
-                      // Tarjeta + nombre debajo.
-                      mainAxisExtent: cellW / (items.first.supportsFormats ? _format.ratio : 9 / 16) + 30,
-                    ),
-                    delegate: SliverChildBuilderDelegate(
-                      (context, i) => _galleryCard(items[i], locked.contains(items[i])),
-                      childCount: items.length,
-                    ),
-                  ),
-                ),
-              ],
-              const SliverToBoxAdapter(child: SizedBox(height: 24)),
-            ],
-          );
-        }),
+                    if (items.isNotEmpty)
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: pad),
+                        sliver: SliverGrid(
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: cols,
+                            mainAxisSpacing: gap,
+                            crossAxisSpacing: gap,
+                            // Tarjeta + nombre debajo. Todas iguales: en 4:5 y 1:1
+                            // solo salen las que admiten el formato.
+                            mainAxisExtent: cellW / _format.ratio + 30,
+                          ),
+                          delegate: SliverChildBuilderDelegate(
+                            (context, i) => _galleryCard(items[i], locked.contains(items[i])),
+                            childCount: items.length,
+                          ),
+                        ),
+                      ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                  ],
+                );
+              }),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  /// Formato + foto de fondo (se aplican a todos los diseños a la vez).
+  /// Burbujas para filtrar la galería por grupo.
+  Widget _groupBubbles() {
+    final groups = _groups;
+    return SizedBox(
+      height: 52,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        itemCount: groups.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final g = groups[i];
+          final selected = g == _group;
+          return ChoiceChip(
+            key: ValueKey('shareGroup_${g.name}'),
+            label: Text(g.label),
+            avatar: g == ShareGroup.video
+                ? Icon(Icons.movie_outlined, size: 16, color: selected ? Colors.black : Colors.white70)
+                : null,
+            selected: selected,
+            onSelected: (_) => setState(() => _group = g),
+            showCheckmark: false,
+            selectedColor: AppTheme.primary,
+            backgroundColor: AppTheme.surfaceAlt,
+            labelStyle: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: selected ? Colors.black : Colors.white70,
+            ),
+            side: BorderSide(color: selected ? AppTheme.primary : AppTheme.border),
+            shape: const StadiumBorder(),
+            visualDensity: VisualDensity.compact,
+          );
+        },
+      ),
+    );
+  }
+
+  /// Formato + foto de fondo o video (se aplican a todos los diseños a la vez).
   Widget _galleryToolbar() {
     final s = _style;
+    final buttonStyle = OutlinedButton.styleFrom(
+      foregroundColor: Colors.white,
+      side: const BorderSide(color: AppTheme.border),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+    );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -590,36 +686,61 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> with TickerProvid
             ),
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              if (s.photoBytes != null) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: Image.memory(s.photoBytes!, width: 36, height: 36, fit: BoxFit.cover, gaplessPlayback: true),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _pickBackground(ImageSource.gallery),
-                  icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
-                  label: Text(s.hasPhoto ? 'Cambiar tu foto' : 'Tu foto de fondo'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: AppTheme.border),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+          if (_videoMode)
+            Row(
+              children: [
+                if (_video?.thumbnail != null) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: Image.memory(_video!.thumbnail!, width: 36, height: 36, fit: BoxFit.cover, gaplessPlayback: true),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _loadingVideo ? null : _pickVideo,
+                    icon: _loadingVideo
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.video_library_outlined, size: 18),
+                    label: Text(_video == null ? 'Elegir video' : 'Cambiar video'),
+                    style: buttonStyle,
                   ),
                 ),
-              ),
-              if (s.hasPhoto)
-                IconButton(
-                  tooltip: 'Quitar foto',
-                  icon: const Icon(Icons.close, color: Colors.white54),
-                  onPressed: () => setState(() => _style = _style.copyWith(clearPhoto: true)),
+                if (_video != null)
+                  IconButton(
+                    tooltip: 'Quitar video',
+                    icon: const Icon(Icons.close, color: Colors.white54),
+                    onPressed: () => setState(() => _video = null),
+                  ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                if (s.photoBytes != null) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: Image.memory(s.photoBytes!, width: 36, height: 36, fit: BoxFit.cover, gaplessPlayback: true),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _pickBackground(ImageSource.gallery),
+                    icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
+                    label: Text(s.hasPhoto ? 'Cambiar tu foto' : 'Tu foto de fondo'),
+                    style: buttonStyle,
+                  ),
                 ),
-            ],
-          ),
-          if (widget.onImageCard != null) ...[
+                if (s.hasPhoto)
+                  IconButton(
+                    tooltip: 'Quitar foto',
+                    icon: const Icon(Icons.close, color: Colors.white54),
+                    onPressed: () => setState(() => _style = _style.copyWith(clearPhoto: true)),
+                  ),
+              ],
+            ),
+          if (widget.onImageCard != null && !_videoMode) ...[
             const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
@@ -627,23 +748,26 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> with TickerProvid
                 onPressed: widget.onImageCard,
                 icon: const Icon(Icons.image_outlined, size: 18),
                 label: const Text('Card con imagen y panel de datos'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: AppTheme.border),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                ),
+                style: buttonStyle,
               ),
             ),
           ],
           const SizedBox(height: 8),
-          Text('Toca un diseño para descargarlo o compartirlo.', style: AppTheme.bodySmall.copyWith(color: AppTheme.darkGrey)),
+          Text(
+            _videoMode
+                ? 'Toca un diseño para verlo sobre tu video y descargar el .mp4.'
+                : 'Toca un diseño para descargarlo o compartirlo.',
+            style: AppTheme.bodySmall.copyWith(color: AppTheme.darkGrey),
+          ),
         ],
       ),
     );
   }
 
   Widget _galleryCard(TemplateType t, bool locked) {
+    final onVideo = _videoMode && t.supportsVideo;
     return GestureDetector(
+      key: ValueKey('galleryCard_${t.id}'),
       onTap: () => _openActions(t),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -654,7 +778,10 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> with TickerProvid
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (t.isTransparent) const CustomPaint(painter: _CheckerPainter()),
+                  if (onVideo && _video?.thumbnail != null)
+                    Image.memory(_video!.thumbnail!, fit: BoxFit.cover, gaplessPlayback: true)
+                  else if (t.isTransparent || onVideo)
+                    const CustomPaint(painter: _CheckerPainter()),
                   RepaintBoundary(
                     child: IgnorePointer(
                       child: FittedBox(
@@ -667,7 +794,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> with TickerProvid
                             data: _view,
                             metricsConfig: _config,
                             mapImage: widget.mapImage,
-                            style: _style,
+                            style: _styleFor(t),
                             aspectRatio: _format.ratio,
                             cornerRadius: 0,
                           ),
@@ -698,8 +825,45 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> with TickerProvid
     );
   }
 
+  /// Hoja del video: el diseño [t] encima y Descargar / Compartir el .mp4.
+  Future<void> _openVideoSheet(TemplateType t) async {
+    if (_video == null && !await _pickVideo()) return;
+    if (!mounted || _video == null) return;
+    var next = 0; // 1 = cambiar video, 2 = editar
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(8))),
+      builder: (sheetContext) => VideoCoverSheet(
+        template: t,
+        data: _view,
+        config: _config,
+        style: _styleFor(t),
+        mapImage: widget.mapImage,
+        format: _format,
+        video: _video!,
+        onChangeVideo: () {
+          next = 1;
+          Navigator.of(sheetContext).pop();
+        },
+        onEdit: () {
+          next = 2;
+          Navigator.of(sheetContext).pop();
+        },
+      ),
+    );
+    if (!mounted) return;
+    if (next == 1 && await _pickVideo() && mounted) {
+      await _openVideoSheet(t);
+    } else if (next == 2) {
+      _openEditor(t);
+    }
+  }
+
   /// Hoja con la vista grande del diseño y Descargar / Compartir / Editar.
   Future<void> _openActions(TemplateType t) async {
+    if (_videoMode && t.supportsVideo && VideoCoverRenderer.supported) return _openVideoSheet(t);
     final key = GlobalKey();
     var busy = false;
     await showModalBottomSheet<void>(
@@ -881,8 +1045,16 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> with TickerProvid
                 child: Stack(
                   alignment: Alignment.topRight,
                   children: [
+                    // Cuadro del video detrás (no sale en el PNG).
+                    if (_videoMode && _templates[i].supportsVideo && _video?.thumbnail != null)
+                      Positioned.fill(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: Image.memory(_video!.thumbnail!, fit: BoxFit.cover, gaplessPlayback: true),
+                        ),
+                      )
                     // Damero para ver la transparencia (no sale en el PNG).
-                    if (_templates[i].isTransparent)
+                    else if (_templates[i].isTransparent || (_videoMode && _templates[i].supportsVideo))
                       Positioned.fill(
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(6),
@@ -899,7 +1071,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> with TickerProvid
                           data: _view,
                           metricsConfig: _config,
                           mapImage: widget.mapImage,
-                          style: _style,
+                          style: _styleFor(_templates[i]),
                           aspectRatio: _format.ratio,
                           cornerRadius: 0,
                           onStickerMoved: (i == _index && dragStickers) ? _moveSticker : null,
@@ -925,6 +1097,31 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> with TickerProvid
           ),
         );
       },
+    );
+  }
+
+  /// En modo video: vuelve a la hoja del video con el diseño editado.
+  Widget _buildVideoAction() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: SizedBox(
+        width: double.infinity,
+        child: ElevatedButton.icon(
+          onPressed: () {
+            final t = _current;
+            setState(() => _editing = false);
+            _openActions(t);
+          },
+          icon: const Icon(Icons.movie_creation_outlined, size: 18),
+          label: Text(_video == null ? 'Elegir video' : 'Ponerlo en el video'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.primary,
+            foregroundColor: Colors.black,
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+          ),
+        ),
+      ),
     );
   }
 

@@ -163,3 +163,180 @@ String formatSharePace(double secPerKm) {
     ],
   );
 }
+
+// ─────────────── Bocetos «Carrera» y «Hecho en Perú» ───────────────
+
+/// Km acumulado en cada punto, escalado para que el último valga
+/// [distanceKm] (la distancia oficial de la carrera, no la del trazado).
+List<double> pointKmAlong(List<Coordinate> pts, double distanceKm) {
+  if (pts.isEmpty) return const [];
+  final cum = cumulativeMeters(pts);
+  final total = cum.last;
+  if (total <= 0) return List<double>.filled(pts.length, 0);
+  final k = distanceKm > 0 ? distanceKm / total : 1 / 1000;
+  return [for (final m in cum) m * k];
+}
+
+/// Parcial de un km de la carrera.
+class ShareSplit {
+  /// Km 1, 2, 3…
+  final int number;
+
+  /// Segundos que tomó ese km.
+  final double seconds;
+
+  /// Tiempo transcurrido desde la salida al terminar ese km.
+  final Duration elapsed;
+
+  const ShareSplit(this.number, this.seconds, this.elapsed);
+}
+
+/// Parciales de cada km completo, con la hora de cada punto. [pointKm] es el
+/// km acumulado de cada punto ([pointKmAlong]). Vacío si faltan horas.
+List<ShareSplit> kmSplitsFromTimes(List<double> pointKm, List<DateTime?> times) {
+  final n = pointKm.length;
+  if (n < 2 || times.length != n) return const [];
+  final idx = [for (var i = 0; i < n; i++) if (times[i] != null) i];
+  if (idx.length < 2) return const [];
+  final t0 = times[idx.first]!;
+  double secAt(int i) => times[i]!.difference(t0).inMilliseconds / 1000;
+
+  final out = <ShareSplit>[];
+  var prevSec = 0.0;
+  var j = 0;
+  final last = pointKm[idx.last];
+  for (var km = 1; km <= last; km++) {
+    while (j < idx.length - 1 && pointKm[idx[j + 1]] < km) {
+      j++;
+    }
+    if (j >= idx.length - 1) break;
+    final a = idx[j], b = idx[j + 1];
+    final ka = pointKm[a], kb = pointKm[b];
+    final f = kb > ka ? ((km - ka) / (kb - ka)).clamp(0.0, 1.0) : 1.0;
+    final sec = secAt(a) + (secAt(b) - secAt(a)) * f;
+    if (sec <= prevSec) return const []; // horas desordenadas: no hay parciales fiables
+    out.add(ShareSplit(km, sec - prevSec, Duration(milliseconds: (sec * 1000).round())));
+    prevSec = sec;
+  }
+  return out;
+}
+
+/// Índice del parcial más rápido (null si no hay parciales).
+int? fastestSplitIndex(List<ShareSplit> splits) {
+  if (splits.isEmpty) return null;
+  var best = 0;
+  for (var i = 1; i < splits.length; i++) {
+    if (splits[i].seconds < splits[best].seconds) best = i;
+  }
+  return best;
+}
+
+/// Km de las estaciones intermedias de la "Línea de metro": paso redondo
+/// (1, 2, 5, 10, 20… km) para que haya como mucho [maxStops], y sin una
+/// estación pegada a la meta.
+List<int> metroStops(double distanceKm, {int maxStops = 4}) {
+  if (distanceKm < 1.5 || maxStops <= 0) return const [];
+  const steps = [1, 2, 5, 10, 20, 50, 100];
+  var step = steps.last;
+  for (final s in steps) {
+    if ((distanceKm / s).ceil() - 1 <= maxStops) {
+      step = s;
+      break;
+    }
+  }
+  return [
+    for (var k = step; k < distanceKm; k += step)
+      if (distanceKm - k >= step * 0.4) k,
+  ];
+}
+
+/// "LÍNEA 21K" a partir de la distancia.
+String metroLineName(double km) {
+  if (km >= 42 && km < 43) return 'LÍNEA 42K';
+  if (km >= 21 && km < 21.5) return 'LÍNEA 21K';
+  if (km < 1) return 'LÍNEA ${km.toStringAsFixed(1)}K';
+  return 'LÍNEA ${km.floor()}K';
+}
+
+/// "1:52:08" o "26:10" de una duración.
+String formatClock(Duration d) {
+  final s = d.inSeconds;
+  final h = s ~/ 3600, m = (s % 3600) ~/ 60, sec = s % 60;
+  final mm = h > 0 ? m.toString().padLeft(2, '0') : '$m';
+  return '${h > 0 ? '$h:' : ''}$mm:${sec.toString().padLeft(2, '0')}';
+}
+
+/// "10K", "21K", "5,3K" para titulares.
+String headlineKm(double km) {
+  if (km >= 9.5) return '${km.round()}K';
+  final v = km.toStringAsFixed(1).replaceAll('.', ',');
+  return '${v.endsWith(',0') ? v.substring(0, v.length - 2) : v}K';
+}
+
+/// Titular del "Recorte de periódico": armado con la distancia, la hora y el
+/// día. Neutro (sin verbo de correr ni género: también sirve para bici).
+String newspaperHeadline(double km, DateTime date) {
+  final k = headlineKm(km);
+  final hasClock = date.hour != 0 || date.minute != 0;
+  if (km >= 40) return 'Suma $k y todavía sonríe en la foto';
+  if (km >= 20) return 'Se manda $k y pide segundo desayuno';
+  if (hasClock && date.hour >= 4 && date.hour < 7) return 'Madruga y suma $k antes del desayuno';
+  if (hasClock && date.hour >= 12 && date.hour < 15) return 'Cambia el almuerzo largo por $k';
+  if (hasClock && (date.hour >= 20 || date.hour < 4)) return 'Suma $k mientras la ciudad duerme';
+  if (date.weekday == DateTime.sunday) return 'Cambia el sofá del domingo por $k';
+  if (date.weekday == DateTime.saturday) return 'Sábado sin excusas: $k en las piernas';
+  return 'Sale por pan y vuelve con $k';
+}
+
+/// N° de boleto "aleatorio" pero estable para la misma carrera.
+String ticketNumber(double km, DateTime date) {
+  final seed = (date.millisecondsSinceEpoch ~/ 60000) % 1000003 + (km * 100).round() * 7919;
+  return (seed % 1000000).toString().padLeft(6, '0');
+}
+
+/// "5:12" → 312 segundos; null si no se entiende.
+double? parsePaceSeconds(String pace) {
+  final m = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(pace.trim());
+  if (m == null) return null;
+  final v = int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!);
+  return v > 0 ? v.toDouble() : null;
+}
+
+/// Escala del velocímetro (lento, rápido) en s/km: 7:00 → 4:00 por defecto,
+/// corrida en tramos de 1 min si el ritmo cae fuera (p. ej. en bici).
+(double, double) gaugeRange(double? pace) {
+  var slow = 420.0, fast = 240.0;
+  if (pace == null) return (slow, fast);
+  if (pace < fast) {
+    fast = math.max(60, (pace / 60).floor() * 60 - 60).toDouble();
+    slow = fast + 180;
+  } else if (pace > slow) {
+    slow = ((pace / 60).ceil() * 60 + 60).toDouble();
+    fast = slow - 180;
+  }
+  return (slow, fast);
+}
+
+// ─────────────── Video ───────────────
+
+/// Recorte centrado del video para el formato [ratio] (ancho / alto), en px
+/// del video tal como se ve (ya rotado). Valores pares (los codificadores lo
+/// exigen).
+({int x, int y, int width, int height}) videoCropRect(Size video, double ratio) {
+  var w = video.width, h = video.height;
+  if (w / h > ratio) {
+    w = h * ratio;
+  } else {
+    h = w / ratio;
+  }
+  int even(double v) => math.max(0, (v / 2).floor() * 2);
+  final cw = math.max(2, even(w));
+  final ch = math.max(2, even(h));
+  return (x: even((video.width - cw) / 2), y: even((video.height - ch) / 2), width: cw, height: ch);
+}
+
+/// Tamaño de salida del video (1080 px de ancho) para [ratio].
+Size videoOutputSize(double ratio) {
+  final h = (1080 / ratio / 2).round() * 2;
+  return Size(1080, h.toDouble());
+}

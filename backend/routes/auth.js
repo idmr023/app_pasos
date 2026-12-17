@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const auth = require('../middleware/auth');
+const { deleteAccount, blockingEvents } = require('../services/accountDeletion');
 
 const router = express.Router();
 
@@ -224,6 +225,31 @@ router.put('/password', auth, async (req, res) => {
     res.json({ success: true, token });
   } catch (error) {
     res.status(500).json({ error: 'Error al cambiar la contraseña' });
+  }
+});
+
+// POST /api/auth/delete-account { password } → borra la cuenta y sus datos, sin
+// vuelta atrás. 409 si dejaría sin organizador un evento próximo con inscritos.
+router.post('/delete-account', auth, async (req, res) => {
+  try {
+    const { password } = req.body;
+    if (typeof password !== 'string' || !password) {
+      return res.status(400).json({ error: 'Escribe tu contraseña para confirmar' });
+    }
+    if (!(await bcrypt.compare(password, req.user.password))) {
+      return res.status(400).json({ error: 'La contraseña es incorrecta' });
+    }
+    const events = await blockingEvents(req.user._id);
+    if (events.length) {
+      return res.status(409).json({
+        error: `Tienes eventos próximos con inscritos (${events.join(', ')}). Cancélalos o suma a alguien más al club antes de eliminar tu cuenta.`,
+      });
+    }
+    await deleteAccount(req.user);
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Eliminar cuenta:', error.message);
+    res.status(500).json({ error: 'No se pudo terminar de eliminar la cuenta. Inténtalo de nuevo.' });
   }
 });
 

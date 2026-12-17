@@ -70,6 +70,8 @@ dependencies:
   timezone: ^0.11.2
   mobile_scanner: ^7.5.1
   pdf: ^3.12.0
+  pro_video_editor: ^2.61.0
+  video_player: ^2.14.1
 
 dev_dependencies:
   flutter_test:
@@ -145,6 +147,18 @@ flutter:
           weight: 600
         - asset: assets/fonts/JetBrainsMono-Bold.ttf
           weight: 700
+    # Portadas a mano / papel (bocetos «Carrera» y «Hecho en Perú»).
+    # Caveat y DM Serif Display: OFL 1.1; Permanent Marker: Apache 2.0.
+    - family: Caveat
+      fonts:
+        - asset: assets/fonts/Caveat-Bold.ttf
+          weight: 700
+    - family: PermanentMarker
+      fonts:
+        - asset: assets/fonts/PermanentMarker-Regular.ttf
+    - family: DMSerifDisplay
+      fonts:
+        - asset: assets/fonts/DMSerifDisplay-Regular.ttf
 
   # To add assets to your application, add an assets section, like this:
   assets:

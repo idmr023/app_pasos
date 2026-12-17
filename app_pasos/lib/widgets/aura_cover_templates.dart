@@ -9,6 +9,7 @@ import '../models/route.dart';
 import '../models/route_card_template.dart';
 import '../utils/share_route.dart';
 import 'aura_card_builder.dart';
+import 'aura_photo_templates.dart';
 import 'aura_pro_templates.dart';
 import 'aura_share_templates.dart';
 
@@ -65,7 +66,18 @@ class AuraCoverTemplate extends StatelessWidget {
       case TemplateType.diario:
       case TemplateType.timeline:
       case TemplateType.cyberHud:
+      case TemplateType.pulsoRitmo:
+      case TemplateType.lineaMetro:
+      case TemplateType.tableroAuto:
         return kShareFontSans;
+      case TemplateType.rutaFirma:
+      case TemplateType.constelacion:
+      case TemplateType.ofertaBodega:
+        return kShareFontMarker;
+      case TemplateType.boletoCombi:
+        return kShareFontHand;
+      case TemplateType.recortePeriodico:
+        return kShareFontSerif;
       default:
         return 'Montserrat';
     }
@@ -132,6 +144,22 @@ class AuraCoverTemplate extends StatelessWidget {
           return ShareTimeline(c);
         case TemplateType.cyberHud:
           return ShareCyberHud(c);
+        case TemplateType.rutaFirma:
+          return PhotoRutaFirma(c);
+        case TemplateType.pulsoRitmo:
+          return PhotoPulsoRitmo(c);
+        case TemplateType.constelacion:
+          return PhotoConstelacion(c);
+        case TemplateType.lineaMetro:
+          return PhotoLineaMetro(c);
+        case TemplateType.boletoCombi:
+          return PhotoBoletoCombi(c);
+        case TemplateType.recortePeriodico:
+          return PhotoRecortePeriodico(c);
+        case TemplateType.ofertaBodega:
+          return PhotoOfertaBodega(c);
+        case TemplateType.tableroAuto:
+          return PhotoTableroAuto(c);
         default:
           return const SizedBox.shrink();
       }
@@ -185,7 +213,7 @@ class CoverContext {
   }) {
     final name = family ?? font;
     // Fuentes empaquetadas en la app (no se descargan: sirven sin internet).
-    if (name == kShareFontSans || name == kShareFontMono) {
+    if (kSharePackagedFonts.contains(name)) {
       return TextStyle(
         fontFamily: name,
         fontSize: size * u,
@@ -254,6 +282,7 @@ class CoverPhotoLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (style.hideBackground) return const SizedBox.expand();
     final bytes = style.photoBytes;
     if (bytes == null) return fallback;
 
