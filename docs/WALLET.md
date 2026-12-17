@@ -50,7 +50,7 @@ Wallet.findOneAndUpdate(
 |---|---|---|
 | `skin` (equipable) | Clásica 0 (de serie), Fuego 5.000, Océano 5.000, Selva 8.000, Neón 15.000, Oro olímpico 25.000 | Colores del corredor en el Sprint |
 | `trail` (equipable) | Chispas 6.000, Fuego 9.000, Arcoíris 12.000, Cometa 15.000 | Estela detrás del corredor |
-| `cover` | Neón Nocturno 8.000, Atardecer 8.000, Podio 10.000, Dorsal Retro 10.000, Foto + Mapa 12.000 | Desbloquea la portada en Share Aura. **Gratis: Revista, Minimal, Polaroid** (y los 5 moldes clásicos) |
+| `cover` | Neón Nocturno 8.000, Atardecer 8.000, Podio 10.000, Dorsal Retro 10.000, Foto + Mapa 12.000 | Desbloquea la portada en el Estudio. **Gratis: Revista, Minimal, Polaroid** (y los 5 moldes clásicos) |
 | `stickers` | Pack Running 4.000, Pack Fiesta 4.000, Pack Pro 6.000 | Stickers extra en el editor de portadas |
 
 Inventario = artículos gratis + compras (derivado del diario). Equipado: `Wallet.equipped {skin, trail}`.
@@ -110,8 +110,8 @@ lib/games/sprint/sprint_cosmetics.dart    → SprintSkin / SprintTrail por id
 
 - Token: `main_shell` no inicializa el provider; cada pantalla que lo usa llama
   `ensureWalletLoaded(context)` en un post-frame callback (como `GameHubScreen` con `GameProvider`).
-- Chip de saldo en el hub del Sprint, Share Aura y el editor de portadas.
-- Share Aura: portadas premium con candado + precio en la grilla, en el selector y en el carrusel; se pueden
+- Chip de saldo en el hub del Sprint, el Estudio y el editor de portadas.
+- Estudio: portadas premium con candado + precio en la grilla, en el selector y en el carrusel; se pueden
   previsualizar, pero Guardar/Compartir se sustituye por "Desbloquear por N pasos" (compra en línea).
 - Crear reto: selector de apuesta (sin apuesta, 1.000, 5.000, 10.000, 25.000; las que no puedes pagar se desactivan).
 - La navegación a `WalletScreen` desde Explorar/Menú la cablea quien integre:

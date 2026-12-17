@@ -294,7 +294,7 @@ class RunningLogChart extends StatelessWidget {
       for (var i = 0; i < weeks.length; i++)
         if (weeks[i]['sleepAvg'] != null) FlSpot(i.toDouble(), (weeks[i]['sleepAvg'] as num).toDouble().clamp(0, 10).toDouble()),
     ];
-    const axis = TextStyle(color: AppTheme.grey, fontSize: 10);
+    const axis = TextStyle(color: AppTheme.grey, fontSize: 11);
     return RfCard(
       padding: const EdgeInsets.fromLTRB(8, 12, 16, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -415,9 +415,9 @@ class DiaryStrip extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 8),
               decoration: BoxDecoration(color: AppTheme.surface, borderRadius: BorderRadius.circular(4)),
               child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Text(date == null ? '' : weekdayShort[date.weekday - 1], style: AppTheme.bodySmall.copyWith(fontSize: 10, color: AppTheme.grey)),
+                Text(date == null ? '' : weekdayShort[date.weekday - 1], style: AppTheme.bodySmall.copyWith(fontSize: 11, color: AppTheme.grey)),
                 Text(faceOf(d), style: const TextStyle(fontSize: 22)),
-                Text(km != null && km > 0 ? '${km.toStringAsFixed(1).replaceAll('.', ',')} km' : (date == null ? '' : '${date.day}'), style: AppTheme.bodySmall.copyWith(fontSize: 10)),
+                Text(km != null && km > 0 ? '${km.toStringAsFixed(1).replaceAll('.', ',')} km' : (date == null ? '' : '${date.day}'), style: AppTheme.bodySmall.copyWith(fontSize: 11)),
                 Container(
                   width: 18,
                   height: 4,

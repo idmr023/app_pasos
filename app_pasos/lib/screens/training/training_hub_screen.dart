@@ -420,7 +420,7 @@ class _TrainingHubScreenState extends State<TrainingHubScreen> {
                             padding: const EdgeInsets.only(top: 6),
                             child: Text(
                               weeks[i].current ? 'Hoy' : '${weeks[i].weekStart.day}/${weeks[i].weekStart.month}',
-                              style: const TextStyle(color: AppTheme.darkGrey, fontSize: 10),
+                              style: const TextStyle(color: AppTheme.darkGrey, fontSize: 11),
                             ),
                           );
                         },

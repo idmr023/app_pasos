@@ -6,6 +6,7 @@ import '../providers/auth_provider.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/neon_button.dart';
 import 'coach_entry.dart';
+import 'welcome_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   /// Registro desde "Soy coach": la cuenta nace como coach (Sprint 10).
@@ -21,7 +22,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _usernameController = TextEditingController();
   final _displayNameController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
   bool _obscurePassword = true;
   String _selectedAvatar = 'runner';
 
@@ -37,7 +37,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _usernameController.dispose();
     _displayNameController.dispose();
     _passwordController.dispose();
-    _confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -50,6 +49,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _passwordController.text,
       _displayNameController.text.trim().isNotEmpty ? _displayNameController.text.trim() : _usernameController.text.trim(),
       accountType: widget.coach ? 'coach' : 'athlete',
+      avatar: _selectedAvatar,
     );
 
     if (!mounted) return;
@@ -60,7 +60,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         openCoachHome(context);
         return;
       }
-      Navigator.pushReplacementNamed(context, '/main');
+      Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false);
     }
   }
 
@@ -85,7 +85,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
+                      IconButton(tooltip: 'Volver', icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
                       Text(widget.coach ? 'CUENTA DE COACH' : 'CREAR CUENTA', style: AppTheme.headlineMedium),
                     ],
                   ),
@@ -97,7 +97,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     children:
                         _avatars.map((a) {
                           final isSelected = _selectedAvatar == a.type;
-                          return GestureDetector(
+                          return Semantics(
+                            button: true,
+                            selected: isSelected,
+                            label: 'Avatar ${a.label}',
+                            child: GestureDetector(
                             onTap: () => setState(() => _selectedAvatar = a.type),
                             child: Container(
                               margin: const EdgeInsets.symmetric(horizontal: 6),
@@ -113,7 +117,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 child: Icon(a.icon, color: isSelected ? AppTheme.primary : AppTheme.darkGrey, size: 24),
                               ),
                             ),
-                          );
+                          ));
                         }).toList(),
                   ),
                   const SizedBox(height: 32),
@@ -151,11 +155,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             controller: _passwordController,
                             obscureText: _obscurePassword,
                             autofillHints: const [AutofillHints.newPassword],
-                            textInputAction: TextInputAction.next,
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) => _register(),
                             decoration: InputDecoration(
                               labelText: 'Contraseña',
                               prefixIcon: const Icon(Icons.lock_outline),
-                              suffixIcon: IconButton(
+                              suffixIcon: IconButton(tooltip: _obscurePassword ? 'Mostrar contraseña' : 'Ocultar contraseña',
                                 icon: Icon(_obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: AppTheme.darkGrey),
                                 onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                               ),
@@ -163,20 +168,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             style: const TextStyle(color: Colors.white),
                             validator: (value) {
                               if (value == null || value.length < 6) return 'Mínimo 6 caracteres';
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          TextFormField(
-                            controller: _confirmPasswordController,
-                            obscureText: true,
-                            autofillHints: const [AutofillHints.newPassword],
-                            textInputAction: TextInputAction.done,
-                            onFieldSubmitted: (_) => _register(),
-                            decoration: const InputDecoration(labelText: 'Confirmar contraseña', prefixIcon: Icon(Icons.lock_outline)),
-                            style: const TextStyle(color: Colors.white),
-                            validator: (value) {
-                              if (value != _passwordController.text) return 'Las contraseñas no coinciden';
                               return null;
                             },
                           ),

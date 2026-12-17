@@ -10,7 +10,7 @@ import '../../utils/gpx.dart';
 import '../../utils/gpx_picker.dart';
 
 /// Abre un .gpx y muestra la ruta en el mapa con distancia, desnivel y perfil
-/// de elevación. Se puede guardar en "Mis rutas" (portadas, Share Aura).
+/// de elevación. Se puede guardar en "Mis rutas" (portadas, Estudio).
 class GpxViewerScreen extends StatefulWidget {
   final GpxRoute? initialRoute;
   const GpxViewerScreen({super.key, this.initialRoute});
@@ -190,7 +190,7 @@ class _GpxViewerScreenState extends State<GpxViewerScreen> {
       children: [
         TileLayer(
           urlTemplate: MapTileCache.urlTemplate,
-          userAgentPackageName: 'com.apppasos.app_pasos',
+          userAgentPackageName: 'com.hybridpace.app',
           tileProvider: _tiles,
           maxZoom: 19,
         ),
@@ -296,14 +296,14 @@ class _GpxViewerScreenState extends State<GpxViewerScreen> {
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: 40,
-                      getTitlesWidget: (v, meta) => Text('${v.round()}', style: const TextStyle(color: AppTheme.darkGrey, fontSize: 10)),
+                      getTitlesWidget: (v, meta) => Text('${v.round()}', style: const TextStyle(color: AppTheme.darkGrey, fontSize: 11)),
                     ),
                   ),
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: 20,
-                      getTitlesWidget: (v, meta) => Text('${v.round()}', style: const TextStyle(color: AppTheme.darkGrey, fontSize: 10)),
+                      getTitlesWidget: (v, meta) => Text('${v.round()}', style: const TextStyle(color: AppTheme.darkGrey, fontSize: 11)),
                     ),
                   ),
                 ),

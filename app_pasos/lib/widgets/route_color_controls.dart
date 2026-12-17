@@ -71,7 +71,7 @@ class RouteColorLegend extends StatelessWidget {
                 children: [
                   Container(width: 14, height: 4, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
                   const SizedBox(width: 6),
-                  Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                  Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
                 ],
               ),
             ),

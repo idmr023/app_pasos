@@ -278,7 +278,7 @@ class _TrainingSessionScreenState extends State<TrainingSessionScreen> {
                             if (splits.length > 15 && i % 2 == 1) return const SizedBox.shrink();
                             return Padding(
                               padding: const EdgeInsets.only(top: 4),
-                              child: Text('${splits[i].index}', style: const TextStyle(color: AppTheme.darkGrey, fontSize: 10)),
+                              child: Text('${splits[i].index}', style: const TextStyle(color: AppTheme.darkGrey, fontSize: 11)),
                             );
                           },
                         ),

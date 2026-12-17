@@ -4,6 +4,7 @@ import '../../config/theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/route_provider.dart';
 import '../../models/route.dart';
+import '../../widgets/cover_run_picker.dart';
 import '../../widgets/glass_card.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/loading_states.dart';
@@ -19,6 +20,8 @@ class RoutesScreen extends StatefulWidget {
 }
 
 class _RoutesScreenState extends State<RoutesScreen> {
+  final _pickerKey = GlobalKey<CoverRunPickerState>();
+
   @override
   void initState() {
     super.initState();
@@ -38,9 +41,25 @@ class _RoutesScreenState extends State<RoutesScreen> {
     final hasStrava = user?.hasStrava ?? false;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppTheme.background,
+      appBar: AppBar(
+        title: const Text('Rutas y portadas'),
+        actions: [
+          IconButton(
+            tooltip: 'Abrir archivo GPX',
+            icon: const Icon(Icons.route),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const GpxViewerScreen()),
+            ),
+          ),
+        ],
+      ),
       body: RefreshIndicator(
-        onRefresh: () async => routeProv.loadRoutes(),
+        onRefresh: () => Future.wait<void>([
+          routeProv.loadRoutes(),
+          if (_pickerKey.currentState != null) _pickerKey.currentState!.reload(),
+        ]),
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
@@ -50,18 +69,13 @@ class _RoutesScreenState extends State<RoutesScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Text('Crear portada de una carrera', style: AppTheme.titleMedium),
+                    const SizedBox(height: 12),
+                    CoverRunPicker(key: _pickerKey),
+                    const SizedBox(height: 24),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Expanded(child: Text('Rutas y GPS', style: AppTheme.titleLarge.copyWith(letterSpacing: 0.4))),
-                        IconButton(
-                          tooltip: 'Abrir archivo GPX',
-                          icon: const Icon(Icons.route, color: AppTheme.secondary),
-                          onPressed: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const GpxViewerScreen()),
-                          ),
-                        ),
+                        Expanded(child: Text('Rutas de Strava y GPX', style: AppTheme.titleMedium)),
                         if (hasStrava)
                           ElevatedButton.icon(
                             onPressed: () async {
@@ -78,7 +92,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     // Connect Strava banner ONLY if not connected, positioned centered
                     if (!hasStrava) ...[
                       Center(
@@ -108,15 +122,13 @@ class _RoutesScreenState extends State<RoutesScreen> {
                       ),
                       const SizedBox(height: 24),
                     ],
-                    Text('Tus Actividades', style: AppTheme.titleMedium),
-                    const SizedBox(height: 12),
                     if (routeProv.isLoading)
                       const Padding(padding: EdgeInsets.all(32), child: AppLoading())
                     else if (routes.isEmpty)
                       const EmptyStateCard(
                         icon: Icons.map_outlined,
                         title: 'No hay rutas registradas',
-                        subtitle: 'Sincroniza tus actividades desde Strava',
+                        subtitle: 'Conecta Strava o abre un archivo .gpx con el ícono de arriba',
                       )
                     else
                       Column(

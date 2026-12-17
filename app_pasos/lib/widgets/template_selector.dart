@@ -92,7 +92,7 @@ class _TemplateSelectorState extends State<TemplateSelector> {
                     child: Text(
                       t.displayName,
                       style: TextStyle(
-                        fontSize: 9.5,
+                        fontSize: 11,
                         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
                         color: isSelected ? color : Colors.white54,
                       ),

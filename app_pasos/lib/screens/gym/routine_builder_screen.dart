@@ -302,7 +302,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
                   SizedBox(
                     width: 32,
                     height: 32,
-                    child: IconButton(
+                    child: IconButton(tooltip: 'Quitar ejercicio',
                       icon: const Icon(Icons.close, color: AppTheme.error, size: 18),
                       onPressed: () {
                         setState(() => _exercises.removeAt(i));
@@ -359,7 +359,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
           ),
           child: Column(
             children: [
-              Text(label, style: const TextStyle(fontSize: 9, color: AppTheme.darkGrey, fontWeight: FontWeight.w600)),
+              Text(label, style: const TextStyle(fontSize: 12, color: AppTheme.darkGrey, fontWeight: FontWeight.w600)),
               const SizedBox(height: 2),
               TextFormField(
                 initialValue: value,
@@ -412,7 +412,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
       ),
       child: Column(
         children: [
-          const Text('Reps', style: TextStyle(fontSize: 9, color: AppTheme.darkGrey, fontWeight: FontWeight.w600)),
+          const Text('Reps', style: TextStyle(fontSize: 12, color: AppTheme.darkGrey, fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
           isCustom
               ? TextFormField(
@@ -460,7 +460,7 @@ class _RoutineBuilderScreenState extends State<RoutineBuilderScreen> {
       ),
       child: Column(
         children: [
-          Text(label, style: TextStyle(fontSize: 9, color: AppTheme.darkGrey, fontWeight: FontWeight.w600)),
+          Text(label, style: TextStyle(fontSize: 12, color: AppTheme.darkGrey, fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
           TextFormField(
             initialValue: value,

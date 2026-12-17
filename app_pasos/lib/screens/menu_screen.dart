@@ -39,16 +39,7 @@ class MenuScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 32),
         children: [
-          PageHeader(
-            title: 'Perfil',
-            actions: [
-              IconButton(
-                tooltip: 'Ajustes',
-                icon: const Icon(Icons.settings_outlined),
-                onPressed: () => _showSettings(context),
-              ),
-            ],
-          ),
+          const PageHeader(title: 'Perfil'),
           // Identidad + nivel
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -133,35 +124,5 @@ class MenuScreen extends StatelessWidget {
     final navigator = Navigator.of(context);
     await context.read<AuthProvider>().logout();
     navigator.pushNamedAndRemoveUntil('/login', (_) => false);
-  }
-
-  static void _showSettings(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: const Text('Editar perfil'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                pushScreen(context, const ProfileScreen());
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.logout, color: AppTheme.error),
-              title: const Text('Cerrar sesión'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _logout(context);
-              },
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
   }
 }

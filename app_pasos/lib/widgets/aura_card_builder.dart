@@ -5,62 +5,9 @@ import 'package:latlong2/latlong.dart';
 import '../../models/cover_style.dart';
 import '../../models/route.dart';
 import '../../models/route_card_template.dart';
+import '../../utils/share_route.dart';
 import '../../widgets/aura_card_composer.dart';
 import 'aura_cover_templates.dart';
-
-/// MOLDE 1: "El Cartógrafo" — pintado 100% por [AuraCardPainter].
-class CartografoTemplateWidget extends StatelessWidget {
-  final AuraData data;
-  final AuraMetricsConfig config;
-  final ui.Image? mapImage;
-
-  const CartografoTemplateWidget({
-    super.key,
-    required this.data,
-    required this.config,
-    this.mapImage,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: AuraCardPainter(
-        mapImage: mapImage,
-        stats: data.toStatsMap(),
-        template: getTemplateById(TemplateType.cartografo.id),
-        metricsConfig: config,
-      ),
-      child: const SizedBox.expand(),
-    );
-  }
-}
-
-/// MOLDE 2: "El Diario" — pintado 100% por [AuraCardPainter].
-class DiarioTemplateWidget extends StatelessWidget {
-  final AuraData data;
-  final AuraMetricsConfig config;
-  final ui.Image? mapImage;
-
-  const DiarioTemplateWidget({
-    super.key,
-    required this.data,
-    required this.config,
-    this.mapImage,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: AuraCardPainter(
-        mapImage: mapImage,
-        stats: data.toStatsMap(),
-        template: getTemplateById(TemplateType.diario.id),
-        metricsConfig: config,
-      ),
-      child: const SizedBox.expand(),
-    );
-  }
-}
 
 /// MOLDE 3: "Distancia Rey" — El Río de Neón.
 ///
@@ -191,250 +138,6 @@ class DistanciaReyTemplateWidget extends StatelessWidget {
   }
 }
 
-/// MOLDE 4: "Cyber HUD" — Sci-Fi Cyberpunk 2077 (tipografía Orbitron).
-class CyberHudTemplateWidget extends StatelessWidget {
-  final AuraData data;
-  final AuraMetricsConfig config;
-  final ui.Image? mapImage;
-
-  const CyberHudTemplateWidget({
-    super.key,
-    required this.data,
-    required this.config,
-    this.mapImage,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    const neonGreen = Color(0xFF00FF66);
-    const neonPink = Color(0xFFFF0055);
-
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Container(color: const Color(0xFF050811)),
-
-        CustomPaint(
-          painter: CyberHudPainter(primaryColor: neonGreen, accentColor: neonPink),
-        ),
-
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header Sci-Fi con brackets
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(width: 8, height: 8, color: neonGreen),
-                      const SizedBox(width: 8),
-                      Text(
-                        '[ SYS.AURA // V3.0 ]',
-                        style: GoogleFonts.orbitron(
-                          color: neonGreen,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    '[LIVE]',
-                    style: GoogleFonts.orbitron(
-                      color: neonPink,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                ],
-              ),
-
-              const Spacer(flex: 2),
-
-              // Bloque Distancia Neón con glow
-              if (config.showDistance)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'TARGET_DISTANCE',
-                        style: GoogleFonts.orbitron(color: Colors.white38, fontSize: 9, letterSpacing: 3),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(
-                            data.distanceKm.toStringAsFixed(2),
-                            style: GoogleFonts.orbitron(
-                              fontSize: 56,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                              shadows: const [Shadow(color: neonGreen, blurRadius: 12)],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'KM',
-                            style: GoogleFonts.orbitron(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: neonGreen,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-
-              const SizedBox(height: 16),
-
-              // Barra de progreso Sci-Fi
-              Container(
-                height: 3,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: Colors.white10,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-                child: FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: (data.distanceKm / 42.195).clamp(0.05, 1.0),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: neonGreen,
-                      boxShadow: const [BoxShadow(color: neonGreen, blurRadius: 6)],
-                    ),
-                  ),
-                ),
-              ),
-
-              const Spacer(flex: 3),
-
-              // Grilla de métricas HUD
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (config.showPace)
-                    _buildHudCard('PACE_AVG', '${data.pace} /km', neonGreen),
-                  if (config.showTime)
-                    _buildHudCard('ELAPSED', data.duration, neonPink),
-                  if (config.showCalories)
-                    _buildHudCard('CAL_BURN', '${data.calories} KCAL', neonPink),
-                  if (config.showElevation)
-                    _buildHudCard('ALT_GAIN', '+${data.elevationGain}M', neonGreen),
-                  if (config.showHeartRate)
-                    _buildHudCard('HEART_RATE', '${data.heartRate} BPM', neonPink),
-                ],
-              ),
-
-              const SizedBox(height: 14),
-
-              // Footer
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'APP_PASOS',
-                    style: GoogleFonts.orbitron(
-                      color: Colors.white.withValues(alpha: 0.3),
-                      fontSize: 8,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                  Text(
-                    'PASOS_OS',
-                    style: GoogleFonts.orbitron(
-                      color: neonGreen.withValues(alpha: 0.4),
-                      fontSize: 8,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildHudCard(String tag, String value, Color accent) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0D1322).withValues(alpha: 0.9),
-        border: Border.all(color: accent.withValues(alpha: 0.35), width: 0.8),
-        borderRadius: BorderRadius.circular(4),
-        boxShadow: [BoxShadow(color: accent.withValues(alpha: 0.15), blurRadius: 8)],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            tag,
-            style: GoogleFonts.orbitron(
-              color: accent.withValues(alpha: 0.65),
-              fontSize: 7,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1.2,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: GoogleFonts.orbitron(
-              color: Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// MOLDE 5: "Línea de Tiempo" — pintado 100% por [AuraCardPainter].
-class TimelineTemplateWidget extends StatelessWidget {
-  final AuraData data;
-  final AuraMetricsConfig config;
-  final ui.Image? mapImage;
-
-  const TimelineTemplateWidget({
-    super.key,
-    required this.data,
-    required this.config,
-    this.mapImage,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: AuraCardPainter(
-        mapImage: mapImage,
-        stats: data.toStatsMap(),
-        template: getTemplateById(TemplateType.timeline.id),
-        metricsConfig: config,
-      ),
-      child: const SizedBox.expand(),
-    );
-  }
-}
-
 /// Data DTO unificada para alimentar los moldes.
 class AuraData {
   final String title;
@@ -451,6 +154,19 @@ class AuraData {
   /// Solo la consume "Distancia Rey".
   final ui.Image? routeTexture;
 
+  /// Ritmo (s/km) en cada punto de [coordinates] (0 = desconocido). Vacío si
+  /// la carrera no trae horas. Lo usa "Ritmo en Color".
+  final List<double> pointPaces;
+
+  /// Ánimos recibidos en vivo (recap de `/tracking/:code/cheers`).
+  final int cheersTotal;
+  final int cheersSupporters;
+
+  /// Conteo por tipo de power-up (`turbo`, `agua`…).
+  final Map<String, int> cheersByType;
+  final String? topSupporterName;
+  final int topSupporterCount;
+
   const AuraData({
     required this.title,
     required this.distanceKm,
@@ -462,7 +178,15 @@ class AuraData {
     required this.date,
     this.coordinates = const [],
     this.routeTexture,
+    this.pointPaces = const [],
+    this.cheersTotal = 0,
+    this.cheersSupporters = 0,
+    this.cheersByType = const {},
+    this.topSupporterName,
+    this.topSupporterCount = 0,
   });
+
+  bool get hasCheers => cheersTotal > 0;
 
   /// Construye los datos desde una carrera finalizada (tracking en vivo u
   /// otra fuente sin `UserRoute`). [pace] en formato `m:ss` (sin "/km");
@@ -477,8 +201,20 @@ class AuraData {
     int calories = 0,
     int elevationGain = 0,
     int heartRate = 0,
+    List<DateTime?> routeTimes = const [],
+    Map<String, dynamic>? cheers,
   }) {
     final secs = duration.inSeconds;
+    final coords = [for (final p in routePoints) Coordinate(lat: p.latitude, lng: p.longitude)];
+    final byType = <String, int>{};
+    final rawByType = cheers?['byType'];
+    if (rawByType is Map) {
+      rawByType.forEach((k, v) {
+        if (v is num && v > 0) byType[k.toString()] = v.toInt();
+      });
+    }
+    final tops = cheers?['topSupporters'];
+    final top = tops is List && tops.isNotEmpty && tops.first is Map ? tops.first as Map : null;
     final computedPace = distanceKm > 0 && secs > 0
         ? AuraCardComposer.formatPace(secs / distanceKm)
         : '--';
@@ -491,11 +227,22 @@ class AuraData {
       calories: calories,
       heartRate: heartRate,
       date: date ?? DateTime.now(),
-      coordinates: [for (final p in routePoints) Coordinate(lat: p.latitude, lng: p.longitude)],
+      coordinates: coords,
+      pointPaces: routeTimes.length == coords.length ? rollingPaces(coords, routeTimes) : const [],
+      cheersTotal: (cheers?['total'] as num?)?.toInt() ?? 0,
+      cheersSupporters: (cheers?['supporters'] as num?)?.toInt() ?? 0,
+      cheersByType: byType,
+      topSupporterName: top?['name']?.toString(),
+      topSupporterCount: (top?['count'] as num?)?.toInt() ?? 0,
     );
   }
 
-  AuraData copyWith({ui.Image? routeTexture}) {
+  AuraData copyWith({
+    ui.Image? routeTexture,
+    bool clearTexture = false,
+    List<Coordinate>? coordinates,
+    List<double>? pointPaces,
+  }) {
     return AuraData(
       title: title,
       distanceKm: distanceKm,
@@ -505,8 +252,26 @@ class AuraData {
       calories: calories,
       heartRate: heartRate,
       date: date,
-      coordinates: coordinates,
-      routeTexture: routeTexture ?? this.routeTexture,
+      coordinates: coordinates ?? this.coordinates,
+      routeTexture: clearTexture ? null : (routeTexture ?? this.routeTexture),
+      pointPaces: pointPaces ?? this.pointPaces,
+      cheersTotal: cheersTotal,
+      cheersSupporters: cheersSupporters,
+      cheersByType: cheersByType,
+      topSupporterName: topSupporterName,
+      topSupporterCount: topSupporterCount,
+    );
+  }
+
+  /// Copia sin los primeros y últimos [meters] metros de la ruta (privacidad:
+  /// zona de casa). La distancia y los tiempos no cambian.
+  AuraData withHiddenEnds({double meters = kShareHideEndsMeters}) {
+    final (start, end) = trimEndsRange(coordinates, meters: meters);
+    if (start == 0 && end == coordinates.length) return this;
+    return copyWith(
+      clearTexture: true,
+      coordinates: coordinates.sublist(start, end),
+      pointPaces: pointPaces.length == coordinates.length ? pointPaces.sublist(start, end) : const [],
     );
   }
 
@@ -546,15 +311,25 @@ class AuraCardBuilder extends StatelessWidget {
     this.mapImage,
     this.style = const CoverStyle(),
     this.onStickerMoved,
+    this.aspectRatio = 9 / 16,
+    this.cornerRadius = 20,
   });
+
+  /// Radio de las esquinas. Con 0 el PNG exportado sale a sangre (sin
+  /// esquinas transparentes); redondea fuera del RepaintBoundary.
+  final double cornerRadius;
+
+  /// Ancho / alto. 9:16 por defecto; los diseños con
+  /// [TemplateTypeX.supportsFormats] también se ven en 4:5 y 1:1.
+  final double aspectRatio;
 
   @override
   Widget build(BuildContext context) {
     // Relación de aspecto 9:16 fija (Historias de Instagram/TikTok)
     return AspectRatio(
-      aspectRatio: 9 / 16,
+      aspectRatio: templateType.supportsFormats ? aspectRatio : 9 / 16,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(cornerRadius),
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -573,25 +348,24 @@ class AuraCardBuilder extends StatelessWidget {
 
   Widget _buildTemplate() {
     switch (templateType) {
-      case TemplateType.cartografo:
-        return CartografoTemplateWidget(data: data, config: metricsConfig, mapImage: mapImage);
-      case TemplateType.diario:
-        return DiarioTemplateWidget(data: data, config: metricsConfig, mapImage: mapImage);
       case TemplateType.distanciaRey:
-        return DistanciaReyTemplateWidget(data: data, config: metricsConfig, mapImage: mapImage);
-      case TemplateType.cyberHud:
-        return CyberHudTemplateWidget(data: data, config: metricsConfig, mapImage: mapImage);
-      case TemplateType.timeline:
-        return TimelineTemplateWidget(data: data, config: metricsConfig, mapImage: mapImage);
-      case TemplateType.revista:
-      case TemplateType.neonNocturno:
-      case TemplateType.minimal:
-      case TemplateType.polaroid:
-      case TemplateType.podio:
-      case TemplateType.dorsal:
-      case TemplateType.fotoMapa:
-      case TemplateType.atardecer:
-        return AuraCoverTemplate(type: templateType, data: data, config: metricsConfig, style: style);
+        // Medidas fijas en px: se dibuja en un lienzo de 360×640 y se escala.
+        return FittedBox(
+          fit: BoxFit.cover,
+          child: SizedBox(
+            width: 360,
+            height: 640,
+            child: DistanciaReyTemplateWidget(data: data, config: metricsConfig, mapImage: mapImage),
+          ),
+        );
+      default:
+        return AuraCoverTemplate(
+          type: templateType,
+          data: data,
+          config: metricsConfig,
+          style: style,
+          mapImage: mapImage,
+        );
     }
   }
 }

@@ -114,7 +114,7 @@ class _PendingUploadsScreenState extends State<PendingUploadsScreen> {
                         ),
                         trailing: q.isActive
                             ? null
-                            : IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _discard(q)),
+                            : IconButton(tooltip: 'Descartar', icon: const Icon(Icons.delete_outline), onPressed: () => _discard(q)),
                       ),
                     ),
                   if (total > 0) ...[

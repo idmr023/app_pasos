@@ -411,7 +411,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                     icon: const Icon(Icons.person_add_alt),
                     onPressed:
                         () =>
-                            Share.share('¡Únete a mi club "${club['name']}" en App Pasos! Código: ${club['code']} 🏃'),
+                            Share.share('¡Únete a mi club "${club['name']}" en HybridPace! Código: ${club['code']} 🏃'),
                   ),
                   PopupMenuButton<String>(
                     onSelected: (v) async {

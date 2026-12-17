@@ -57,13 +57,13 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> register(String username, String password, String displayName, {String accountType = 'athlete'}) async {
+  Future<bool> register(String username, String password, String displayName, {String accountType = 'athlete', String? avatar}) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
-      final result = await _authService.register(username, password, displayName, accountType: accountType);
+      final result = await _authService.register(username, password, displayName, accountType: accountType, avatar: avatar);
       _token = result['token'] as String;
       _user = result['user'] as User;
       _isLoading = false;

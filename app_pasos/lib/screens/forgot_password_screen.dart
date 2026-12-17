@@ -158,7 +158,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                IconButton(
+                IconButton(tooltip: 'Volver',
                   icon: const Icon(Icons.arrow_back, color: Colors.white70),
                   onPressed: () => Navigator.pop(context),
                 ),

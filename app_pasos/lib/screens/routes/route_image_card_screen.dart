@@ -83,7 +83,7 @@ class _RouteImageCardScreenState extends State<RouteImageCardScreen> {
       if (!await Gal.hasAccess(toAlbum: true)) {
         await Gal.requestAccess(toAlbum: true);
       }
-      await Gal.putImageBytes(bytes, album: 'App Pasos');
+      await Gal.putImageBytes(bytes, album: 'HybridPace');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -332,7 +332,7 @@ class _RouteImageCardScreenState extends State<RouteImageCardScreen> {
             label,
             style: const TextStyle(
               color: Colors.white54,
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.5,
             ),

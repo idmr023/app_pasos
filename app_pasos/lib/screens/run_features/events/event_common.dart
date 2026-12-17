@@ -108,7 +108,7 @@ class EventTile extends StatelessWidget {
                 children: [
                   Text(
                     date == null ? '' : fmtDay(date).split(' ').last.toUpperCase(),
-                    style: AppTheme.mono(size: 10, color: AppTheme.gold),
+                    style: AppTheme.mono(size: 12, color: AppTheme.gold),
                   ),
                   Text('${date?.day ?? ''}', style: AppTheme.counterMedium.copyWith(fontSize: 20)),
                 ],

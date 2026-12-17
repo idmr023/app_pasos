@@ -280,7 +280,7 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
           leading: const Icon(Icons.emoji_events, color: AppTheme.gold),
           title: Text('${m['label']}${(m['time'] ?? '').toString().isNotEmpty ? ' · ${m['time']}' : ''}'),
           subtitle: (m['notes'] ?? '').toString().isEmpty && m['date'] == null ? null : Text([if (m['date'] != null) fmtDay(m['date']), if ((m['notes'] ?? '').toString().isNotEmpty) m['notes']].join(' · ')),
-          trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _set(() => list.remove(m))),
+          trailing: IconButton(tooltip: 'Quitar marca', icon: const Icon(Icons.delete_outline), onPressed: () => _set(() => list.remove(m))),
         ),
       OutlinedButton.icon(
         onPressed: () async {
@@ -383,7 +383,7 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
           leading: const Icon(Icons.cake, color: AppTheme.secondary),
           title: Text('${d['label']} · ${d['km'] ?? '—'} km (${dayKindLabel(d['kind'] as String?).toLowerCase()})'),
           subtitle: Text(fmtDay(d['date'])),
-          trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _set(() => list.remove(d))),
+          trailing: IconButton(tooltip: 'Quitar día', icon: const Icon(Icons.delete_outline), onPressed: () => _set(() => list.remove(d))),
         ),
       OutlinedButton.icon(
         onPressed: () async {
@@ -414,11 +414,11 @@ class _RunnerProfileScreenState extends State<RunnerProfileScreen> {
           dense: true,
           leading: const Icon(Icons.lightbulb_outline, color: AppTheme.gold),
           title: Text(l),
-          trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => _set(() => list.remove(l))),
+          trailing: IconButton(tooltip: 'Quitar', icon: const Icon(Icons.close), onPressed: () => _set(() => list.remove(l))),
         ),
       TextField(
         controller: ctrl,
-        decoration: InputDecoration(hintText: 'No salir rápido; correr a mi ritmo…', suffixIcon: IconButton(icon: const Icon(Icons.add), onPressed: add)),
+        decoration: InputDecoration(hintText: 'No salir rápido; correr a mi ritmo…', suffixIcon: IconButton(tooltip: 'Agregar', icon: const Icon(Icons.add), onPressed: add)),
         onSubmitted: (_) => add(),
       ),
     ];

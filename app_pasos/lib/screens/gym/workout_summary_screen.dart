@@ -66,7 +66,7 @@ class WorkoutSummaryScreen extends StatelessWidget {
     if (records.isNotEmpty) {
       b.writeln('🏆 ${records.length == 1 ? 'Nuevo récord' : '${records.length} récords nuevos'}');
     }
-    b.write('Registrado con App Pasos');
+    b.write('Registrado con HybridPace');
     return b.toString();
   }
 

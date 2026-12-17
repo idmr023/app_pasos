@@ -1,4 +1,4 @@
-package com.apppasos.app_pasos
+package com.hybridpace.app
 
 import android.annotation.SuppressLint
 import android.content.Context

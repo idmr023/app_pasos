@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../config/theme.dart';
@@ -15,34 +17,16 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _pulseAnimation;
-  late Animation<double> _fadeAnimation;
+class _SplashScreenState extends State<SplashScreen> {
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    )..repeat(reverse: true);
-    _pulseAnimation = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeInOut,
-    );
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.0, 0.3, curve: Curves.easeIn)),
-    );
-
     WidgetsBinding.instance.addPostFrameCallback((_) => _initApp());
   }
 
-  Future<void> _initApp() async {
-    final auth = context.read<AuthProvider>();
-
-    // Despertar backend con reintentos progresivos (cubre cold start de Render)
+  /// Despierta el backend con reintentos progresivos (cold start de Render).
+  Future<void> _wakeBackend() async {
     for (int i = 0; i < 4; i++) {
       try {
         await apiHttp.get(
@@ -54,6 +38,15 @@ class _SplashScreenState extends State<SplashScreen>
         await Future.delayed(Duration(seconds: 2 + i)); // 2s, 3s, 4s
       }
     }
+  }
+
+  Future<void> _initApp() async {
+    final auth = context.read<AuthProvider>();
+
+    // En segundo plano: con sesión guardada se entra de inmediato, aunque el
+    // servidor esté dormido o no haya señal.
+    final awake = _wakeBackend();
+    unawaited(awake);
 
     await auth.tryAutoLogin();
 
@@ -78,6 +71,9 @@ class _SplashScreenState extends State<SplashScreen>
       }
     }
     if (trackCode != null && trackCode.length == 6) {
+      // Ver a un corredor en vivo sí necesita al servidor despierto.
+      await awake;
+      if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -110,105 +106,25 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    // Mismo logo y fondo que la web pública y el splash nativo: sin saltos
+    // visibles al pasar de uno a otro.
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          color: AppTheme.background,
-        ),
-        child: AnimatedBuilder(
-          animation: _pulseAnimation,
-          builder: (context, child) {
-            return Stack(
-              children: [
-                Positioned(
-                  top: -80,
-                  right: -80,
-                  child: Container(
-                    width: 300,
-                    height: 300,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      
-                    ),
-                  ),
-                ),
-                Positioned(
-                  bottom: -60,
-                  left: -60,
-                  child: Container(
-                    width: 200,
-                    height: 200,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      
-                    ),
-                  ),
-                ),
-                Center(
-                  child: AnimatedBuilder(
-                    animation: _fadeAnimation,
-                    builder: (context, child) {
-                      return Opacity(
-                        opacity: _fadeAnimation.value,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 120,
-                              height: 120,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                
-                              ),
-                              child: Icon(
-                                Icons.directions_run,
-                                size: 64,
-                                color: AppTheme.primary.withValues(alpha: 0.8 + _pulseAnimation.value * 0.2),
-                              ),
-                            ),
-                            const SizedBox(height: 32),
-                            Text(
-                              'APP PASOS',
-                              style: AppTheme.displayLarge.copyWith(
-                                fontSize: 42,
-                                letterSpacing: 0.4,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'COMPITE CON AMIGOS',
-                              style: AppTheme.labelLarge.copyWith(
-                                color: AppTheme.darkGrey,
-                                letterSpacing: 0.4,
-                              ),
-                            ),
-                            const SizedBox(height: 64),
-                            SizedBox(
-                              width: 40,
-                              height: 40,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 3,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  AppTheme.primary.withValues(alpha: 0.6 + _pulseAnimation.value * 0.4),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            );
-          },
+      backgroundColor: AppTheme.background,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset('assets/logo_app.png', width: 168, height: 168, filterQuality: FilterQuality.medium),
+            const SizedBox(height: 24),
+            Text('HybridPace', style: AppTheme.displayMedium),
+            const SizedBox(height: 40),
+            const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primary),
+            ),
+          ],
         ),
       ),
     );

@@ -33,7 +33,7 @@ String buildSosMessage({
   double? lng,
   String? liveUrl,
 }) {
-  final b = StringBuffer('🆘 SOS de $name (App Pasos): ${sosReasonText(reason)}.');
+  final b = StringBuffer('🆘 SOS de $name (HybridPace): ${sosReasonText(reason)}.');
   if (lat != null && lng != null) {
     b.write('\n📍 Ubicación: https://maps.google.com/?q=${lat.toStringAsFixed(6)},${lng.toStringAsFixed(6)}');
   }

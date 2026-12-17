@@ -75,7 +75,7 @@ Future<bool> ensureTrackingLocationAccess(BuildContext context) async {
         icon: Icons.location_disabled,
         title: 'Permiso de ubicación bloqueado',
         message:
-            'Bloqueaste el permiso de ubicación para App Pasos. Ve a Ajustes '
+            'Bloqueaste el permiso de ubicación para HybridPace. Ve a Ajustes '
             '› Permisos › Ubicación y elige "Permitir todo el tiempo" o '
             '"Mientras se usa la app".',
         primaryLabel: 'Abrir ajustes',

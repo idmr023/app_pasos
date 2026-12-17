@@ -307,7 +307,7 @@ class _OutingFormScreenState extends State<OutingFormScreen> {
           trailing:
               _until == null
                   ? null
-                  : IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _until = null)),
+                  : IconButton(tooltip: 'Quitar fecha de fin', icon: const Icon(Icons.close), onPressed: () => setState(() => _until = null)),
           onTap: _pickUntil,
         ),
       ] else
@@ -368,7 +368,7 @@ class _OutingFormScreenState extends State<OutingFormScreen> {
           controller: _newGroup,
           decoration: InputDecoration(
             labelText: 'Otro grupo',
-            suffixIcon: IconButton(icon: const Icon(Icons.add), onPressed: () => _addGroup(_newGroup.text)),
+            suffixIcon: IconButton(tooltip: 'Agregar grupo', icon: const Icon(Icons.add), onPressed: () => _addGroup(_newGroup.text)),
           ),
           maxLength: 20,
           onSubmitted: _addGroup,

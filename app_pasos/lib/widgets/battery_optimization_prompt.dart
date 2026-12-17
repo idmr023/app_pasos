@@ -33,12 +33,12 @@ Future<void> ensureBatteryOptimizationExemption(BuildContext context) async {
       content: const SingleChildScrollView(
         child: Text(
           'Con el celular desconectado del cargador, el ahorro de batería de '
-          'Android puede pausar el GPS o los datos de App Pasos y tus '
+          'Android puede pausar el GPS o los datos de HybridPace y tus '
           'espectadores dejarían de verte.\n\n'
           'Pulsa "Permitir" y acepta en el aviso del sistema.\n\n'
           'En Xiaomi, Redmi o POCO activa además "Inicio automático" y en '
           'Ahorro de batería elige "Sin restricciones". En Samsung, ve a '
-          'Batería y quita App Pasos de las apps en suspensión. En Huawei, '
+          'Batería y quita HybridPace de las apps en suspensión. En Huawei, '
           'Honor u Oppo, en Batería elige "Administrar manualmente" o '
           '"Permitir actividad en segundo plano".',
         ),

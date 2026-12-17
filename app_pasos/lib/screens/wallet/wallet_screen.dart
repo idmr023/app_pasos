@@ -56,7 +56,7 @@ class _WalletScreenState extends State<WalletScreen> {
     }
     if (item.slot == null) {
       _snack(item.type == 'cover'
-          ? 'Ya puedes usar esta portada en Share Aura'
+          ? 'Ya puedes usar esta portada en el Estudio'
           : 'Ya puedes usar estos stickers en el editor de portadas');
       return;
     }

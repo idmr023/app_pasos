@@ -1,4 +1,4 @@
-/* Web pública de App Pasos (Sprint 10). Misma línea que la app (docs/DESIGN.md):
+/* Web pública de HybridPace (Sprint 10). Misma línea que la app (docs/DESIGN.md):
    fondo #0B0B0C, un solo acento #FF5A1F, esquinas de 4 px, bordes de 1 px,
    sin sombras ni degradados, Inter Tight + JetBrains Mono. */
 
@@ -105,6 +105,14 @@ section .intro { color: var(--grey); max-width: 60ch; margin: 0 0 36px; }
 .plan.highlight { border-color: var(--accent); }
 .tag { display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 11px; text-transform: uppercase; padding: 3px 8px; border-radius: 2px; background: var(--surface-alt); color: var(--grey); }
 .tag.accent { background: var(--accent); color: #0B0B0C; }
+
+/* Descarga (Android) */
+.download { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 0 0 28px; }
+.download p { margin: 0; font-size: 14px; }
+.step b { color: var(--white); font-weight: 600; }
+#descargar .note { margin: 20px 0 0; font-size: 14px; }
+#descargar .note a { color: var(--accent); }
+#apk-hash { word-break: break-all; font-size: 12px; }
 
 /* Preguntas */
 details { border-top: 1px solid var(--border); padding: 18px 0; }

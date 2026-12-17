@@ -385,7 +385,7 @@ class _EventManageScreenState extends State<EventManageScreen> {
             decoration: InputDecoration(
               hintText: 'Código o dorsal',
               prefixIcon: const Icon(Icons.qr_code_scanner),
-              suffixIcon: IconButton(icon: const Icon(Icons.check), onPressed: _doCheckin),
+              suffixIcon: IconButton(tooltip: 'Registrar llegada', icon: const Icon(Icons.check), onPressed: _doCheckin),
             ),
           ),
           if (qrCameraSupported) ...[

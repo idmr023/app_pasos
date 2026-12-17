@@ -225,7 +225,7 @@ class _RoutineConfigScreenState extends State<RoutineConfigScreen> {
       ),
       child: Column(
         children: [
-          Text(label, style: const TextStyle(fontSize: 10, color: AppTheme.darkGrey, fontWeight: FontWeight.w600)),
+          Text(label, style: const TextStyle(fontSize: 12, color: AppTheme.darkGrey, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -281,7 +281,7 @@ class _RoutineConfigScreenState extends State<RoutineConfigScreen> {
       ),
       child: Column(
         children: [
-          const Text('Reps', style: TextStyle(fontSize: 10, color: AppTheme.darkGrey, fontWeight: FontWeight.w600)),
+          const Text('Reps', style: TextStyle(fontSize: 12, color: AppTheme.darkGrey, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           DropdownButtonHideUnderline(
             child: DropdownButton<String>(

@@ -2,7 +2,7 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
-/// Sistema de diseño de App Pasos: **duro y minimalista**.
+/// Sistema de diseño de HybridPace: **duro y minimalista**.
 ///
 /// - Fondo casi negro neutro, superficies planas y bordes de 1 px (sin
 ///   sombras ni degradados).

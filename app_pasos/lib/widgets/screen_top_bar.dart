@@ -25,7 +25,7 @@ class ScreenTopBar extends StatelessWidget {
       child: Row(
         children: [
           if (showBack)
-            IconButton(
+            IconButton(tooltip: 'Volver',
               icon: const Icon(Icons.arrow_back),
               onPressed: onBack ?? () => Navigator.pop(context),
             ),

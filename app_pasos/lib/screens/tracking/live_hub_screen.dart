@@ -25,6 +25,8 @@ import 'package:app_pasos/utils/run_workout_format.dart';
 import 'package:app_pasos/screens/run_features/plan_screen.dart';
 import 'package:app_pasos/screens/run_features/segments_screen.dart';
 import 'package:app_pasos/screens/run_features/shoes_screen.dart';
+import 'package:app_pasos/screens/run_features/social_runs_screen.dart';
+import 'package:app_pasos/screens/run_features/clubs_screen.dart';
 import 'package:app_pasos/screens/run_features/safety_screen.dart';
 import 'tracking_runner_screen.dart';
 import 'tracking_spectator_screen.dart';
@@ -611,6 +613,25 @@ class _LiveHubScreenState extends State<LiveHubScreen> {
               const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: PendingUploadsBanner()),
               if (!swim) const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: WeatherCard()),
               if (running) const TodayPlanCard(),
+              if (running) ...[
+                const SectionLabel('Correr con otros'),
+                RowGroup(
+                  children: [
+                    NavRow(
+                      icon: Icons.near_me_outlined,
+                      title: 'Social runs cerca de ti',
+                      subtitle: 'Salidas grupales y carreras',
+                      onTap: () => pushScreen(context, const SocialRunsScreen()),
+                    ),
+                    NavRow(
+                      icon: Icons.groups_outlined,
+                      title: 'Clubes',
+                      subtitle: 'Ranking, salidas y retos solidarios',
+                      onTap: () => pushScreen(context, const ClubsScreen()),
+                    ),
+                  ],
+                ),
+              ],
               SectionLabel('Rutinas de $_sportName'),
               _routinesSection(),
               if (!swim) const SectionLabel('En vivo'),

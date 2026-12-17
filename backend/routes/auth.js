@@ -13,6 +13,8 @@ const validatePassword = (password) =>
   typeof password === 'string' && password.length >= 6 && password.length <= 128;
 
 const ACCOUNT_TYPES = ['athlete', 'coach'];
+// Los que se pueden elegir al crear la cuenta; el resto se gana por nivel.
+const STARTER_AVATARS = ['runner', 'fire', 'star', 'crown'];
 
 /** Datos del usuario que recibe la app (login, registro, perfil). */
 function userView(user) {
@@ -35,7 +37,7 @@ function userView(user) {
 
 router.post('/register', async (req, res) => {
   try {
-    const { username, password, displayName, accountType } = req.body;
+    const { username, password, displayName, accountType, avatar } = req.body;
 
     if (!validateUsername(username)) {
       return res.status(400).json({ error: 'El usuario debe tener entre 3 y 20 caracteres (letras, números, _ y .)' });
@@ -49,6 +51,9 @@ router.post('/register', async (req, res) => {
     if (accountType !== undefined && !ACCOUNT_TYPES.includes(accountType)) {
       return res.status(400).json({ error: 'Tipo de cuenta inválido' });
     }
+    if (avatar !== undefined && !STARTER_AVATARS.includes(avatar)) {
+      return res.status(400).json({ error: 'Avatar inválido' });
+    }
 
     const existingUser = await User.findOne({ username: username.trim() });
     if (existingUser) {
@@ -61,6 +66,7 @@ router.post('/register', async (req, res) => {
       password: hashedPassword,
       displayName: displayName ? displayName.trim() : username.trim(),
       accountType: accountType || 'athlete',
+      avatar: avatar || 'runner',
       coachSince: accountType === 'coach' ? new Date() : null
     });
     await user.save();

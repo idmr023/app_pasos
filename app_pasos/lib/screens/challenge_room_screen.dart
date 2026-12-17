@@ -123,7 +123,7 @@ class _ChallengeRoomScreenState extends State<ChallengeRoomScreen> {
     final creatorName = creator?['displayName'] ?? '?';
     final opponentName = opponent?['displayName'] ?? '?';
 
-    final text = '🏆 App Pasos\n\n'
+    final text = '🏆 HybridPace\n\n'
         'Reto: $code\n'
         '$creatorName vs $opponentName\n'
         'Fecha: $now\n\n'
@@ -150,7 +150,7 @@ class _ChallengeRoomScreenState extends State<ChallengeRoomScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        IconButton(
+        IconButton(tooltip: 'Volver',
           icon: const Icon(Icons.arrow_back, color: Colors.white70),
           onPressed: () => Navigator.pop(context),
         ),
@@ -328,12 +328,12 @@ class _ChallengeRoomScreenState extends State<ChallengeRoomScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              IconButton(
+              IconButton(tooltip: 'Mes anterior',
                 icon: const Icon(Icons.chevron_left, color: Colors.white70),
                 onPressed: _prevMonth,
               ),
               Text(_getMonthName(_selectedMonth.month), style: AppTheme.titleLarge),
-              IconButton(
+              IconButton(tooltip: 'Mes siguiente',
                 icon: const Icon(Icons.chevron_right, color: Colors.white70),
                 onPressed: _nextMonth,
               ),
@@ -424,7 +424,7 @@ class _ChallengeRoomScreenState extends State<ChallengeRoomScreen> {
                         if (creatorSteps > 0 || opponentSteps > 0)
                           Text(
                             _compactSteps(creatorSteps + opponentSteps),
-                            style: TextStyle(color: AppTheme.darkGrey, fontSize: 7, fontWeight: FontWeight.w600),
+                            style: TextStyle(color: AppTheme.darkGrey, fontSize: 11, fontWeight: FontWeight.w600),
                           ),
                       ],
                     ),

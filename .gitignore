@@ -24,3 +24,10 @@ repomix-output.xml
 
 # App web compilada en el deploy (no se sube a git)
 backend/public/app/
+
+# Firma de release y binarios (nunca al repo)
+*.jks
+*.keystore
+key.properties
+*.apk
+*.aab

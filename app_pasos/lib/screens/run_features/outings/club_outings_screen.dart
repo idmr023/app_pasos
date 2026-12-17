@@ -41,7 +41,7 @@ class OutingTile extends StatelessWidget {
                 children: [
                   Text(
                     date == null ? '' : weekdayShort[date.weekday - 1].toUpperCase(),
-                    style: AppTheme.mono(size: 10, color: cancelled ? AppTheme.darkGrey : AppTheme.primary),
+                    style: AppTheme.mono(size: 12, color: cancelled ? AppTheme.darkGrey : AppTheme.primary),
                   ),
                   Text('${date?.day ?? ''}', style: AppTheme.counterMedium.copyWith(fontSize: 20)),
                 ],

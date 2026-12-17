@@ -429,7 +429,7 @@ router.get('/strava/callback', async (req, res) => {
         <head><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
         <body style="background:#0F0F1E;color:white;font-family:sans-serif;text-align:center;padding:40px 20px;">
           <h2 style="color:#FC4C02;">¡Conectado con éxito!</h2>
-          <p>Ya puedes volver a la aplicación App Pasos.</p>
+          <p>Ya puedes volver a la aplicación HybridPace.</p>
           <p style="font-size:13px;color:rgba(255,255,255,0.5);">Esta ventana se cerrará automáticamente...</p>
           <script>setTimeout(() => window.close(), 3000);</script>
         </body>

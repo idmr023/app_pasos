@@ -15,7 +15,7 @@ const DEEPL_API_KEY = process.env.DEEPL_API_KEY;
 
 function fetchJson(url) {
   return new Promise((resolve, reject) => {
-    https.get(url, { headers: { 'User-Agent': 'AppPasos/1.0 (seed-enhance)', 'Accept': 'application/json' }, timeout: 20000 }, (res) => {
+    https.get(url, { headers: { 'User-Agent': 'HybridPace/1.0 (seed-enhance)', 'Accept': 'application/json' }, timeout: 20000 }, (res) => {
       let data = '';
       res.on('data', (chunk) => (data += chunk));
       res.on('end', () => {
@@ -32,7 +32,7 @@ function fetchJson(url) {
 
 function fetchBuffer(url) {
   return new Promise((resolve, reject) => {
-    https.get(url, { headers: { 'User-Agent': 'AppPasos/1.0 (seed-enhance)' }, timeout: 15000 }, (res) => {
+    https.get(url, { headers: { 'User-Agent': 'HybridPace/1.0 (seed-enhance)' }, timeout: 15000 }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         res.destroy();
         return resolve(fetchBuffer(new URL(res.headers.location, url).href));

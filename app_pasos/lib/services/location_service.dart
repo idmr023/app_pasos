@@ -45,7 +45,7 @@ class LocationService {
     }
     if (permission == LocationPermission.deniedForever) {
       throw Exception(
-        'Permiso de ubicación bloqueado. Actívalo en Ajustes > Aplicaciones > app pasos > Permisos > Ubicación.',
+        'Permiso de ubicación bloqueado. Actívalo en Ajustes > Aplicaciones > HybridPace > Permisos > Ubicación.',
       );
     }
     if (permission == LocationPermission.denied) {
@@ -101,7 +101,7 @@ class LocationService {
               distanceFilter: _distanceFilterMeters,
               intervalDuration: const Duration(seconds: 3),
               foregroundNotificationConfig: const ForegroundNotificationConfig(
-                notificationTitle: 'App Pasos está registrando tu carrera',
+                notificationTitle: 'HybridPace está registrando tu carrera',
                 notificationText:
                     'El tracking continúa activo mientras usas otra app.',
                 notificationChannelName: 'Tracking en vivo',

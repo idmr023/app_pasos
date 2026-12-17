@@ -7,7 +7,10 @@ import 'package:google_fonts/google_fonts.dart';
 import '../models/cover_style.dart';
 import '../models/route.dart';
 import '../models/route_card_template.dart';
+import '../utils/share_route.dart';
 import 'aura_card_builder.dart';
+import 'aura_pro_templates.dart';
+import 'aura_share_templates.dart';
 
 /// Portadas v4 (Revista, Neón Nocturno, Minimal, Polaroid, Podio, Dorsal,
 /// Foto + Mapa, Atardecer).
@@ -21,12 +24,16 @@ class AuraCoverTemplate extends StatelessWidget {
   final AuraMetricsConfig config;
   final CoverStyle style;
 
+  /// Mapa 3D descargado (solo Cartógrafo y Diario; opcional).
+  final ui.Image? mapImage;
+
   const AuraCoverTemplate({
     super.key,
     required this.type,
     required this.data,
     required this.config,
     required this.style,
+    this.mapImage,
   });
 
   static String defaultFont(TemplateType type) {
@@ -42,6 +49,23 @@ class AuraCoverTemplate extends StatelessWidget {
       case TemplateType.dorsal:
       case TemplateType.atardecer:
         return 'Bebas Neue';
+      case TemplateType.lineaArte:
+      case TemplateType.ritmoColor:
+      case TemplateType.stickerDatos:
+      case TemplateType.animos:
+      case TemplateType.textoLimpio:
+      case TemplateType.bandaDatos:
+      case TemplateType.soloRuta:
+      case TemplateType.etiqueta:
+      case TemplateType.editorial:
+      case TemplateType.suizo:
+      case TemplateType.marco:
+      case TemplateType.fichaTecnica:
+      case TemplateType.cartografo:
+      case TemplateType.diario:
+      case TemplateType.timeline:
+      case TemplateType.cyberHud:
+        return kShareFontSans;
       default:
         return 'Montserrat';
     }
@@ -76,6 +100,38 @@ class AuraCoverTemplate extends StatelessWidget {
           return _FotoMapa(c);
         case TemplateType.atardecer:
           return _Atardecer(c);
+        case TemplateType.lineaArte:
+          return ShareLineaArte(c);
+        case TemplateType.ritmoColor:
+          return ShareRitmoColor(c);
+        case TemplateType.stickerDatos:
+          return ShareStickerDatos(c);
+        case TemplateType.animos:
+          return ShareAnimos(c);
+        case TemplateType.textoLimpio:
+          return ShareTextoLimpio(c);
+        case TemplateType.bandaDatos:
+          return ShareBandaDatos(c);
+        case TemplateType.soloRuta:
+          return ShareSoloRuta(c);
+        case TemplateType.etiqueta:
+          return ShareEtiqueta(c);
+        case TemplateType.editorial:
+          return ShareEditorial(c);
+        case TemplateType.suizo:
+          return ShareSuizo(c);
+        case TemplateType.marco:
+          return ShareMarco(c);
+        case TemplateType.fichaTecnica:
+          return ShareFichaTecnica(c);
+        case TemplateType.cartografo:
+          return ShareCartografo(c, map: mapImage);
+        case TemplateType.diario:
+          return ShareDiario(c, map: mapImage);
+        case TemplateType.timeline:
+          return ShareTimeline(c);
+        case TemplateType.cyberHud:
+          return ShareCyberHud(c);
         default:
           return const SizedBox.shrink();
       }
@@ -127,8 +183,21 @@ class CoverContext {
     List<Shadow>? shadows,
     String? family,
   }) {
+    final name = family ?? font;
+    // Fuentes empaquetadas en la app (no se descargan: sirven sin internet).
+    if (name == kShareFontSans || name == kShareFontMono) {
+      return TextStyle(
+        fontFamily: name,
+        fontSize: size * u,
+        color: color,
+        fontWeight: weight,
+        letterSpacing: spacing * u,
+        height: height,
+        shadows: shadows,
+      );
+    }
     return GoogleFonts.getFont(
-      family ?? font,
+      name,
       fontSize: size * u,
       color: color,
       fontWeight: weight,
@@ -241,45 +310,15 @@ class CoverRoutePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (points.length < 2) return;
-    final step = math.max(1, points.length ~/ 1500);
-    final pts = <Coordinate>[for (var i = 0; i < points.length; i += step) points[i], points.last];
-
-    var minLat = double.infinity, maxLat = -double.infinity;
-    var minLng = double.infinity, maxLng = -double.infinity;
-    for (final p in pts) {
-      minLat = math.min(minLat, p.lat);
-      maxLat = math.max(maxLat, p.lat);
-      minLng = math.min(minLng, p.lng);
-      maxLng = math.max(maxLng, p.lng);
-    }
-    final cosLat = math.cos(((minLat + maxLat) / 2) * math.pi / 180);
-    final spanX = (maxLng - minLng) * cosLat;
-    final spanY = maxLat - minLat;
-    if (spanX <= 0 && spanY <= 0) return;
-
-    final pad = math.min(size.width, size.height) * padding + strokeWidth;
-    final availW = size.width - pad * 2;
-    final availH = size.height - pad * 2;
-    if (availW <= 0 || availH <= 0) return;
-    final scale = math.min(
-      spanX > 0 ? availW / spanX : double.infinity,
-      spanY > 0 ? availH / spanY : double.infinity,
-    );
-    final offX = (size.width - spanX * scale) / 2;
-    final offY = (size.height - spanY * scale) / 2;
-
-    Offset project(Coordinate p) => Offset(
-          offX + (p.lng - minLng) * cosLat * scale,
-          offY + (maxLat - p.lat) * scale,
-        );
+    final proj = projectRoute(points, size, padding: padding, strokeWidth: strokeWidth);
+    if (proj == null) return;
+    final offsets = proj.offsets;
 
     final path = Path();
-    final first = project(pts.first);
+    final first = offsets.first;
     path.moveTo(first.dx, first.dy);
-    for (var i = 1; i < pts.length; i++) {
-      final o = project(pts[i]);
-      path.lineTo(o.dx, o.dy);
+    for (var i = 1; i < offsets.length; i++) {
+      path.lineTo(offsets[i].dx, offsets[i].dy);
     }
 
     final glow = glowColor;
@@ -309,7 +348,7 @@ class CoverRoutePainter extends CustomPainter {
       final r = strokeWidth * 1.3;
       canvas.drawCircle(first, r, Paint()..color = const Color(0xFF22C55E));
       canvas.drawCircle(first, r * 0.45, Paint()..color = Colors.white);
-      final last = project(pts.last);
+      final last = offsets.last;
       canvas.drawCircle(last, r, Paint()..color = const Color(0xFFF97316));
       canvas.drawCircle(last, r * 0.45, Paint()..color = Colors.white);
     }
@@ -778,7 +817,7 @@ class _Minimal extends StatelessWidget {
               SizedBox(height: 7 * u),
               Text(c.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: c.f(4.6, color: ink, weight: FontWeight.w600)),
               SizedBox(height: 1 * u),
-              Text('APP PASOS', style: c.label(2.2, color: soft, spacing: 1)),
+              Text('HybridPace', style: c.label(2.2, color: soft, spacing: 1)),
             ],
           ),
         ),
@@ -1092,7 +1131,7 @@ class _Dorsal extends StatelessWidget {
                           borderRadius: BorderRadius.vertical(top: Radius.circular(2 * u)),
                         ),
                         child: Text(
-                          'APP PASOS RUN · ${c.data.date.year}',
+                          'HybridPace RUN · ${c.data.date.year}',
                           textAlign: TextAlign.center,
                           style: c.f(4.4, color: coverOnColor(c.accent), spacing: 0.6),
                         ),

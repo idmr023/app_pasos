@@ -110,7 +110,7 @@ class BodyTrendChart extends StatelessWidget {
                 interval: math.max(1, ((maxY - minY) / 4).roundToDouble()),
                 getTitlesWidget: (v, meta) => (v == meta.min || v == meta.max)
                     ? const SizedBox.shrink()
-                    : Text(v.toStringAsFixed(0), style: AppTheme.mono(size: 10, color: AppTheme.grey)),
+                    : Text(v.toStringAsFixed(0), style: AppTheme.mono(size: 11, color: AppTheme.grey)),
               ),
             ),
             bottomTitles: AxisTitles(
@@ -120,7 +120,7 @@ class BodyTrendChart extends StatelessWidget {
                 interval: math.max(1, (maxX / 3).roundToDouble()),
                 getTitlesWidget: (v, meta) => Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(label(v), style: AppTheme.mono(size: 10, color: AppTheme.grey)),
+                  child: Text(label(v), style: AppTheme.mono(size: 11, color: AppTheme.grey)),
                 ),
               ),
             ),
@@ -135,7 +135,7 @@ class BodyTrendChart extends StatelessWidget {
                 label: HorizontalLineLabel(
                   show: true,
                   alignment: Alignment.topRight,
-                  style: AppTheme.mono(size: 10, color: AppTheme.tertiary),
+                  style: AppTheme.mono(size: 11, color: AppTheme.tertiary),
                   labelResolver: (l) => 'objetivo ${fmtKg(l.y)}',
                 ),
               ),

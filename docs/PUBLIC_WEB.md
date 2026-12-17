@@ -14,7 +14,7 @@ Render (CDN, no se duerme) que publica `web_public/` tal cual, sin compilar.
 
 ## Entradas
 
-- **Soy atleta** → `appUrl` de `config.js` (la raíz del backend; en Android, `androidUrl` si está puesto).
+- **Soy atleta** → `appUrl` de `config.js` (la raíz del backend). En Android, si `androidUrl` está puesto, lleva a la sección **Descargar** (`#descargar`), o directo a Play Store si el enlace es de Play.
 - **Soy coach** → `appUrl?entrada=coach`. `SplashScreen` lo detecta
   (`isCoachEntry`, `lib/screens/coach_entry.dart`; también `#/coach`):
   sin sesión abre `LoginScreen(coach: true)` ("Panel del coach"); con sesión, o
@@ -64,3 +64,42 @@ Antes de anunciarla:
    región de los servidores, plazo de borrado) y revisarlo con un abogado.
 3. Agregar el dominio de la Static Site a `CORS_ORIGINS` del backend (si está
    vacío, acepta cualquier origen). La web solo llama a `/api/health`.
+
+## Descargar la app (APK desde la web)
+
+Mientras no esté en Play Store, la app Android se descarga desde la web. La
+sección `#descargar` de `index.html` (y el enlace "Descargar" del menú) está
+oculta hasta que `config.js` tenga `androidUrl`; `main.js` la muestra con
+versión, tamaño y huella SHA-256 (`androidVersion`, `androidSize`,
+`androidSha256`) y explica en 3 pasos el aviso de "origen desconocido". La
+PWA no reemplaza al APK: el navegador pausa el GPS con la pantalla apagada y
+no tiene GPS crudo, cola en disco ni recordatorios.
+
+**Firma de release** (una sola vez). `android/app/build.gradle.kts` firma el
+release con `android/key.properties` (fuera de git, plantilla en
+`android/key.properties.example`); sin ese archivo cae a la clave debug con
+un aviso en el build. Crear el keystore en tu PC:
+
+```bash
+keytool -genkey -v -keystore C:/Users/<tu-usuario>/claves/hybridpace-release.jks \
+  -keyalg RSA -keysize 2048 -validity 10000 -alias hybridpace
+```
+
+Guardar el `.jks` y las contraseñas en un gestor de contraseñas y en una copia
+fuera de la PC: **si se pierden, la app ya instalada no se puede actualizar**
+(ni el APK ni Play Store, salvo con Play App Signing). Nunca subirlos al repo.
+
+**Publicar una versión**:
+
+1. Subir `version:` en `app_pasos/pubspec.yaml` (el número tras `+` siempre
+   crece; Android no instala encima una versión con número menor).
+2. `flutter build apk --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onrender.com/api --dart-define=WEB_URL=<url de la web>`
+3. Renombrar `build/app/outputs/flutter-apk/app-release.apk` a
+   `hybridpace.apk` y subirlo como asset de un **GitHub Release** (el repo
+   tiene que ser público para que se descargue sin login). Así
+   `…/releases/latest/download/hybridpace.apk` no cambia entre versiones.
+4. Actualizar en `config.js` `androidVersion`, `androidSize` y
+   `androidSha256` (`certutil -hashfile hybridpace.apk SHA256`).
+
+Cuando esté en Play Store, poner en `androidUrl` el enlace de Play: el botón
+pasa a "Abrir en Play Store" y "Soy atleta" va directo.

@@ -14,6 +14,8 @@ Todo sale de `lib/config/theme.dart` (`AppTheme`) y de las piezas de
 | Botones | Primario `ElevatedButton`/`NeonButton` (bloque naranja, 46–54 px de alto); secundario `OutlinedButton` (borde fino); terciario `TextButton`. Sobre mapas y 3D: `MapPillButton` (tamaño de letra fijo, sin escalado del sistema). |
 | Navegación | `NavigationBar` sin indicador; el ícono activo va en acento y la etiqueta en blanco. En escritorio (≥ 900 px), `DesktopSideNav`: mismo criterio + filo naranja de 2 px a la izquierda del destino activo (ver `docs/PANEL.md`). |
 
+Texto mínimo: 12 px; 11 px solo en gráficas, tablas y celdas estrechas (PDF, imágenes exportadas y vista 3D aparte). Todo `IconButton` lleva `tooltip`: es lo que lee el lector de pantalla.
+
 ## Piezas (`ui_kit.dart`)
 
 - `PageHeader(title, subtitle, actions)`: cabecera grande de cada pestaña.
@@ -30,8 +32,8 @@ propio: bloque oscuro, la vista activa en blanco, sin escalado de texto.
 
 | Pestaña | Contenido |
 |---|---|
-| **Inicio** (`HomeScreen`) | Saludo y fecha, coach compañero ("hoy toca"), pasos de hoy, pasos automáticos y retos de pasos. |
-| **Correr** (`LiveHubScreen`) | Clima, pendientes de subir, plan de hoy; *En vivo* (iniciar / seguir a un corredor); *Entrenar* (plan de carrera, entrenamiento, segmentos, zapatillas, seguridad SOS); *Mis carreras* + papelera. |
+| **Inicio** (`HomeScreen`) | Saludo y fecha, coach compañero ("hoy toca"), accesos directos (salir a correr, social runs, crear portada: `HomeShortcuts`), pasos de hoy, pasos automáticos y retos de pasos. |
+| **Correr** (`LiveHubScreen`) | Clima, pendientes de subir, plan de hoy; *Correr con otros* (social runs, clubes); *En vivo* (iniciar / seguir a un corredor); *Entrenar* (plan de carrera, entrenamiento, segmentos, zapatillas, seguridad SOS); *Mis carreras* + papelera. |
 | **Gimnasio** (`GymScreen`) | Racha, nueva rutina, ejercicios, importar/exportar .csv, mis rutinas. |
 | **Coach** (`ChatScreen`) | Chat IA/RAG y acceso al coach de maratón (perfil, check-in del domingo, bitácora). |
 | **Perfil** (`MenuScreen`) | Identidad y nivel, liga; *Actividad* (estadísticas, progreso, rutas y portadas); *Comunidad* (amigos, clubes, retos); *Recompensas* (billetera, Sprint); *Cuenta*. |

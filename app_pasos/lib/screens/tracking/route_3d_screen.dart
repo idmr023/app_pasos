@@ -274,14 +274,14 @@ class _Route3DScreenState extends State<Route3DScreen> with SingleTickerProvider
         if (!await Gal.hasAccess(toAlbum: true)) {
           await Gal.requestAccess(toAlbum: true);
         }
-        await Gal.putImageBytes(bytes, album: 'App Pasos', name: name.replaceAll('.png', ''));
+        await Gal.putImageBytes(bytes, album: 'HybridPace', name: name.replaceAll('.png', ''));
         HapticFeedback.mediumImpact();
         _snack(kind == Route3DExport.story ? 'Historia guardada en tu galería 📸' : 'Sticker guardado en tu galería ✨');
       } else {
         // En web no hay galería: compartir descarga el archivo.
         await Share.shareXFiles(
           [XFile.fromData(bytes, mimeType: 'image/png', name: name)],
-          text: '${widget.stats.title} · ${widget.stats.distanceKm.toStringAsFixed(2)} km en 3D con App Pasos 🏃‍♀️⛰️',
+          text: '${widget.stats.title} · ${widget.stats.distanceKm.toStringAsFixed(2)} km en 3D con HybridPace 🏃‍♀️⛰️',
         );
       }
     } catch (e) {

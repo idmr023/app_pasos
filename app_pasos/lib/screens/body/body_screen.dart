@@ -178,7 +178,7 @@ class _BodyScreenState extends State<BodyScreen> {
                   },
                   child: Text(date == null ? 'Poner fecha' : 'Cambiar'),
                 ),
-                if (date != null) IconButton(onPressed: () => setD(() => date = null), icon: const Icon(Icons.close, size: 18)),
+                if (date != null) IconButton(tooltip: 'Quitar fecha', onPressed: () => setD(() => date = null), icon: const Icon(Icons.close, size: 18)),
               ]),
               Text(
                 'Para un corredor, bajar hasta 0,5 kg por semana no cuesta rendimiento.',

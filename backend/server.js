@@ -157,6 +157,10 @@ mongoose.connect(process.env.MONGODB_URI, {
       .catch((e) => console.error('[Tracking] Error purgando papelera:', e.message));
     purge();
     setInterval(purge, 6 * 60 * 60 * 1000).unref();
+    // Social runs cerca de ti: copia local del catálogo externo (cada 12 h).
+    const { syncSocialRuns } = require('./services/socialRunsSync');
+    syncSocialRuns();
+    setInterval(syncSocialRuns, 60 * 60 * 1000).unref();
   })
   .catch(err => console.error('Error conectando a MongoDB:', err));
 
@@ -183,6 +187,7 @@ app.use('/api/body', require('./routes/body'));
 app.use('/api/nutrition', require('./routes/nutrition'));
 app.use('/api/run-workouts', require('./routes/runWorkouts'));
 app.use('/api/import', require('./routes/importBundle'));
+app.use('/api/social-runs', require('./routes/socialRuns'));
 // Inscripción pública a eventos de clubes (sin cuenta). Ver docs/PANEL.md.
 app.use('/api/public', require('./routes/publicEvents'));
 
@@ -212,7 +217,7 @@ app.get('/.well-known/assetlinks.json', (req, res) => {
 });
 
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', message: 'App Pasos API funcionando' });
+  res.json({ status: 'ok', message: 'HybridPace API funcionando' });
 });
 
 // App web (Flutter) en la raíz: https://<backend>/ . Se compila en el deploy

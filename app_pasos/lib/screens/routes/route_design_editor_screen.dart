@@ -187,7 +187,7 @@ class _RouteDesignEditorScreenState extends State<RouteDesignEditorScreen> {
                              ),
                              child: Text(
                                widget.route.activityType.toUpperCase(),
-                               style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                               style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                              ),
                            ),
                          ),

@@ -1,4 +1,4 @@
-# Navegación de App Pasos
+# Navegación de HybridPace
 
 ## BottomNavigationBar (4 tabs)
 

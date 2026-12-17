@@ -1,8 +1,8 @@
 # Panel de escritorio (organizadores, coaches y clubes)
 
-App Pasos no tiene una app de escritorio aparte: es **la misma app Flutter**
+HybridPace no tiene una app de escritorio aparte: es **la misma app Flutter**
 con un layout de escritorio que se activa en pantallas anchas. Se usa desde el
-navegador de la PC, se instala como **PWA** ("Instalar App Pasos" en Chrome o
+navegador de la PC, se instala como **PWA** ("Instalar HybridPace" en Chrome o
 Edge) o se compila como `.exe` de Windows. Mismo backend, mismo login y mismos
 datos que el celular.
 
@@ -368,7 +368,7 @@ Variables de entorno del backend (Render → Environment):
 |---|---|
 | `BREVO_API_KEY` **o** `RESEND_API_KEY` | Clave del proveedor (sin ella no se envían correos) |
 | `EMAIL_FROM` | Remitente verificado en el proveedor, ej. `inscripciones@tudominio.pe` |
-| `EMAIL_FROM_NAME` | Nombre visible (por defecto "App Pasos") |
+| `EMAIL_FROM_NAME` | Nombre visible (por defecto "HybridPace") |
 | `EMAIL_PROVIDER` | `brevo` o `resend` (opcional: se deduce de la clave) |
 | `PUBLIC_BASE_URL` | URL pública del backend para los enlaces, ej. `https://app-pasos-za8s.onrender.com` (si falta, se usa la del request) |
 
@@ -394,7 +394,7 @@ página del inscrito (la URL `/e/:slug/r/:código`; el backend toma el código d
 final) y marca la llegada / entrega de kit. En escritorio sigue el campo de
 texto (teclado o lector QR USB).
 
-### Probar en un Android real (pendiente, necesita el celular)
+### Probar en un Android real (hecho, dic. 2026)
 
 ```bash
 cd app_pasos
@@ -568,7 +568,7 @@ flutter build web --release --dart-define=BACKEND_URL=https://app-pasos-za8s.onr
 | S3 | Fase 2 | Eventos con inscripción pública, Yape/Plin, dorsales, check-in | ✅ |
 | S4 | Fase 3 | Mapa en vivo del club, dashboard, comparar carreras | ✅ |
 | S5 | Fase 4 | Importación con IA, grupos, plan del grupo, panel del coach | ✅ |
-| S6 | Cerrar pendientes 1–3 | Recordatorio push antes de la salida, lector QR con cámara, resultados/tiempos del evento, correo de confirmación, prueba de "Llegué" en Android | ✅ (falta probar en un Android real) |
+| S6 | Cerrar pendientes 1–3 | Recordatorio push antes de la salida, lector QR con cámara, resultados/tiempos del evento, correo de confirmación, prueba de "Llegué" en Android | ✅ (probado en un Android real) |
 | S7 | Coach 2 | Comentarios del coach por sesión, plantillas de plan reutilizables, ritmos por atleta, reporte del grupo (PDF/Excel), marcar sesiones con Strava/GPX de la bitácora | ✅ |
 | S8 | Fase 5 (a) | Registro de peso y medidas, tendencia, objetivo; vista para el coach (opt-in) — ver `docs/BODY.md` | ✅ |
 | S9 | Fase 5 (b) | Nutrición: comidas/hidratación por día, plan de carrera (carga de carbohidratos, geles), con el mismo flujo del prompt — ver `docs/NUTRITION.md` | ✅ |

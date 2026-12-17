@@ -147,7 +147,7 @@ class _WeeklyCheckinScreenState extends State<WeeklyCheckinScreen> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
               children: [
                 Row(children: [
-                  IconButton(onPressed: () => _moveWeek(-1), icon: const Icon(Icons.chevron_left)),
+                  IconButton(tooltip: 'Semana anterior', onPressed: () => _moveWeek(-1), icon: const Icon(Icons.chevron_left)),
                   Expanded(
                     child: Text(
                       'Semana del ${fmtDay(weekDate)} al ${fmtDay(weekDate.add(const Duration(days: 6)))}',
@@ -155,7 +155,7 @@ class _WeeklyCheckinScreenState extends State<WeeklyCheckinScreen> {
                       style: AppTheme.titleMedium,
                     ),
                   ),
-                  IconButton(onPressed: canNext ? () => _moveWeek(1) : null, icon: const Icon(Icons.chevron_right)),
+                  IconButton(tooltip: 'Semana siguiente', onPressed: canNext ? () => _moveWeek(1) : null, icon: const Icon(Icons.chevron_right)),
                 ]),
                 if (d['hasProfile'] == false)
                   RfCard(
@@ -191,7 +191,7 @@ class _WeeklyCheckinScreenState extends State<WeeklyCheckinScreen> {
                     leading: Text(e['kind'] == 'trail' ? '⛰️' : '🏁', style: const TextStyle(fontSize: 22)),
                     title: Text('${e['name']} · ${e['km'] ?? '—'} km'),
                     subtitle: Text(fmtDay(e['date'])),
-                    trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => setState(() => _events.remove(e))),
+                    trailing: IconButton(tooltip: 'Quitar', icon: const Icon(Icons.delete_outline), onPressed: () => setState(() => _events.remove(e))),
                   ),
                 OutlinedButton.icon(onPressed: _addEvent, icon: const Icon(Icons.add), label: const Text('Agregar carrera o evento')),
                 const SizedBox(height: 12),

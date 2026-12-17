@@ -165,7 +165,7 @@ class _WorkoutTimerState extends State<WorkoutTimer> {
                           : _running
                               ? AppTheme.darkGrey
                               : AppTheme.primary,
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.4,
                     ),

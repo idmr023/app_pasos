@@ -1,4 +1,4 @@
-# Arquitectura de App Pasos
+# Arquitectura de HybridPace
 
 ## Stack Tecnológico
 

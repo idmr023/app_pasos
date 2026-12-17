@@ -1,4 +1,4 @@
-# App Pasos
+# HybridPace
 
 Competencias de pasos entre amigos + gimnasio con rutinas y temporizador.
 

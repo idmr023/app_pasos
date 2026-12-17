@@ -88,7 +88,7 @@ void main() {
       expect(find.byType(AutofillGroup), findsOneWidget);
       final h = hints(tester);
       expect(h, contains(contains(AutofillHints.newUsername)));
-      expect(h.where((x) => x?.contains(AutofillHints.newPassword) ?? false).length, 2);
+      expect(h.where((x) => x?.contains(AutofillHints.newPassword) ?? false).length, 1);
     });
   });
 }

@@ -397,7 +397,7 @@ class _ProgressChart extends StatelessWidget {
         if (w['doneCumKm'] != null) FlSpot((w['index'] as num).toDouble(), (w['doneCumKm'] as num).toDouble()),
     ];
     final maxY = [...planned, ...done].map((s) => s.y).fold<double>(1, (a, b) => b > a ? b : a) * 1.1;
-    const axis = TextStyle(color: AppTheme.grey, fontSize: 10);
+    const axis = TextStyle(color: AppTheme.grey, fontSize: 11);
     return RfCard(
       padding: const EdgeInsets.fromLTRB(8, 12, 16, 8),
       child: Column(

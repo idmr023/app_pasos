@@ -55,9 +55,9 @@ Editor de visualización de rutas GPS importadas (GPX/TCX de Strava, Garmin, Cor
 2. **Importar** → `RouteImportScreen`: elegir archivo, parsear, configurar título/tipo, guardar.
 3. **Tocar una ruta** → `RouteShareScreen`: card preview (aspect 0.75) + panel de personalización + guardar diseño.
 
-## Share Aura v4 — Portadas (implementado)
+## Estudio (antes Share Aura) — Portadas (implementado)
 
-Entrada: `RouteDetailScreen` → botón Share Aura → `ShareAuraScreen(routeId)` (grilla con todos los moldes) → tocar uno abre `CoverEditorScreen` en esa plantilla.
+Entrada: `RouteDetailScreen` → botón «Estudio · crear diseños» → `ShareAuraScreen(routeId)` carga mapa y textura y muestra la galería de `CoverEditorScreen` (todos los diseños a la vez; tocar uno abre Descargar / Compartir / Editar).
 
 ### Plantillas (`TemplateType` en `lib/models/route_card_template.dart`)
 - **Clásicas** (5): Cartógrafo, Diario, Timeline (pintadas por `AuraCardPainter`), Distancia Rey, Cyber HUD (widgets en `aura_card_builder.dart`).
@@ -87,7 +87,7 @@ Entrada: `RouteDetailScreen` → botón Share Aura → `ShareAuraScreen(routeId)
 
 ### Editor (`lib/screens/share_aura/cover_editor_screen.dart`)
 - Carrusel `PageView` (viewportFraction 0.72) con escala/opacidad animadas según la página; `AnimatedSwitcher` para nombre/subtítulo; `TemplateSelector` (`lib/widgets/template_selector.dart`) sincronizado con auto-scroll.
-- Exporta: `RepaintBoundary` por página → `toImage(pixelRatio: 1080 / ancho)` → PNG 1080×1920. Compartir con `share_plus` (`Share.shareXFiles`), guardar con `gal` (álbum "App Pasos"); en web "Guardar" usa compartir/descarga.
+- Exporta: `RepaintBoundary` por página → `toImage(pixelRatio: 1080 / ancho)` → PNG 1080×1920. Compartir con `share_plus` (`Share.shareXFiles`), guardar con `gal` (álbum "HybridPace"); en web "Guardar" usa compartir/descarga.
 - Si `AuraData.routeTexture` es null y hay coordenadas, genera la textura de Distancia Rey en `initState`.
 
 ### Abrir desde una carrera en vivo (tracking)

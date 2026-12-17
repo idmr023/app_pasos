@@ -402,7 +402,7 @@ class _RunCompareScreenState extends State<RunCompareScreen> {
       sideTitles: SideTitles(
         showTitles: true,
         reservedSize: leftReserved ?? 44,
-        getTitlesWidget: (v, m) => v == m.max || v == m.min ? const SizedBox.shrink() : Text(left(v), style: AppTheme.mono(size: 10, color: AppTheme.grey)),
+        getTitlesWidget: (v, m) => v == m.max || v == m.min ? const SizedBox.shrink() : Text(left(v), style: AppTheme.mono(size: 11, color: AppTheme.grey)),
       ),
     ),
     bottomTitles: AxisTitles(
@@ -412,7 +412,7 @@ class _RunCompareScreenState extends State<RunCompareScreen> {
         interval: kmInterval(maxKm),
         // Solo km enteros: el primer valor del eje puede ser 0,1 y se encimaba con "1 km".
         getTitlesWidget:
-            (v, m) => v == m.max || v % 1 != 0 ? const SizedBox.shrink() : Text('${v.toInt()} km', style: AppTheme.mono(size: 10, color: AppTheme.grey)),
+            (v, m) => v == m.max || v % 1 != 0 ? const SizedBox.shrink() : Text('${v.toInt()} km', style: AppTheme.mono(size: 11, color: AppTheme.grey)),
       ),
     ),
   );
@@ -535,7 +535,7 @@ class _RunCompareScreenState extends State<RunCompareScreen> {
           children: [
             TextSpan(text: fmtSec(pace), style: AppTheme.mono(size: 13, color: best ? AppTheme.tertiary : AppTheme.white, weight: best ? FontWeight.w700 : FontWeight.w500)),
             if (vs != null && s['partial'] != true)
-              TextSpan(text: '  ${fmtGap(sec - vs)}', style: AppTheme.mono(size: 10, color: sec - vs > 0 ? AppTheme.error : AppTheme.tertiary)),
+              TextSpan(text: '  ${fmtGap(sec - vs)}', style: AppTheme.mono(size: 11, color: sec - vs > 0 ? AppTheme.error : AppTheme.tertiary)),
           ],
         ),
       );

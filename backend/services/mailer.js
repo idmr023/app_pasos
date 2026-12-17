@@ -7,7 +7,7 @@
 //   BREVO_API_KEY    clave de Brevo (300 correos/día gratis; basta verificar el remitente)
 //   RESEND_API_KEY   clave de Resend (necesita un dominio verificado)
 //   EMAIL_FROM       remitente verificado, p. ej. inscripciones@tudominio.pe
-//   EMAIL_FROM_NAME  nombre del remitente (por defecto "App Pasos")
+//   EMAIL_FROM_NAME  nombre del remitente (por defecto "HybridPace")
 // Ver docs/PANEL.md (Sprint 6).
 
 const TIMEOUT_MS = 8000;
@@ -15,7 +15,7 @@ const TIMEOUT_MS = 8000;
 function config(env = process.env) {
   const provider = (env.EMAIL_PROVIDER || (env.BREVO_API_KEY ? 'brevo' : env.RESEND_API_KEY ? 'resend' : '')).toLowerCase();
   const key = provider === 'brevo' ? env.BREVO_API_KEY : provider === 'resend' ? env.RESEND_API_KEY : '';
-  return { provider, key, from: env.EMAIL_FROM || '', fromName: env.EMAIL_FROM_NAME || 'App Pasos' };
+  return { provider, key, from: env.EMAIL_FROM || '', fromName: env.EMAIL_FROM_NAME || 'HybridPace' };
 }
 
 function isEmailEnabled(env = process.env) {

@@ -88,7 +88,7 @@ const PROMPT_EXAMPLE = {
 function buildPrompt({ only = null, today = new Date().toISOString().slice(0, 10) } = {}) {
   const parts = only && PROMPT_PARTS[only] ? [only] : ['plan', 'gym', 'runs', 'nutrition'];
   const what = { plan: 'plan de carrera', gym: 'rutina de gimnasio', runs: 'rutinas de correr, bici o natación', nutrition: 'plan de comidas' };
-  return `Convierte mi entrenamiento al formato JSON de la app Pasos. Responde SOLO con el JSON, sin explicaciones ni texto antes o después.
+  return `Convierte mi entrenamiento al formato JSON de la app HybridPace. Responde SOLO con el JSON, sin explicaciones ni texto antes o después.
 
 Reglas:
 - Hoy es ${today}. Fechas en formato AAAA-MM-DD; si mi ${what[parts[0]]} dice "semana 1, lunes" y no trae fechas, empieza el próximo lunes.

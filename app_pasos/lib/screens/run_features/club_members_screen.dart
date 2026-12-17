@@ -28,7 +28,7 @@ class ClubRoleBadge extends StatelessWidget {
       ),
       child: Text(
         clubRoleLabel(role),
-        style: AppTheme.mono(size: 10, weight: FontWeight.w700, color: accent ? AppTheme.primary : AppTheme.grey),
+        style: AppTheme.mono(size: 12, weight: FontWeight.w700, color: accent ? AppTheme.primary : AppTheme.grey),
       ),
     );
   }

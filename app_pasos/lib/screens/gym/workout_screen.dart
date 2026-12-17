@@ -853,7 +853,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   static const double _colSet = 40, _colWeight = 76, _colReps = 64, _colCheck = 48;
 
   Widget _buildTableHeader(_ExState it) {
-    final style = AppTheme.labelLarge.copyWith(fontSize: 10);
+    final style = AppTheme.labelLarge.copyWith(fontSize: 11);
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
       child: Row(children: [
@@ -1205,7 +1205,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
           InkWell(
             onTap: () => setState(() => howOpen ? _howToOpen.remove(it) : _howToOpen.add(it)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('CÓMO SE HACE', style: AppTheme.labelLarge.copyWith(fontSize: 10, color: AppTheme.secondary)),
+              Text('CÓMO SE HACE', style: AppTheme.labelLarge.copyWith(fontSize: 11, color: AppTheme.secondary)),
               const SizedBox(height: 2),
               Text(howTo, style: AppTheme.bodyMedium, maxLines: howOpen ? null : 3, overflow: howOpen ? null : TextOverflow.ellipsis),
               Text(howOpen ? 'Ver menos' : 'Ver más', style: AppTheme.bodySmall.copyWith(color: AppTheme.secondary)),
@@ -1457,7 +1457,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('LO QUE VIENE', style: AppTheme.labelLarge.copyWith(fontSize: 10, color: AppTheme.secondary)),
+                  Text('LO QUE VIENE', style: AppTheme.labelLarge.copyWith(fontSize: 11, color: AppTheme.secondary)),
                   Text(next.$1.ex.exerciseName, style: AppTheme.titleMedium, overflow: TextOverflow.ellipsis),
                   Text(nextLine(), style: AppTheme.mono(size: 12, color: AppTheme.grey)),
                 ]),
@@ -1493,7 +1493,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
             child: Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('DESCANSO', style: AppTheme.labelLarge.copyWith(fontSize: 10)),
+                  Text('DESCANSO', style: AppTheme.labelLarge.copyWith(fontSize: 11)),
                   Text(txt, style: AppTheme.counterMedium.copyWith(color: AppTheme.primary)),
                   if (_restLabel.isNotEmpty)
                     Text('Luego: $_restLabel', style: AppTheme.bodySmall, overflow: TextOverflow.ellipsis),
@@ -1569,7 +1569,7 @@ class _Stepper extends StatelessWidget {
           ),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(label, style: AppTheme.labelLarge.copyWith(fontSize: 10)),
+      Text(label, style: AppTheme.labelLarge.copyWith(fontSize: 11)),
       const SizedBox(height: 4),
       Row(children: [
         btn(Icons.remove, 'Menos $label'.toLowerCase(), onMinus),

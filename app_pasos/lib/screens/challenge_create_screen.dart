@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
+import '../config/api.dart';
 import '../config/theme.dart';
+import '../models/challenge.dart';
 import '../providers/challenge_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../widgets/glass_card.dart';
@@ -91,6 +94,16 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
     );
   }
 
+  void _shareInvite(Challenge c) {
+    final web = ApiConfig.webUrl;
+    Share.share(
+      '¡Te reto a caminar más que yo durante ${c.duration} días en HybridPace! 👟\n'
+      '${c.hasWager ? 'Apostamos ${formatPasos(c.wager)} pasos cada uno.\n' : ''}'
+      'En Inicio toca «Unirme» y escribe este código: ${c.code}'
+      '${web != null ? '\n$web' : ''}',
+    );
+  }
+
   Widget _buildChallengeCreated(ChallengeProvider challengeProvider) {
     final challenge = challengeProvider.currentChallenge!;
     return Center(
@@ -141,12 +154,19 @@ class _ChallengeCreateScreenState extends State<ChallengeCreateScreen> {
             ),
             const SizedBox(height: 32),
             NeonButton(
-              label: 'Ir al reto',
-              icon: Icons.arrow_forward,
+              label: 'Invitar a un amigo',
+              icon: Icons.share,
               color: AppTheme.primary,
-              onPressed: () {
-                Navigator.pushReplacementNamed(context, '/challenge-room', arguments: challenge.id);
-              },
+              onPressed: () => _shareInvite(challenge),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.pushReplacementNamed(context, '/challenge-room', arguments: challenge.id),
+                icon: const Icon(Icons.arrow_forward),
+                label: const Text('Ir al reto'),
+              ),
             ),
           ],
         ),

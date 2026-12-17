@@ -39,7 +39,7 @@ class MapTileCache {
   static const satelliteAttribution = 'Imágenes © Esri, Maxar, Earthstar Geographics';
 
   static String get urlTemplate => kIsWeb ? _esriTemplate : _osmTemplate;
-  static const userAgentPackageName = 'com.apppasos.app_pasos';
+  static const userAgentPackageName = 'com.hybridpace.app';
   static String get attribution => kIsWeb
       ? 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors'
       : '© OpenStreetMap contributors';

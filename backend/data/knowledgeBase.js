@@ -27,7 +27,7 @@ module.exports = [
 
 - **Ritmo más bajo = más rápido** (5:00 es más rápido que 6:30).
 - Para pasar a km/h: \`60 ÷ ritmo\`. Ej.: 6:00 → 10 km/h.
-- En App Pasos el tracking muestra solo ritmo, que es lo que usan los corredores.
+- En HybridPace el tracking muestra solo ritmo, que es lo que usan los corredores.
 
 Tip: pregúntame *"¿a qué ritmo hago 10 km en 55 min?"* y te lo calculo.`,
   },
@@ -396,7 +396,7 @@ Lo ves en el workout como **"Objetivo de hoy"** y **"Próxima sesión"**.`,
 - **1 km ≈ 1.300 pasos** caminando (depende de tu altura) y ~100 pasos por minuto a paso normal.
 - Truco: suma caminatas cortas de 10 min después de cada comida.
 
-En App Pasos tus pasos son **moneda** del monedero y cuentan en tus **retos**: pregúntame *"¿cuántos pasos llevo hoy?"*.`,
+En HybridPace tus pasos son **moneda** del monedero y cuentan en tus **retos**: pregúntame *"¿cuántos pasos llevo hoy?"*.`,
   },
   {
     id: 'imc',
@@ -454,7 +454,7 @@ Consejo: activa "sin restricción de batería" cuando la app lo pida para que el
 - Ajusta la **exageración del relieve** para que los desniveles se noten.
 - **Historia 9:16**: imagen lista para Instagram/WhatsApp con km, tiempo, ritmo y desnivel.
 - **Sticker**: fondo transparente para pegar sobre tu propia foto.
-- **Guardar** la deja en tu galería (álbum *App Pasos*).`,
+- **Guardar** la deja en tu galería (álbum *HybridPace*).`,
   },
   {
     id: 'app-eliminar-carrera',

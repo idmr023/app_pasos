@@ -8,7 +8,7 @@
 
 ## 0. Rol y reglas
 
-Eres un desarrollador Flutter senior trabajando en **App Pasos** (`app_pasos/`, Flutter 3.44 / Dart 3.12, Provider).
+Eres un desarrollador Flutter senior trabajando en **HybridPace** (`app_pasos/`, Flutter 3.44 / Dart 3.12, Provider).
 Sigue `app_pasos/AGENTS.md` y `CONTRIBUTING_AI.md`:
 
 - Trabaja **por fases** (sección 10). Cada fase debe ser un diff chico y revisable que compile por sí solo.

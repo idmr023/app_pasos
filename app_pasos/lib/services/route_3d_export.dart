@@ -70,7 +70,7 @@ Future<Uint8List> renderRoute3DImage({
 
   // ── Encabezado ──
   final top = story ? 150.0 : 40.0;
-  _text(canvas, 'APP PASOS · RECORRIDO 3D', Offset(w / 2, top), 30, const Color(0xFFFF8A5B), weight: FontWeight.w800, letter: 4);
+  _text(canvas, 'HybridPace · RECORRIDO 3D', Offset(w / 2, top), 30, const Color(0xFFFF8A5B), weight: FontWeight.w800, letter: 4);
   _text(canvas, stats.title, Offset(w / 2, top + 52), story ? 62 : 54, Colors.white, weight: FontWeight.w900, maxWidth: w - 120);
   if (stats.date != null) {
     _text(canvas, _dateLabel(stats.date!), Offset(w / 2, top + (story ? 140 : 128)), 32, Colors.white70);

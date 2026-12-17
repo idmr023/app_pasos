@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>App Pasos - Seguimiento en vivo</title>
+  <title>HybridPace - Seguimiento en vivo</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     * { box-sizing: border-box; }
@@ -671,7 +671,7 @@
           setPlanned(data.session.plannedRoute);
           if (route.length) moveMarker();
         }
-        if (data?.session?.title) document.title = data.session.title + ' · App Pasos';
+        if (data?.session?.title) document.title = data.session.title + ' · HybridPace';
         if (data?.session && data.session.status !== 'active') {
           await historyReady;
           markEnded(data.session.totalDistance);
@@ -1303,7 +1303,7 @@
       halo.addColorStop(0, 'rgba(255,107,53,.28)'); halo.addColorStop(1, 'rgba(255,107,53,0)');
       ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#ff8a5b'; ctx.font = '800 30px system-ui'; ctx.fillText('APP PASOS · RECORRIDO 3D', W / 2, 180);
+      ctx.fillStyle = '#ff8a5b'; ctx.font = '800 30px system-ui'; ctx.fillText('HybridPace · RECORRIDO 3D', W / 2, 180);
       ctx.fillStyle = '#fff'; ctx.font = '900 60px system-ui';
       ctx.fillText(runTitle(), W / 2, 260, W - 120);
       if (info.startedAt) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '32px system-ui'; ctx.fillText(new Date(info.startedAt).toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' }), W / 2, 320); }
@@ -1423,7 +1423,7 @@
 
         ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#ff8a5b'; ctx.font = '800 22px system-ui'; ctx.fillText('APP PASOS · RECORRIDO 3D', W / 2, 92);
+        ctx.fillStyle = '#ff8a5b'; ctx.font = '800 22px system-ui'; ctx.fillText('HybridPace · RECORRIDO 3D', W / 2, 92);
         ctx.fillStyle = '#fff'; ctx.font = '900 42px system-ui'; ctx.fillText(title, W / 2, 148, W - 60);
         if (info.startedAt) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '24px system-ui'; ctx.fillText(new Date(info.startedAt).toLocaleDateString('es-PE', { dateStyle: 'medium' }), W / 2, 188); }
         ctx.drawImage(renderer.domElement, 0, 220, W, SCENE_H);

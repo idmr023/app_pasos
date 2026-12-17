@@ -186,7 +186,7 @@ class _PowerUpButton extends StatelessWidget {
             Text(
               type.label,
               style: TextStyle(
-                fontSize: 9,
+                fontSize: 11,
                 color: ready ? Colors.white70 : Colors.white30,
                 fontWeight: FontWeight.w600,
               ),

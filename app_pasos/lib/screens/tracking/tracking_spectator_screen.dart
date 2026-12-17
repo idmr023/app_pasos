@@ -781,7 +781,7 @@ class _TrackingSpectatorScreenState extends State<TrackingSpectatorScreen> {
           label,
           style: const TextStyle(
             color: Colors.white54,
-            fontSize: 10,
+            fontSize: 11,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.5,
           ),

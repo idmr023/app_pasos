@@ -48,7 +48,14 @@ class DesktopSideNav extends StatelessWidget {
                   child: const Icon(Icons.directions_run, size: 18, color: Colors.white),
                 ),
                 const SizedBox(width: 10),
-                Text('App Pasos', style: AppTheme.titleLarge),
+                // Se achica si no entra en el ancho del menú (nunca desborda).
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text('HybridPace', style: AppTheme.titleLarge, maxLines: 1),
+                  ),
+                ),
               ],
             ),
           ),

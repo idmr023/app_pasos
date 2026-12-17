@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.apppasos" "\0"
-            VALUE "FileDescription", "app_pasos" "\0"
+            VALUE "CompanyName", "HybridPace" "\0"
+            VALUE "FileDescription", "HybridPace" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "app_pasos" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.apppasos. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 HybridPace. All rights reserved." "\0"
             VALUE "OriginalFilename", "app_pasos.exe" "\0"
-            VALUE "ProductName", "app_pasos" "\0"
+            VALUE "ProductName", "HybridPace" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

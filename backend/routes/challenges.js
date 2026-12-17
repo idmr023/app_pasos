@@ -5,6 +5,8 @@ const StepEntry = require('../models/StepEntry');
 const User = require('../models/User');
 const wallet = require('../services/walletService');
 
+const { winnerOf } = require('../utils/challengeWinner');
+
 const router = express.Router();
 
 // Preserva el saldo ganado antes de borrar StepEntry (ver docs/WALLET.md).
@@ -202,13 +204,13 @@ router.get('/', auth, async (req, res) => {
     if (finishedIds.length > 0) {
       const winnerData = await StepEntry.aggregate([
         { $match: { challenge: { $in: finishedIds } } },
-        { $group: { _id: { challenge: '$challenge', user: '$user' }, total: { $sum: '$steps' } } },
-        { $sort: { total: -1 } },
-        { $group: { _id: '$_id.challenge', winner: { $first: '$_id.user' } } }
+        { $group: { _id: { challenge: '$challenge', user: '$user' }, total: { $sum: '$steps' } } }
       ]);
-      for (const w of winnerData) {
-        winnerMap[w._id.toString()] = w.winner.toString();
+      const totals = {};
+      for (const { _id, total } of winnerData) {
+        (totals[_id.challenge.toString()] ||= {})[_id.user.toString()] = total;
       }
+      for (const [id, byUser] of Object.entries(totals)) winnerMap[id] = winnerOf(byUser);
     }
 
     const enriched = challenges.map(c => {
@@ -267,9 +269,7 @@ router.get('/:id', auth, async (req, res) => {
       for (const e of allEntries) {
         totals[e.user._id.toString()] = (totals[e.user._id.toString()] || 0) + e.steps;
       }
-      if (Object.keys(totals).length > 0) {
-        winner = Object.entries(totals).sort((a, b) => b[1] - a[1])[0][0];
-      }
+      winner = winnerOf(totals);
     }
 
     res.json({ challenge: challenge.toObject(), entries: allEntries, monthEntries, winner });

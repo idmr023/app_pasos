@@ -111,7 +111,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
         children: [
-          IconButton(
+          IconButton(tooltip: 'Volver',
             icon: const Icon(Icons.arrow_back, color: Colors.white70),
             onPressed: () => Navigator.pop(context),
           ),
@@ -286,7 +286,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                               padding: const EdgeInsets.only(top: 4),
                               child: Text(
                                 day.substring(3),
-                                style: TextStyle(color: AppTheme.darkGrey, fontSize: 9, fontWeight: FontWeight.w600),
+                                style: TextStyle(color: AppTheme.darkGrey, fontSize: 11, fontWeight: FontWeight.w600),
                               ),
                             );
                           },
@@ -302,7 +302,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                               padding: const EdgeInsets.only(right: 4),
                               child: Text(
                                 '${(value / 1000).toInt()}K',
-                                style: TextStyle(color: AppTheme.darkGrey, fontSize: 10, fontWeight: FontWeight.w600),
+                                style: TextStyle(color: AppTheme.darkGrey, fontSize: 11, fontWeight: FontWeight.w600),
                               ),
                             );
                           },
@@ -384,7 +384,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                 'DISTANCIA',
                                 style: TextStyle(
                                   color: AppTheme.darkGrey,
-                                  fontSize: 10,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                   letterSpacing: 0.4,
                                 ),
@@ -428,7 +428,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                 'RITMO',
                                 style: TextStyle(
                                   color: AppTheme.darkGrey,
-                                  fontSize: 10,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                   letterSpacing: 0.4,
                                 ),
@@ -472,7 +472,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                 'ELEVACIÓN',
                                 style: TextStyle(
                                   color: AppTheme.darkGrey,
-                                  fontSize: 10,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                   letterSpacing: 0.4,
                                 ),

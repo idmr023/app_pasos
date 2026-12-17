@@ -138,12 +138,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  Future<void> _logout() async {
-    await context.read<AuthProvider>().logout();
-    if (!mounted) return;
-    Navigator.pushReplacementNamed(context, '/login');
-  }
-
   Future<void> _showChangePasswordDialog() async {
     final currentCtrl = TextEditingController();
     final newCtrl = TextEditingController();
@@ -379,20 +373,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text('PERFIL', style: AppTheme.titleLarge.copyWith(letterSpacing: 0.4)),
-        Row(
-          children: [
-            IconButton(
-              tooltip: 'Cambiar contraseña',
-              icon: const Icon(Icons.lock_outline, color: AppTheme.darkGrey),
-              onPressed: _showChangePasswordDialog,
-            ),
-            IconButton(
-              tooltip: 'Cerrar sesión',
-              icon: const Icon(Icons.logout, color: AppTheme.darkGrey),
-              onPressed: _logout,
-            ),
-          ],
+        IconButton(
+          tooltip: 'Volver',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.maybePop(context),
+        ),
+        Expanded(child: Text('Editar perfil', style: AppTheme.titleLarge)),
+        IconButton(
+          tooltip: 'Cambiar contraseña',
+          icon: const Icon(Icons.lock_outline, color: AppTheme.darkGrey),
+          onPressed: _showChangePasswordDialog,
         ),
       ],
     );
@@ -594,7 +584,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                         ),
-                        child: const Text('RECLAMAR', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+                        child: const Text('RECLAMAR', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                       ),
                     ),
                   if (claimed)
@@ -836,7 +826,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     children: [
                       Icon(a['icon'] as IconData, size: 28, color: isSelected ? AppTheme.primary : AppTheme.darkGrey),
                       const SizedBox(height: 4),
-                      Text(a['label'] as String, style: TextStyle(fontSize: 9, color: isSelected ? AppTheme.primary : AppTheme.darkGrey, fontWeight: FontWeight.w600)),
+                      Text(a['label'] as String, style: TextStyle(fontSize: 12, color: isSelected ? AppTheme.primary : AppTheme.darkGrey, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),

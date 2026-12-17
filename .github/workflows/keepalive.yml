@@ -1,0 +1,31 @@
+# Mantiene despierto el backend de Render (plan gratis: se duerme tras 15 min
+# sin peticiones). Hace GET /api/health cada 10 minutos.
+#
+# Ojo: GitHub no garantiza la hora exacta de los cron (puede atrasarse varios
+# minutos en horas de mucha carga) y desactiva los workflows programados tras
+# 60 días sin actividad en el repo. Si el backend se sigue durmiendo, sumar un
+# monitor externo (cron-job.org o UptimeRobot) a la misma URL.
+name: Keepalive backend
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: GET /api/health
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 70 \
+              https://app-pasos-za8s.onrender.com/api/health) || code=000
+            echo "Intento $i: HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 10
+          done
+          echo "::warning::El backend no respondió 200 a /api/health"

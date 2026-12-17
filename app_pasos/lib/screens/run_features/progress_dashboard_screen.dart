@@ -139,7 +139,7 @@ class _RecordsRow extends StatelessWidget {
       );
       await Share.shareXFiles(
         [XFile.fromData(bytes, mimeType: 'image/png', name: 'record_${r['label']}.png')],
-        text: 'Mi récord en ${r['label']}: ${fmtSec(sec)} 🏅 #AppPasos',
+        text: 'Mi récord en ${r['label']}: ${fmtSec(sec)} 🏅 #HybridPace',
       );
     } catch (e) {
       if (context.mounted) rfSnack(context, 'No se pudo compartir');
@@ -222,7 +222,7 @@ FlTitlesData _titles({required Widget Function(double, TitleMeta) bottom, bool l
         sideTitles: SideTitles(
           showTitles: left,
           reservedSize: 34,
-          getTitlesWidget: (v, m) => Text(m.formattedValue, style: const TextStyle(fontSize: 10, color: AppTheme.grey)),
+          getTitlesWidget: (v, m) => Text(m.formattedValue, style: const TextStyle(fontSize: 11, color: AppTheme.grey)),
         ),
       ),
       bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 22, getTitlesWidget: bottom)),
@@ -230,7 +230,7 @@ FlTitlesData _titles({required Widget Function(double, TitleMeta) bottom, bool l
 
 Widget _small(String s) => Padding(
       padding: const EdgeInsets.only(top: 4),
-      child: Text(s, style: const TextStyle(fontSize: 10, color: AppTheme.grey)),
+      child: Text(s, style: const TextStyle(fontSize: 11, color: AppTheme.grey)),
     );
 
 class _WeeklyChart extends StatelessWidget {
@@ -301,7 +301,7 @@ class _PaceChart extends StatelessWidget {
                 sideTitles: SideTitles(
                   showTitles: true,
                   reservedSize: 40,
-                  getTitlesWidget: (v, _) => Text(fmtSec(v * 60), style: const TextStyle(fontSize: 10, color: AppTheme.grey)),
+                  getTitlesWidget: (v, _) => Text(fmtSec(v * 60), style: const TextStyle(fontSize: 11, color: AppTheme.grey)),
                 ),
               ),
             ),

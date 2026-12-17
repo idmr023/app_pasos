@@ -555,7 +555,7 @@ class _ExercisePickerState extends State<_ExercisePicker> {
               decoration: InputDecoration(
                 hintText: 'Buscar en el catálogo (ej. «curl martillo»)',
                 prefixIcon: const Icon(Icons.search),
-                suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward), onPressed: _run),
+                suffixIcon: IconButton(tooltip: 'Buscar', icon: const Icon(Icons.arrow_forward), onPressed: _run),
                 border: const OutlineInputBorder(),
                 isDense: true,
               ),

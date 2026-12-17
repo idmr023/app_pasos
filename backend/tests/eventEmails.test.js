@@ -43,13 +43,13 @@ test('mailer: apagado sin clave; Brevo y Resend arman su petición', async () =>
   assert.deepEqual(await sendEmail({ to: 'a@b.pe', subject: 'x', html: '', text: '' }, { env: {} }), { sent: false, reason: 'disabled' });
   const env = { BREVO_API_KEY: 'k', EMAIL_FROM: 'hola@pasos.pe' };
   assert.equal(isEmailEnabled(env), true);
-  const b = buildRequest({ to: 'a@b.pe', subject: 'S', html: '<p>h</p>', text: 't' }, { provider: 'brevo', key: 'k', from: 'hola@pasos.pe', fromName: 'App Pasos' });
+  const b = buildRequest({ to: 'a@b.pe', subject: 'S', html: '<p>h</p>', text: 't' }, { provider: 'brevo', key: 'k', from: 'hola@pasos.pe', fromName: 'HybridPace' });
   assert.equal(b.url, 'https://api.brevo.com/v3/smtp/email');
   assert.equal(b.headers['api-key'], 'k');
   assert.deepEqual(b.body.to, [{ email: 'a@b.pe' }]);
-  const r = buildRequest({ to: 'a@b.pe', subject: 'S', html: '', text: '' }, { provider: 'resend', key: 'k', from: 'hola@pasos.pe', fromName: 'App Pasos' });
+  const r = buildRequest({ to: 'a@b.pe', subject: 'S', html: '', text: '' }, { provider: 'resend', key: 'k', from: 'hola@pasos.pe', fromName: 'HybridPace' });
   assert.equal(r.headers.authorization, 'Bearer k');
-  assert.equal(r.body.from, 'App Pasos <hola@pasos.pe>');
+  assert.equal(r.body.from, 'HybridPace <hola@pasos.pe>');
   // Envío con fetch simulado: ok, error HTTP y dirección inválida.
   let seen = null;
   const ok = await sendEmail({ to: 'a@b.pe', subject: 'S', html: 'h', text: 't' }, { env, fetchImpl: async (u, o) => { seen = { u, o }; return { ok: true, status: 201 }; } });

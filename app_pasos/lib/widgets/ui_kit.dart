@@ -174,7 +174,7 @@ class StatBlock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label.toUpperCase(), style: AppTheme.labelLarge.copyWith(fontSize: 10)),
+        Text(label.toUpperCase(), style: AppTheme.labelLarge.copyWith(fontSize: 11)),
         const SizedBox(height: 4),
         Text.rich(
           TextSpan(children: [

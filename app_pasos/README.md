@@ -1,4 +1,4 @@
-# App Pasos 🏃💪
+# HybridPace 🏃💪
 
 App móvil para competencias de pasos entre amigos + gimnasio con rutinas, temporizador real y coach IA.
 

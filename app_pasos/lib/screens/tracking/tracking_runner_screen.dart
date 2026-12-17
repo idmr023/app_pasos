@@ -425,6 +425,8 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
                           duration: elapsed,
                           pace: avgPace > 0 ? _formatPace(avgPace) : null,
                           routePoints: routePoints,
+                          routeTimes: routeTimes,
+                          cheers: cheers,
                           title: cheersTitle ?? 'Carrera en vivo',
                           date: DateTime.now(),
                         ),
@@ -1015,7 +1017,7 @@ class _TrackingRunnerScreenState extends State<TrackingRunnerScreen> {
             label,
             style: const TextStyle(
               color: Colors.white54,
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.5,
             ),

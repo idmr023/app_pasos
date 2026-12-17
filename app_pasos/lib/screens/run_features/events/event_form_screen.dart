@@ -328,7 +328,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
       trailing:
           _closes == null
               ? const Icon(Icons.edit_calendar)
-              : IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _closes = null)),
+              : IconButton(tooltip: 'Quitar fecha de cierre', icon: const Icon(Icons.close), onPressed: () => setState(() => _closes = null)),
       onTap: () async {
         final d = await _pickDateTime(_closes ?? _date.subtract(const Duration(days: 3)));
         if (d != null) setState(() => _closes = d);

@@ -183,7 +183,7 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
                 sideTitles: SideTitles(
                   showTitles: true,
                   reservedSize: 36,
-                  getTitlesWidget: (v, m) => v == m.max ? const SizedBox.shrink() : Text('${v.round()}', style: AppTheme.mono(size: 10, color: AppTheme.grey)),
+                  getTitlesWidget: (v, m) => v == m.max ? const SizedBox.shrink() : Text('${v.round()}', style: AppTheme.mono(size: 11, color: AppTheme.grey)),
                 ),
               ),
               bottomTitles: AxisTitles(
@@ -194,7 +194,7 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
                     if (i < 0 || i >= weekly.length || (weekly.length - 1 - i) % every != 0) return const SizedBox.shrink();
                     return Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Text(fmtDay(weekly[i]['weekStart']), style: AppTheme.mono(size: 10, color: AppTheme.grey)),
+                      child: Text(fmtDay(weekly[i]['weekStart']), style: AppTheme.mono(size: 11, color: AppTheme.grey)),
                     );
                   },
                 ),
@@ -247,7 +247,7 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
             children: [
               const SizedBox(width: 40),
               for (final hr in hours)
-                Expanded(child: Text(hr, textAlign: TextAlign.center, style: AppTheme.mono(size: 10, color: AppTheme.grey))),
+                Expanded(child: Text(hr, textAlign: TextAlign.center, style: AppTheme.mono(size: 11, color: AppTheme.grey))),
             ],
           ),
           const SizedBox(height: 4),
@@ -269,7 +269,7 @@ class _ClubDashboardScreenState extends State<ClubDashboardScreen> {
                             color: counts[d][b] == 0 ? AppTheme.surfaceAlt : AppTheme.primary.withValues(alpha: 0.18 + 0.82 * counts[d][b] / max),
                             borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
                           ),
-                          child: counts[d][b] == 0 ? null : Text('${counts[d][b]}', style: AppTheme.mono(size: 10, color: Colors.white)),
+                          child: counts[d][b] == 0 ? null : Text('${counts[d][b]}', style: AppTheme.mono(size: 11, color: Colors.white)),
                         ),
                       ),
                     ),

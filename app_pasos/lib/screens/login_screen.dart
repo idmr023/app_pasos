@@ -80,7 +80,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                   children: [
                     const PlayerAvatar(radius: 40, avatarType: 'runner', showGlow: true),
                     const SizedBox(height: 16),
-                    Text(widget.coach ? 'PANEL DEL COACH' : 'APP PASOS', style: AppTheme.headlineLarge.copyWith(letterSpacing: 0.4)),
+                    Text(widget.coach ? 'PANEL DEL COACH' : 'HybridPace', style: AppTheme.headlineLarge.copyWith(letterSpacing: 0.4)),
                     const SizedBox(height: 4),
                     Text(widget.coach ? 'Tus grupos, atletas y planes' : 'Inicia sesión para competir', style: AppTheme.bodyMedium),
                     const SizedBox(height: 40),
@@ -117,7 +117,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                               decoration: InputDecoration(
                                 labelText: 'Contraseña',
                                 prefixIcon: const Icon(Icons.lock_outline),
-                                suffixIcon: IconButton(
+                                suffixIcon: IconButton(tooltip: _obscurePassword ? 'Mostrar contraseña' : 'Ocultar contraseña',
                                   icon: Icon(_obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: AppTheme.darkGrey),
                                   onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                                 ),

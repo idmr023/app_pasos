@@ -84,12 +84,12 @@ class _CelebrationDialogState extends State<_CelebrationDialog> with SingleTicke
       final name = 'record_${r.label}_${DateTime.now().millisecondsSinceEpoch}';
       if (save && !kIsWeb) {
         if (!await Gal.hasAccess(toAlbum: true)) await Gal.requestAccess(toAlbum: true);
-        await Gal.putImageBytes(bytes, album: 'App Pasos', name: name);
+        await Gal.putImageBytes(bytes, album: 'HybridPace', name: name);
         if (mounted) rfSnack(context, 'Medalla guardada en tu galería 🏅');
       } else {
         await Share.shareXFiles(
           [XFile.fromData(bytes, mimeType: 'image/png', name: '$name.png')],
-          text: '¡Nuevo récord personal en ${r.label}: ${fmtSec(r.seconds)}! 🏅 #AppPasos',
+          text: '¡Nuevo récord personal en ${r.label}: ${fmtSec(r.seconds)}! 🏅 #HybridPace',
         );
       }
     } catch (e) {

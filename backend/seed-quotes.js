@@ -22,11 +22,11 @@ const quotes = [
   { text: '¡50 semanas! El hábito ya es parte de ti', type: 'streak', minWeeks: 50 },
   { text: '¡52 SEMANAS! Un año completo entrenando. Eres una leyenda 🏆', type: 'streak', minWeeks: 52 },
   { text: '6 meses desde que empezaste esta aventura. Gracias por confiar en nosotros ❤️', type: 'anniversary', minMonths: 6 },
-  { text: '12 meses. ¡Un año! Gracias por ser parte de App Pasos 🎉', type: 'anniversary', minMonths: 12 },
+  { text: '12 meses. ¡Un año! Gracias por ser parte de HybridPace 🎉', type: 'anniversary', minMonths: 12 },
   { text: '18 meses y sigues aquí. Nos motivas a seguir mejorando', type: 'anniversary', minMonths: 18 },
   { text: '2 años. Qué honor tenerte con nosotros. ¡Sigue brillando! ⭐', type: 'anniversary', minMonths: 24 },
   { text: '30 meses. Tu constancia es inspiradora', type: 'anniversary', minMonths: 30 },
-  { text: '3 años. Eres parte de la familia App Pasos. ¡Gracias totales! 🙌', type: 'anniversary', minMonths: 36 },
+  { text: '3 años. Eres parte de la familia HybridPace. ¡Gracias totales! 🙌', type: 'anniversary', minMonths: 36 },
 ];
 
 async function seed() {

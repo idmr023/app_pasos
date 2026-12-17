@@ -102,7 +102,7 @@ Future<Uint8List> renderMedalImage({
   text(time, 935, 150, const Color(0xFFF8FAFC));
   text(pace, 1105, 48, const Color(0xFF98A2B3), weight: FontWeight.w600);
   if (improvement != null) text(improvement, 1170, 40, const Color(0xFF10B981), weight: FontWeight.w700);
-  text('$date · App Pasos', 1265, 34, const Color(0xFF5C6675), weight: FontWeight.w600);
+  text('$date · HybridPace', 1265, 34, const Color(0xFF5C6675), weight: FontWeight.w600);
 
   final img = await rec.endRecording().toImage(w.toInt(), h.toInt());
   final data = await img.toByteData(format: ui.ImageByteFormat.png);

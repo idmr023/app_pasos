@@ -124,7 +124,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
             hintText: 'Buscar ejercicios...',
             prefixIcon: const Icon(Icons.search, color: AppTheme.primary, size: 20),
             suffixIcon: _searchQuery.isNotEmpty
-                ? IconButton(
+                ? IconButton(tooltip: 'Borrar búsqueda',
                     icon: const Icon(Icons.clear, color: AppTheme.darkGrey, size: 18),
                     onPressed: () {
                       _searchController.clear();

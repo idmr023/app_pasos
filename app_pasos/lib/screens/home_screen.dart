@@ -16,6 +16,7 @@ import '../widgets/animated_counter.dart';
 import 'main_shell.dart';
 import '../widgets/ui_kit.dart';
 import '../widgets/coach_companion_card.dart';
+import '../widgets/home_shortcuts.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -78,6 +79,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               slivers: [
                 SliverToBoxAdapter(child: _buildHeader(user)),
                 SliverToBoxAdapter(child: CoachCompanionCard(key: _coachKey)),
+                const SliverToBoxAdapter(child: HomeShortcuts()),
                 SliverToBoxAdapter(child: _buildTodaySteps(stepProv.todaySteps)),
                 const SliverToBoxAdapter(child: AutoStepsCard()),
                 SliverToBoxAdapter(child: _buildTabs()),
@@ -308,7 +310,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
               ),
               child: Text(
-                userWon ? 'GANASTE' : 'PERDISTE',
+                challenge.winner == null ? 'SIN GANADOR' : (userWon ? 'GANASTE' : 'PERDISTE'),
                 style: TextStyle(
                   color: userWon ? AppTheme.gold : AppTheme.darkGrey,
                   fontSize: 11,

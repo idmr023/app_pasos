@@ -69,7 +69,7 @@ class AuthService {
     });
   }
 
-  Future<Map<String, dynamic>> register(String username, String password, String displayName, {String accountType = 'athlete'}) async {
+  Future<Map<String, dynamic>> register(String username, String password, String displayName, {String accountType = 'athlete', String? avatar}) async {
     return _withRetry(() async {
       final response = await apiHttp.post(
         Uri.parse('${ApiConfig.baseUrl}/auth/register'),
@@ -79,6 +79,7 @@ class AuthService {
           'password': password,
           'displayName': displayName,
           'accountType': accountType,
+          if (avatar != null) 'avatar': avatar,
         }),
       ).timeout(ApiConfig.timeout);
 

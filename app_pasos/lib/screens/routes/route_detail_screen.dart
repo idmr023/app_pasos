@@ -41,7 +41,7 @@ class RouteDetailScreen extends StatelessWidget {
               );
             },
           ),
-          IconButton(
+          IconButton(tooltip: 'Eliminar ruta',
             icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
             onPressed: () async {
               final confirmed = await ConfirmDialog.show(
@@ -138,10 +138,10 @@ class RouteDetailScreen extends StatelessWidget {
                         MaterialPageRoute(builder: (_) => ShareAuraScreen(routeId: route.id)),
                       );
                     },
-                    icon: const Icon(Icons.auto_awesome, color: Colors.white),
-                    label: const Text('✨ Share Aura', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, letterSpacing: 0.4)),
+                    icon: const Icon(Icons.dashboard_customize_outlined, color: Colors.black),
+                    label: const Text('Estudio · crear diseños', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w600)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF00D4FF),
+                      backgroundColor: AppTheme.primary,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                     ),
@@ -163,7 +163,7 @@ class RouteDetailScreen extends StatelessWidget {
                           leading: CircleAvatar(
                             radius: 12,
                             backgroundColor: AppTheme.primary.withValues(alpha: 0.2),
-                            child: Text('${i + 1}', style: const TextStyle(fontSize: 10, color: AppTheme.primary)),
+                            child: Text('${i + 1}', style: const TextStyle(fontSize: 11, color: AppTheme.primary)),
                           ),
                           title: Text('Lat: ${c.lat.toStringAsFixed(4)}, Lng: ${c.lng.toStringAsFixed(4)}', style: const TextStyle(color: Colors.white, fontSize: 13)),
                           subtitle: Text('Alt: ${c.elevation.toStringAsFixed(1)}m${c.heartRate > 0 ? ' • ${c.heartRate} bpm' : ''}', style: const TextStyle(color: Colors.white70, fontSize: 11)),

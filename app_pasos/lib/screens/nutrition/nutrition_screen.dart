@@ -183,9 +183,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
               child: Row(children: [
-                IconButton(onPressed: () => _go(-1), icon: const Icon(Icons.chevron_left)),
+                IconButton(tooltip: 'Día anterior', onPressed: () => _go(-1), icon: const Icon(Icons.chevron_left)),
                 Expanded(child: Text(_dayLabel, textAlign: TextAlign.center, style: AppTheme.titleMedium)),
-                IconButton(onPressed: _date.isBefore(maxDate) ? () => _go(1) : null, icon: const Icon(Icons.chevron_right)),
+                IconButton(tooltip: 'Día siguiente', onPressed: _date.isBefore(maxDate) ? () => _go(1) : null, icon: const Icon(Icons.chevron_right)),
               ]),
             ),
             Expanded(
@@ -290,7 +290,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
         ]),
         const SizedBox(height: 4),
         RfProgressBar(percent: pct, color: over ? AppTheme.gold : AppTheme.primary),
-        if (range != null) Text(range, style: AppTheme.mono(size: 10, color: AppTheme.darkGrey)),
+        if (range != null) Text(range, style: AppTheme.mono(size: 12, color: AppTheme.darkGrey)),
       ]),
     );
   }

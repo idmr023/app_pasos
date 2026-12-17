@@ -1,0 +1,8 @@
+# Copia este archivo como key.properties (misma carpeta, NO se sube a git)
+# y completa con tus datos. storeFile es relativo a android/app/ o absoluto.
+# Guarda el .jks y las contraseñas en un lugar seguro fuera del repo:
+# si se pierden, no se puede volver a actualizar la app.
+storePassword=CAMBIAR
+keyPassword=CAMBIAR
+keyAlias=hybridpace
+storeFile=C:/Users/TU_USUARIO/claves/hybridpace-release.jks

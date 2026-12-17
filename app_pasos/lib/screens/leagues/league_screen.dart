@@ -188,7 +188,7 @@ class _LeagueScreenState extends State<LeagueScreen> {
               Text(
                 d.name,
                 style: AppTheme.bodySmall.copyWith(
-                  fontSize: 10,
+                  fontSize: 11,
                   color: current ? d.color : AppTheme.darkGrey,
                   fontWeight: current ? FontWeight.w700 : FontWeight.w400,
                 ),

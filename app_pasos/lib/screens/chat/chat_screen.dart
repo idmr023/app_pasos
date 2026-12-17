@@ -68,16 +68,41 @@ class _ChatScreenState extends State<ChatScreen> {
             const SizedBox(height: 16),
             Row(
               children: [
-                GestureDetector(
-                  onLongPress: () async {
-                    final s = await showCoachAvatarCustomizer(context, _avatar);
-                    if (s != null && mounted) setState(() => _avatar = s);
-                  },
-                  child: Consumer<ChatProvider>(
-                    builder: (_, chat, __) => CoachAvatar(
-                      size: 56,
-                      style: _avatar,
-                      mood: chat.isLoading ? CoachMood.curious : CoachMood.happy,
+                Tooltip(
+                  message: 'Personalizar coach',
+                  child: Semantics(
+                    button: true,
+                    child: GestureDetector(
+                      key: const ValueKey('customizeCoach'),
+                      onTap: () async {
+                        final s = await showCoachAvatarCustomizer(context, _avatar);
+                        if (s != null && mounted) setState(() => _avatar = s);
+                      },
+                      child: Stack(
+                        children: [
+                          Consumer<ChatProvider>(
+                            builder: (_, chat, __) => CoachAvatar(
+                              size: 56,
+                              style: _avatar,
+                              mood: chat.isLoading ? CoachMood.curious : CoachMood.happy,
+                            ),
+                          ),
+                          // Lápiz: se ve que el avatar se puede cambiar.
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                color: AppTheme.surfaceAlt,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: AppTheme.borderStrong),
+                              ),
+                              child: const Icon(Icons.edit, size: 12, color: AppTheme.white),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -118,9 +143,11 @@ class _ChatScreenState extends State<ChatScreen> {
                 Consumer<ChatProvider>(
                   builder: (_, chat, __) {
                     if (chat.messages.isEmpty) return const SizedBox.shrink();
-                    return GestureDetector(
-                      onTap: () => _showClearDialog(context),
-                      child: Icon(Icons.delete_outline, color: AppTheme.darkGrey, size: 20),
+                    return IconButton(
+                      tooltip: 'Borrar conversación',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _showClearDialog(context),
+                      icon: const Icon(Icons.delete_outline, color: AppTheme.darkGrey, size: 20),
                     );
                   },
                 ),
@@ -249,7 +276,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (msg.fromCompanion) {
       return Padding(
         padding: const EdgeInsets.only(top: 6),
-        child: Text('🏠 Desde Inicio · diario del coach', style: AppTheme.bodySmall.copyWith(fontSize: 10, color: AppTheme.secondary)),
+        child: Text('🏠 Desde Inicio · diario del coach', style: AppTheme.bodySmall.copyWith(fontSize: 12, color: AppTheme.secondary)),
       );
     }
     final kb = msg.fromKnowledgeBase;
@@ -260,7 +287,7 @@ class _ChatScreenState extends State<ChatScreen> {
       child: Text(
         sources.isEmpty ? label : '$label · Fuente: $sources',
         style: AppTheme.bodySmall.copyWith(
-          fontSize: 10,
+          fontSize: 12,
           color: kb ? AppTheme.gold : AppTheme.primary,
         ),
       ),
@@ -346,7 +373,7 @@ class _ChatScreenState extends State<ChatScreen> {
             const SizedBox(height: 4),
             Text(
               time,
-              style: AppTheme.bodySmall.copyWith(fontSize: 10),
+              style: AppTheme.bodySmall.copyWith(fontSize: 12),
             ),
           ],
         ),

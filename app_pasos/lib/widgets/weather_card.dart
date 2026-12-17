@@ -120,7 +120,7 @@ class _WeatherCardState extends State<WeatherCard> {
                             children: [
                               Text('${h.time.hour}h', style: AppTheme.bodySmall),
                               Text('${h.apparentC.round()}°', style: AppTheme.titleMedium),
-                              Text('UV${h.uv.round()}', style: const TextStyle(fontSize: 10, color: AppTheme.grey)),
+                              Text('UV${h.uv.round()}', style: const TextStyle(fontSize: 12, color: AppTheme.grey)),
                             ],
                           ),
                         ),

@@ -41,11 +41,11 @@ void main() async {
   // Recordatorios del coach: registra el plugin y si la app se abrió desde una notificación.
   CoachReminders.instance.init().catchError((Object e) => debugPrint('[CoachReminders] $e'));
 
-  runApp(const AppPasosApp());
+  runApp(const HybridPaceApp());
 }
 
-class AppPasosApp extends StatelessWidget {
-  const AppPasosApp({super.key});
+class HybridPaceApp extends StatelessWidget {
+  const HybridPaceApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +65,7 @@ class AppPasosApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => TrainingProvider()),
       ],
       child: MaterialApp(
-        title: 'App Pasos',
+        title: 'HybridPace',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.darkTheme,
         initialRoute: '/',

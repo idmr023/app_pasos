@@ -445,7 +445,7 @@ class _PaceChart extends StatelessWidget {
               final i = v.round();
               if (i < 0 || i >= pts.length || v != i.toDouble()) return const SizedBox.shrink();
               if (pts.length > 6 && i % (pts.length ~/ 6 + 1) != 0 && i != pts.length - 1) return const SizedBox.shrink();
-              return Text(fmtDay(pts[i]['date']), style: const TextStyle(fontSize: 9, color: AppTheme.grey));
+              return Text(fmtDay(pts[i]['date']), style: const TextStyle(fontSize: 11, color: AppTheme.grey));
             },
           ),
         ),
@@ -455,7 +455,7 @@ class _PaceChart extends StatelessWidget {
             reservedSize: 36,
             getTitlesWidget: (v, meta) {
               if (v == meta.min || v == meta.max) return const SizedBox.shrink();
-              return Text(_axis(v), style: const TextStyle(fontSize: 10, color: AppTheme.grey));
+              return Text(_axis(v), style: const TextStyle(fontSize: 11, color: AppTheme.grey));
             },
           ),
         ),
