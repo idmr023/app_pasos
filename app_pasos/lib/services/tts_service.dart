@@ -33,12 +33,32 @@ class TtsService {
     } catch (e) {
       debugPrint('[TTS] awaitSpeakCompletion no soportado: $e');
     }
+    // iOS: la voz baja la música mientras habla y la sesión se suelta al
+    // terminar (el plugin la desactiva sola con `duckOthers`), así vuelve a
+    // su volumen. En Android se pide el foco en cada frase (ver [_say]).
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      try {
+        await _flutterTts.setSharedInstance(true);
+        await _flutterTts.setIosAudioCategory(
+          IosTextToSpeechAudioCategory.playback,
+          [IosTextToSpeechAudioCategoryOptions.duckOthers],
+          IosTextToSpeechAudioMode.voicePrompt,
+        );
+      } catch (e) {
+        debugPrint('[TTS] categoría de audio no aplicada: $e');
+      }
+    }
     _isInitialized = true;
   }
 
+  /// `focus: true` (Android): pide el foco transitorio "may duck" y lo suelta
+  /// al terminar la frase. La música de otras apps baja de volumen mientras
+  /// habla la voz y se recupera sola; no se pausa.
+  Future<void> _say(String text) => _flutterTts.speak(text, focus: true);
+
   Future<void> speak(String text) async {
     if (!_isInitialized) await init();
-    await _flutterTts.speak(text);
+    await _say(text);
   }
 
   /// Encola [text] y lo lee cuando terminen los anteriores.
@@ -58,7 +78,7 @@ class TtsService {
         final next = _queue.removeFirst();
         try {
           if (!_isInitialized) await init();
-          await _flutterTts.speak(next);
+          await _say(next);
         } catch (e) {
           debugPrint('[TTS] Error leyendo ánimo: $e');
         }

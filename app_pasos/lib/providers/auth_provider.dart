@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/user.dart';
 import '../services/auth_service.dart';
+import '../services/workout_draft.dart';
 import '../services/xp_service.dart';
 
 class AuthProvider extends ChangeNotifier {
@@ -96,6 +97,8 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> logout() async {
     await _authService.logout();
+    // El entrenamiento a medias es de esta cuenta: no debe abrirse en otra.
+    await WorkoutDraftStore.clear();
     _token = null;
     _user = null;
     notifyListeners();

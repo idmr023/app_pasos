@@ -42,7 +42,10 @@ function planView(p) {
   if (!p) return null;
   const days = {};
   for (const [k, v] of Object.entries(p.days || {})) if (Array.isArray(v) && v.length) days[k] = v;
-  return { days, gel: p.gel?.name || p.gel?.carbsG ? p.gel : null, notes: p.notes || '', source: p.source, updatedAt: p.updatedAt };
+  // Si lo planificó un coach (source 'coach'), su nombre cuando viene poblado.
+  const byCoach = p.source === 'coach';
+  const coach = byCoach ? { name: p.coach?.displayName || p.coach?.username || 'Tu coach' } : null;
+  return { days, gel: p.gel?.name || p.gel?.carbsG ? p.gel : null, notes: p.notes || '', source: p.source, coach, updatedAt: p.updatedAt };
 }
 
 function raceInputs({ plan, pace, query = {}, gel }) {
@@ -64,7 +67,7 @@ router.get('/day', auth, async (req, res) => {
     const [user, plan, nPlan, log, pace] = await Promise.all([
       User.findById(req.user._id).select('weight').lean(),
       TrainingPlan.findOne({ user: req.user._id, active: true }).select('goalKm raceName raceDate sessions').lean(),
-      NutritionPlan.findOne({ user: req.user._id }).lean(),
+      NutritionPlan.findOne({ user: req.user._id }).populate('coach', 'displayName username').lean(),
       NutritionDay.findOne({ user: req.user._id, date }).lean(),
       recentPace(req.user._id, now),
     ]);
@@ -91,6 +94,8 @@ router.get('/day', auth, async (req, res) => {
       targets: dailyTargets({ weightKg, kind, runMin }),
       template: nPlan ? templateFor(planView(nPlan).days, kind) : null,
       hasPlan: !!nPlan,
+      planCoach: planView(nPlan)?.coach?.name || null, // plan de comidas hecho por su coach
+      planNotes: nPlan?.notes || '',
       gel: planView(nPlan)?.gel || null,
       log: { meals, waterMl: log?.waterMl || 0, note: log?.note || '' },
       totals: sumMeals(meals),
@@ -185,7 +190,7 @@ router.get('/race', auth, async (req, res) => {
 // GET /api/nutrition/plan → plan de comidas (o null)
 router.get('/plan', auth, async (req, res) => {
   try {
-    res.json({ plan: planView(await NutritionPlan.findOne({ user: req.user._id }).lean()) });
+    res.json({ plan: planView(await NutritionPlan.findOne({ user: req.user._id }).populate('coach', 'displayName username').lean()) });
   } catch (error) {
     fail(res, 500, error.message);
   }
@@ -197,7 +202,7 @@ router.put('/plan', auth, async (req, res) => {
     const b = req.body || {};
     if (b.days === undefined && b.gel === undefined && b.notes === undefined) return fail(res, 400, 'Nada que guardar');
     const parsed = normalizeNutritionPlan(b) || { days: {}, gel: null, notes: '' };
-    const set = { source: 'manual' };
+    const set = { source: 'manual', coach: null, group: null };
     if (b.days !== undefined) set.days = parsed.days;
     if (b.gel !== undefined) set.gel = parsed.gel || { name: '', carbsG: null };
     if (b.notes !== undefined) set.notes = parsed.notes;

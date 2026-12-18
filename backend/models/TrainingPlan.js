@@ -13,6 +13,7 @@ const planSessionSchema = new mongoose.Schema({
   doneKm: Number,
   sessionCode: String,
   gymRoutine: String, // día combinado: después (o antes) de correr toca esta rutina de gimnasio
+  custom: Boolean, // el coach la ajustó solo para este atleta (solicitud de cambio): no la pisa el plan del grupo
 }, { _id: true });
 
 // Bitácora: cada entreno registrado (carrera de la app, .gpx, Strava o manual).

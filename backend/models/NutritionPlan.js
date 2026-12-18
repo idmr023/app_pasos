@@ -21,7 +21,10 @@ const nutritionPlanSchema = new mongoose.Schema({
   },
   gel: { name: { type: String, default: '' }, carbsG: { type: Number, default: null } },
   notes: { type: String, default: '', maxlength: 500 },
-  source: { type: String, enum: ['imported', 'manual'], default: 'imported' },
+  source: { type: String, enum: ['imported', 'manual', 'coach'], default: 'imported' },
+  // source 'coach': lo planificó un coach de su grupo de entrenamiento.
+  coach: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  group: { type: mongoose.Schema.Types.ObjectId, ref: 'TrainingGroup', default: null },
 }, { timestamps: true });
 
 module.exports = mongoose.model('NutritionPlan', nutritionPlanSchema);

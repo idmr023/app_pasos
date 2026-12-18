@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import '../config/theme.dart';
+import '../services/audio_ducking.dart';
 
 class WorkoutTimer extends StatefulWidget {
   final int totalSeconds;
@@ -33,6 +34,7 @@ class _WorkoutTimerState extends State<WorkoutTimer> {
   @override
   void initState() {
     super.initState();
+    useDucking(_player);
     _remaining = widget.totalSeconds;
     _running = widget.running && widget.autoStart;
     if (_running) _startTimer();

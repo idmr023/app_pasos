@@ -6,6 +6,8 @@ import '../../widgets/ui_kit.dart';
 import '../body/body_widgets.dart';
 import '../run_features/plan_screen.dart' show planTypeIcon, withGym;
 import '../run_features/rf_common.dart';
+import 'coach_athlete_extras.dart';
+import 'payment_receipt.dart';
 import 'coach_panel_screen.dart' show adherenceColor, pctLabel, riskColor, riskLabel, daysAgoLabel;
 import 'session_comments.dart';
 
@@ -110,7 +112,12 @@ class _CoachAthleteScreenState extends State<CoachAthleteScreen> {
   Widget build(BuildContext context) {
     final name = (widget.row['user'] as Map)['name'].toString();
     return Scaffold(
-      appBar: AppBar(title: Text(name)),
+      appBar: AppBar(
+        title: Text(name),
+        actions: [
+          IconButton(tooltip: 'Constancia de pago', icon: const Icon(Icons.receipt_long_outlined), onPressed: () => showPaymentReceiptDialog(context, payerName: name)),
+        ],
+      ),
       body: LoadBuilder<Map<String, dynamic>>(
         key: _key,
         load: _load,
@@ -130,6 +137,19 @@ class _CoachAthleteScreenState extends State<CoachAthleteScreen> {
                     _header(d),
                     const SizedBox(height: 12),
                     _pacesCard(d['paces'] as Map?, d['suggested'] as Map?),
+                    if (d['nutrition'] != null) ...[
+                      const SizedBox(height: 8),
+                      CoachNutritionCard(base: _base, nutrition: d['nutrition'] as Map, athleteName: name.split(' ').first, onChanged: reload),
+                    ],
+                    if (d['changeRequests'] != null)
+                      ChangeRequestsSection(
+                        base: _base,
+                        requests: (d['changeRequests'] as List).cast<Map>(),
+                        quota: d['changeQuota'] as Map?,
+                        sessions: sessions,
+                        athleteName: name.split(' ').first,
+                        onChanged: reload,
+                      ),
                     if (d['body'] != null) ..._bodySection(d['body'] as Map),
                     SectionLabel('Sesiones', trailing: Text('${fmtDay(d['from'])} – ${fmtDay(d['to'])}', style: AppTheme.mono(color: AppTheme.grey))),
                     if (sessions.isEmpty)

@@ -60,8 +60,12 @@ Antes de anunciarla:
    `androidUrl` (Play Store o .apk). Si cambia `appUrl`, cambia también los
    `href` de `index.html` (sirven sin JavaScript).
 2. `privacidad.html` es un **borrador**: completar los campos marcados
-   (titular, RUC, dirección, correo, código de inscripción del banco de datos,
-   región de los servidores, plazo de borrado) y revisarlo con un abogado.
+   (titular, RUC o DNI si aún no hay RUC, dirección, correo, código de
+   inscripción del banco de datos, región de los servidores, plazo de borrado)
+   y revisarlo con un abogado. Ya cubre lo que ve el coach (plan de comidas que
+   él hace, solicitudes de cambio con su motivo), el aviso "no es consejo
+   médico" (sección 4) y las medidas de seguridad (sección 8): si cambia lo que
+   ve un coach o cómo se guarda la sesión, actualizar esas secciones.
 3. Agregar el dominio de la Static Site a `CORS_ORIGINS` del backend (si está
    vacío, acepta cualquier origen). La web solo llama a `/api/health`.
 

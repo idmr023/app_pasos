@@ -4,6 +4,7 @@ const { afterLeave } = require('../utils/clubRoles');
 const wallet = require('./walletService');
 
 const User = require('../models/User');
+const ChangeRequest = require('../models/ChangeRequest');
 const Challenge = require('../models/Challenge');
 const Club = require('../models/Club');
 const ClubEvent = require('../models/ClubEvent');
@@ -11,6 +12,7 @@ const ClubOuting = require('../models/ClubOuting');
 const EventRegistration = require('../models/EventRegistration');
 const LeagueGroup = require('../models/LeagueGroup');
 const LiveMessage = require('../models/LiveMessage');
+const NutritionPlan = require('../models/NutritionPlan');
 const OutingSeries = require('../models/OutingSeries');
 const PaymentProof = require('../models/PaymentProof');
 const Segment = require('../models/Segment');
@@ -63,7 +65,7 @@ const OWNED = {
 
 // Colecciones compartidas: cada una tiene su propio tratamiento abajo.
 const SHARED = [
-  'Challenge', 'Club', 'ClubEvent', 'ClubOuting', 'EventRegistration', 'LeagueGroup', 'LiveMessage',
+  'Challenge', 'ChangeRequest', 'Club', 'ClubEvent', 'ClubOuting', 'EventRegistration', 'LeagueGroup', 'LiveMessage',
   'OutingSeries', 'Segment', 'SessionComment', 'TrackingLocation', 'TrackingSession', 'TrainingGroup',
 ];
 
@@ -122,6 +124,7 @@ async function deleteClub(clubId) {
   await ClubOuting.deleteMany({ club: clubId });
   await OutingSeries.deleteMany({ club: clubId });
   await SessionComment.deleteMany({ group: { $in: groupIds } });
+  await ChangeRequest.deleteMany({ group: { $in: groupIds } });
   await TrainingGroup.deleteMany({ club: clubId });
   await Club.deleteOne({ _id: clubId });
 }
@@ -200,6 +203,10 @@ async function deleteAccount(user) {
   await cleanSegments(id);
   await LeagueGroup.updateMany({ members: id }, { $pull: { members: id } });
   await SessionComment.deleteMany({ $or: [{ athlete: id }, { author: id }] });
+  await ChangeRequest.deleteMany({ athlete: id });
+  await ChangeRequest.updateMany({ resolvedBy: id }, { $set: { resolvedBy: null } });
+  // Planes de comidas que hizo como coach: quedan en el atleta, sin su nombre.
+  await NutritionPlan.updateMany({ coach: id }, { $set: { coach: null } });
   // La inscripción a un evento es del organizador: queda sin vínculo a la cuenta.
   await EventRegistration.updateMany({ user: id }, { $set: { user: null } });
   for (const [model, field] of Object.entries(OWNED)) {

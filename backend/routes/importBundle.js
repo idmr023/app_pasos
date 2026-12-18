@@ -108,7 +108,7 @@ router.post('/', auth, async (req, res) => {
       const n = parsed.nutrition;
       await NutritionPlan.findOneAndUpdate(
         { user: req.user._id },
-        { $set: { days: n.days, gel: n.gel || { name: '', carbsG: null }, notes: n.notes, source: 'imported' } },
+        { $set: { days: n.days, gel: n.gel || { name: '', carbsG: null }, notes: n.notes, source: 'imported', coach: null, group: null } },
         { upsert: true },
       );
       out.nutrition = nutritionPreview(n, false);

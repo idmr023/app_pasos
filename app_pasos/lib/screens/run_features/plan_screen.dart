@@ -81,6 +81,77 @@ class _PlanScreenState extends State<PlanScreen> {
     await _key.currentState?.reload(); // quita el "sin leer"
   }
 
+  /// Pedir a mi coach que cambie una sesión (máx. 5 al mes), o retirar la
+  /// solicitud si sigue pendiente. `changes` = plan.coach.changes.
+  Future<void> _requestChange(Map s, Map changes) async {
+    final date = s['date'].toString();
+    final label = '${weekdayShort[DateTime.parse(date).weekday - 1]} ${fmtDay(date)} · ${s['title']}';
+    final mine = (changes['days'] as Map?)?[date] as Map?;
+    if (mine?['status'] == 'pending') {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Cambio pedido'),
+          content: Text('$label\n\nTu coach aún no responde. Si retiras la solicitud, recuperas ese cambio del mes.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cerrar')),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Retirar solicitud')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+      try {
+        await _api.delete('/plan/change-requests/${mine!['_id']}');
+        await _key.currentState?.reload();
+      } catch (e) {
+        if (mounted) rfSnack(context, rfError(e));
+      }
+      return;
+    }
+    final limit = (changes['limit'] as num? ?? 5).toInt();
+    final left = (changes['left'] as num? ?? 0).toInt();
+    if (left <= 0) {
+      rfSnack(context, 'Ya usaste tus $limit cambios de este mes. Se renuevan el día 1.');
+      return;
+    }
+    final reason = TextEditingController();
+    final wanted = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Pedir cambio a tu coach'),
+        content: SizedBox(
+          width: 400,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: AppTheme.bodyMedium),
+              const SizedBox(height: 8),
+              TextField(controller: reason, autofocus: true, maxLength: 300, maxLines: 3, minLines: 2, decoration: const InputDecoration(labelText: 'Motivo', hintText: 'Ej.: Me duele la rodilla desde el fondo del domingo.')),
+              TextField(controller: wanted, maxLength: 200, decoration: const InputDecoration(labelText: '¿Qué prefieres hacer? (opcional)', hintText: 'Ej.: Bici suave o moverlo al jueves')),
+              Text('Te quedan $left de $limit cambios este mes.', style: AppTheme.bodySmall.copyWith(color: AppTheme.grey)),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Enviar')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    if (reason.text.trim().length < 5) {
+      rfSnack(context, 'Cuéntale a tu coach el motivo del cambio');
+      return;
+    }
+    try {
+      await _api.post('/plan/change-requests', {'date': date, 'reason': reason.text.trim(), 'wanted': wanted.text.trim(), 'tzOffsetMin': RunFeaturesApi.tzOffsetMin});
+      if (mounted) rfSnack(context, 'Solicitud enviada a tu coach');
+      await _key.currentState?.reload();
+    } catch (e) {
+      if (mounted) rfSnack(context, rfError(e));
+    }
+  }
+
   Future<void> _abandon() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -134,6 +205,7 @@ class _PlanScreenState extends State<PlanScreen> {
             today: data['today'].toString(),
             onToggle: _toggle,
             onComments: plan['coach'] == null ? null : _comments,
+            onRequestChange: (plan['coach'] as Map?)?['changes'] == null ? null : (s) => _requestChange(s, (plan['coach'] as Map)['changes'] as Map),
             onNew: () => setState(() => _creating = true),
             onAbandon: _abandon,
           );
@@ -307,10 +379,11 @@ class _PlanView extends StatelessWidget {
   final String today;
   final Future<void> Function(Map s) onToggle;
   final Future<void> Function(String? date, String title)? onComments;
+  final Future<void> Function(Map s)? onRequestChange;
   final VoidCallback onNew;
   final VoidCallback onAbandon;
 
-  const _PlanView({required this.plan, required this.today, required this.onToggle, this.onComments, required this.onNew, required this.onAbandon});
+  const _PlanView({required this.plan, required this.today, required this.onToggle, this.onComments, this.onRequestChange, required this.onNew, required this.onAbandon});
 
   @override
   Widget build(BuildContext context) {
@@ -386,6 +459,8 @@ class _PlanView extends StatelessWidget {
             commentDays: ((plan['coach'] as Map?)?['commentDays'] as Map?) ?? const {},
             coachPlan: plan['source'] == 'coach',
             onComments: onComments,
+            changeDays: (((plan['coach'] as Map?)?['changes'] as Map?)?['days'] as Map?) ?? const {},
+            onRequestChange: onRequestChange,
           ),
         const SizedBox(height: 12),
         Row(
@@ -452,6 +527,10 @@ class _WeekTile extends StatelessWidget {
   final Future<void> Function(String? date, String title)? onComments;
   final bool coachPlan;
 
+  /// Solicitudes de cambio por día ({status}) y cómo pedir una (plan con coach).
+  final Map changeDays;
+  final Future<void> Function(Map s)? onRequestChange;
+
   const _WeekTile({
     required this.week,
     required this.sessions,
@@ -461,6 +540,8 @@ class _WeekTile extends StatelessWidget {
     this.commentDays = const {},
     this.onComments,
     this.coachPlan = false,
+    this.changeDays = const {},
+    this.onRequestChange,
   });
 
   @override
@@ -487,7 +568,9 @@ class _WeekTile extends StatelessWidget {
     final unread = (info?['unread'] as num? ?? 0).toInt();
     final text = s['done'] == true && s['doneKm'] != null
         ? 'Hecho: ${s['doneKm']} km ✔${withGym(s, '')}'
-        : [if (s['pace'] != null) '🎯 ${s['pace']}', withGym(s, s['description']?.toString() ?? '')].where((x) => x.isNotEmpty).join(' · ');
+        : [if (s['custom'] == true) '✏️ Ajustada por tu coach', if (s['pace'] != null) '🎯 ${s['pace']}', withGym(s, s['description']?.toString() ?? '')].where((x) => x.isNotEmpty).join(' · ');
+    final pending = (changeDays[date] as Map?)?['status'] == 'pending';
+    final canChange = onRequestChange != null && s['done'] != true && date.compareTo(today) >= 0;
     final title = '${weekdayShort[DateTime.parse(date).weekday - 1]} ${fmtDay(date)} · ${s['title']} ${s['distanceKm']} km';
     return ListTile(
       contentPadding: const EdgeInsets.only(left: 4, right: 4),
@@ -502,16 +585,26 @@ class _WeekTile extends StatelessWidget {
       subtitle: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
       trailing: onComments == null
           ? null
-          : IconButton(
-              tooltip: count == 0 ? 'Comentar con tu coach' : '$count comentario${count == 1 ? '' : 's'}',
-              onPressed: () => onComments!(date, title),
-              icon: Badge(
-                isLabelVisible: count > 0,
-                backgroundColor: unread > 0 ? AppTheme.primary : AppTheme.darkGrey,
-                label: Text('$count'),
-                child: Icon(count == 0 ? Icons.add_comment_outlined : Icons.comment_outlined, size: 20),
+          : Row(mainAxisSize: MainAxisSize.min, children: [
+              if (canChange)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: pending ? 'Cambio pedido: toca para verlo o retirarlo' : 'Pedir cambio a tu coach',
+                  onPressed: () => onRequestChange!(s),
+                  icon: Icon(pending ? Icons.hourglass_top : Icons.swap_horiz, size: 20, color: pending ? AppTheme.primary : null),
+                ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: count == 0 ? 'Comentar con tu coach' : '$count comentario${count == 1 ? '' : 's'}',
+                onPressed: () => onComments!(date, title),
+                icon: Badge(
+                  isLabelVisible: count > 0,
+                  backgroundColor: unread > 0 ? AppTheme.primary : AppTheme.darkGrey,
+                  label: Text('$count'),
+                  child: Icon(count == 0 ? Icons.add_comment_outlined : Icons.comment_outlined, size: 20),
+                ),
               ),
-            ),
+            ]),
     );
   }
 }
@@ -533,6 +626,7 @@ class _CoachCard extends StatelessWidget {
       if (labels['marathon'] != null) 'Carrera ${labels['marathon']}',
     ];
     final note = (coach['paces'] as Map?)?['note']?.toString() ?? '';
+    final changes = coach['changes'] as Map?;
     return RfCard(
       onTap: onOpen,
       color: unread > 0 ? AppTheme.primary.withValues(alpha: 0.12) : null,
@@ -550,6 +644,8 @@ class _CoachCard extends StatelessWidget {
               style: AppTheme.bodySmall.copyWith(color: AppTheme.grey),
             ),
             if (note.isNotEmpty) Text(note, style: AppTheme.bodySmall.copyWith(color: AppTheme.grey, fontSize: 11), maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (changes != null)
+              Text('Cambios pedidos este mes: ${changes['used']}/${changes['limit']} · toca ⇄ en una sesión', style: AppTheme.bodySmall.copyWith(color: AppTheme.grey, fontSize: 11)),
           ]),
         ),
         const Icon(Icons.chevron_right),

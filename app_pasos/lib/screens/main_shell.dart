@@ -14,6 +14,8 @@ import '../providers/tracking_provider.dart';
 import 'menu_screen.dart';
 import 'home_screen.dart';
 import 'gym/gym_screen.dart';
+import 'gym/workout_screen.dart';
+import '../services/workout_draft.dart';
 import 'chat/chat_screen.dart';
 import 'tracking/live_hub_screen.dart';
 import 'coach/weekly_checkin_screen.dart';
@@ -136,6 +138,7 @@ class _MainShellState extends State<MainShell>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initProviders();
       _onReminderTap(); // la app pudo abrirse desde una notificación
+      _resumeWorkout();
     });
     CoachReminders.instance.tapped.addListener(_onReminderTap);
   }
@@ -158,6 +161,24 @@ class _MainShellState extends State<MainShell>
     if (payload == 'weekly') {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeeklyCheckinScreen()));
     }
+  }
+
+  /// Entrenamiento de gimnasio que quedó a medias (Android cerró la app en
+  /// segundo plano): se reabre donde estaba, con sus series y su reloj.
+  Future<void> _resumeWorkout() async {
+    if (context.read<AuthProvider>().token == null || WorkoutScreen.isOpen) return;
+    final draft = await WorkoutDraftStore.load();
+    if (draft == null || !mounted || WorkoutScreen.isOpen) return;
+    final screen = WorkoutScreen.fromDraft(draft);
+    if (screen == null) {
+      WorkoutDraftStore.clear();
+      return;
+    }
+    _goToTab(MainShell.tabGym);
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Recuperamos tu entrenamiento sin terminar')),
+    );
   }
 
   void _initProviders() {

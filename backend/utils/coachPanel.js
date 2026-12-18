@@ -109,6 +109,7 @@ function mergeGroupPlan(oldSessions, newSessions, today) {
     const prev = old.get(s.date);
     seen.add(s.date);
     if (prev?.done && s.date < today) { out.push(prev); continue; } // el pasado hecho no se reescribe
+    if (prev?.custom && s.date >= today) { out.push({ ...prev, week: s.week }); continue; } // ajuste del coach para este atleta: se queda
     out.push({ ...s, done: !!prev?.done, ...(prev?.done ? { doneKm: prev.doneKm, sessionCode: prev.sessionCode } : {}) });
   }
   // Sesiones pasadas ya hechas que el coach quitó: se quedan (son historial).

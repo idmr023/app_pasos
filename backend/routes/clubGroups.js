@@ -19,6 +19,12 @@ const {
 } = require('../utils/coachTools');
 const { hasStrava } = require('../services/stravaClient');
 const { bodyForCoach } = require('../services/bodyLog');
+const ChangeRequest = require('../models/ChangeRequest');
+const NutritionPlan = require('../models/NutritionPlan');
+const { COUNTED, quota, normalizeSessionEdit, applySessionEdit, requestView } = require('../utils/changeRequests');
+const { normalizeNutritionPlan } = require('../utils/nutritionStats');
+const { extractJson } = require('../services/bundleImport');
+const { planView: nutritionView } = require('./nutrition');
 
 // Panel del coach (fase 4): grupos de entrenamiento del club con su plan,
 // y carga + cumplimiento de cada atleta. Montado en /api/clubs/:id.
@@ -159,7 +165,7 @@ async function athleteRows(group, tz, now = new Date()) {
   const ids = group.members.map((m) => m._id);
   const today = localDateStr(now, tz);
   const since = new Date(now.getTime() - 42 * 86400000);
-  const [runs, plans, unread] = await Promise.all([
+  const [runs, plans, unread, pending] = await Promise.all([
     TrackingSession.find({ runner: { $in: ids }, status: 'completed', deletedAt: null, sport: { $ne: 'ride' }, startedAt: { $gte: since } })
       .select('runner startedAt endedAt totalDistance avgPace').lean(),
     TrainingPlan.find({ user: { $in: ids }, active: true }).select('user group source sessions raceName raceDate createdAt').lean(),
@@ -167,7 +173,12 @@ async function athleteRows(group, tz, now = new Date()) {
       { $match: { group: group._id, fromCoach: false, readAt: null } },
       { $group: { _id: '$athlete', n: { $sum: 1 } } },
     ]),
+    ChangeRequest.aggregate([
+      { $match: { group: group._id, status: 'pending' } },
+      { $group: { _id: '$athlete', n: { $sum: 1 } } },
+    ]),
   ]);
+  const pendingBy = new Map(pending.map((u) => [String(u._id), u.n]));
   const runsBy = new Map();
   for (const r of runs) {
     const k = String(r.runner);
@@ -190,6 +201,7 @@ async function athleteRows(group, tz, now = new Date()) {
       alerts: athleteAlerts(load, compliance, { following: following || !group.plan }),
       paces: pacesView(pacesOf(group, m._id)),
       unread: unreadBy.get(String(m._id)) || 0,
+      requests: pendingBy.get(String(m._id)) || 0, // solicitudes de cambio por responder
     };
   });
   const order = { high: 0, moderate: 1, info: 2 };
@@ -466,12 +478,16 @@ router.get('/groups/:gid/athletes/:uid', auth, async (req, res) => {
     const today = localDateStr(now, tz);
     const from = addDays(today, -21);
     const to = addDays(today, 14);
-    const [athlete, plan, runs, body] = await Promise.all([
+    const month = today.slice(0, 7);
+    const [athlete, plan, runs, body, requests, used, nPlan] = await Promise.all([
       User.findById(uid),
       TrainingPlan.findOne({ user: uid, active: true }),
       TrackingSession.find({ runner: uid, status: 'completed', deletedAt: null, sport: { $ne: 'ride' }, startedAt: { $gte: new Date(now - 90 * 86400000) } })
         .select('startedAt endedAt totalDistance avgPace').lean(),
       bodyForCoach(uid, { tz, now }), // null si el atleta no lo compartió (opt-in)
+      ChangeRequest.find({ group: group._id, athlete: uid, status: { $ne: 'cancelled' } }).sort({ createdAt: -1 }).limit(20).lean(),
+      ChangeRequest.countDocuments({ athlete: uid, month, status: { $in: COUNTED } }),
+      NutritionPlan.findOne({ user: uid }).populate('coach', USER_FIELDS).lean(),
     ]);
     if (!athlete) return fail(res, 404, 'Atleta no encontrado');
     if (plan && await freshenPlan(athlete, plan, { now })) {
@@ -496,6 +512,9 @@ router.get('/groups/:gid/athletes/:uid', auth, async (req, res) => {
       paces: pacesView(paces),
       suggested: suggestPaces(runs, now),
       body,
+      changeRequests: requests.map(requestView),
+      changeQuota: quota(used, month),
+      nutrition: nutritionForCoach(nPlan),
       ...win,
     });
   } catch (error) {
@@ -571,6 +590,114 @@ router.delete('/groups/:gid/athletes/:uid/paces', auth, async (req, res) => {
     const uid = athleteOf(req, res, ctx.group);
     if (!uid) return;
     await TrainingGroup.updateOne({ _id: ctx.group._id }, { $pull: { paces: { user: uid } } });
+    res.json({ success: true });
+  } catch (error) {
+    fail(res, 500, error.message);
+  }
+});
+
+// ───────────── Solicitudes de cambio del atleta ─────────────
+
+// PATCH /api/clubs/:id/groups/:gid/athletes/:uid/change-requests/:rid
+//   { status: 'approved' | 'rejected', reply?, session?: { type, title, description, distanceKm, gymRoutine } }
+// Al aprobar, `session` reescribe la sesión de ese día solo para este atleta
+// (queda `custom`: el plan del grupo ya no la pisa). La respuesta le llega
+// también como comentario del coach en ese día.
+router.patch('/groups/:gid/athletes/:uid/change-requests/:rid', auth, async (req, res) => {
+  try {
+    const ctx = await coachContext(req, res);
+    if (!ctx) return;
+    const { group } = ctx;
+    const uid = athleteOf(req, res, group);
+    if (!uid) return;
+    if (!mongoose.isValidObjectId(req.params.rid)) return fail(res, 404, 'Solicitud no encontrada');
+    const status = req.body?.status;
+    if (status !== 'approved' && status !== 'rejected') return fail(res, 400, 'status debe ser approved o rejected');
+    const reply = String(req.body?.reply || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    let edit = {};
+    if (status === 'approved') {
+      try { edit = normalizeSessionEdit(req.body?.session); } catch (e) { return fail(res, 400, e.message); }
+    }
+    const request = await ChangeRequest.findOne({ _id: req.params.rid, group: group._id, athlete: uid, status: 'pending' });
+    if (!request) return fail(res, 404, 'Esa solicitud ya fue respondida o retirada');
+
+    let applied = false;
+    if (Object.keys(edit).length) {
+      const plan = await TrainingPlan.findOne({ user: uid, active: true, group: group._id });
+      const session = plan?.sessions.find((s) => s.date === request.date);
+      if (!session) return fail(res, 409, 'El atleta ya no tiene esa sesión en su plan: aprueba sin cambios o rechaza');
+      applied = applySessionEdit(plan, session, edit);
+      plan.markModified('weeks');
+      await plan.save();
+    }
+    request.status = status;
+    request.reply = reply;
+    request.resolvedBy = req.user._id;
+    request.resolvedAt = new Date();
+    await request.save();
+    const head = status === 'approved' ? (applied ? 'Cambio aprobado: ya está en tu plan.' : 'Cambio aprobado.') : 'Cambio no aprobado.';
+    await SessionComment.create({ group: group._id, athlete: uid, author: req.user._id, fromCoach: true, date: request.date, text: `${head}${reply ? ` ${reply}` : ''}`.slice(0, 500) });
+    res.json({ success: true, request: requestView(request), applied });
+  } catch (error) {
+    fail(res, 500, error.message);
+  }
+});
+
+// ───────────── Nutrición planificada por el coach ─────────────
+
+/** Lo que ve el coach del plan de comidas del atleta: el contenido solo si lo hizo un coach. */
+function nutritionForCoach(nPlan) {
+  if (!nPlan) return { hasPlan: false, byCoach: false, plan: null };
+  const byCoach = nPlan.source === 'coach';
+  return { hasPlan: true, byCoach, plan: byCoach ? nutritionView(nPlan) : null };
+}
+
+// PUT /api/clubs/:id/groups/:gid/athletes/:uid/nutrition
+//   { text } (respuesta de la IA con el prompt de nutrición) o { days, gel, notes }
+//   + preview?, replace? → plan de comidas del atleta, hecho por su coach.
+// Si el atleta ya tiene uno propio, hace falta `replace: true`.
+router.put('/groups/:gid/athletes/:uid/nutrition', auth, async (req, res) => {
+  try {
+    const ctx = await coachContext(req, res);
+    if (!ctx) return;
+    const uid = athleteOf(req, res, ctx.group);
+    if (!uid) return;
+    const b = req.body || {};
+    let raw = b;
+    if (typeof b.text === 'string') {
+      if (b.text.length > 200000) return fail(res, 413, 'El texto es demasiado grande (máx. 200 KB)');
+      const json = extractJson(b.text);
+      if (!json) return fail(res, 400, 'No se encontró el plan: pega la respuesta completa de tu IA');
+      raw = json.nutrition || json.nutricion || json.comidas || json.dieta || json;
+    }
+    const parsed = normalizeNutritionPlan(raw);
+    if (!parsed || !Object.keys(parsed.days).length) return fail(res, 400, 'El plan no trae comidas para ningún tipo de día');
+    const current = await NutritionPlan.findOne({ user: uid }).select('source').lean();
+    const hasOwn = !!current && current.source !== 'coach';
+    const summary = { days: Object.fromEntries(Object.entries(parsed.days).map(([k, v]) => [k, v.length])), gel: parsed.gel, notes: parsed.notes, replacesOwn: hasOwn };
+    if (b.preview) return res.json({ preview: true, summary });
+    if (hasOwn && b.replace !== true) return res.status(409).json({ error: 'El atleta ya tiene su propio plan de comidas. ¿Reemplazarlo?', code: 'HAS_OWN', summary });
+    const days = { rest: [], easy: [], hard: [], long: [], carbLoad: [], race: [], ...parsed.days };
+    const doc = await NutritionPlan.findOneAndUpdate(
+      { user: uid },
+      { $set: { days, gel: parsed.gel || { name: '', carbsG: null }, notes: parsed.notes, source: 'coach', coach: req.user._id, group: ctx.group._id } },
+      { upsert: true, new: true },
+    ).populate('coach', USER_FIELDS).lean();
+    res.json({ success: true, nutrition: nutritionForCoach(doc) });
+  } catch (error) {
+    fail(res, 500, error.message);
+  }
+});
+
+// DELETE /api/clubs/:id/groups/:gid/athletes/:uid/nutrition → quita el plan que hizo un coach (no el propio del atleta)
+router.delete('/groups/:gid/athletes/:uid/nutrition', auth, async (req, res) => {
+  try {
+    const ctx = await coachContext(req, res);
+    if (!ctx) return;
+    const uid = athleteOf(req, res, ctx.group);
+    if (!uid) return;
+    const r = await NutritionPlan.deleteOne({ user: uid, source: 'coach' });
+    if (!r.deletedCount) return fail(res, 404, 'No hay un plan de comidas hecho por el coach');
     res.json({ success: true });
   } catch (error) {
     fail(res, 500, error.message);

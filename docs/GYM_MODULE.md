@@ -194,6 +194,22 @@ WakelockPlus.enable();   // Mantiene pantalla encendida
 WakelockPlus.disable();  // Libera cuando se sale
 ```
 
+### Cuenta atrás de ejercicios por tiempo
+
+Un ejercicio es por tiempo si sus `reps` son segundos (`"45s"`, `RoutineExercise.isTimed`): plancha, isométricos. En el modo guiado el botón principal es **Iniciar N s** (y «Hecho» para marcar a mano); en «Ver todo», el icono de reloj de la fila. `_startHold` da 5 s de preparación («PREPÁRATE») y luego cuenta la serie («AGUANTA») contra `DateTime.now()`, así sigue bien con el celular bloqueado. Al terminar suena el pitido, se anotan los segundos y la serie se marca sola (arranca el descanso). «Solté antes» anota lo aguantado; «Cancelar» o Atrás no marcan nada.
+
+### Calculadora de discos en kg y lb
+
+`lib/utils/plate_calculator.dart` es neutral en la unidad: discos `kStandardPlatesKg` (25, 20, 15, 10, 5, 2,5; sin el de 1,25) con barras de 20/15/10 kg, o `kStandardPlatesLb` (45, 35, 25, 10, 5, 2,5) con barras de 45/35/15 lb. La hoja (`showPlateCalculator(context, kg, unit:)`) abre en la unidad del ejercicio y tiene un selector kg/lb que convierte el peso escrito.
+
+### No perder el entrenamiento en segundo plano
+
+Android puede cerrar la app si el usuario cambia de ventana unos minutos; antes se perdían series, pesos y reloj. Ahora `WorkoutScreen` guarda su estado en disco (`lib/services/workout_draft.dart`, SharedPreferences `workout_draft_v1`) cada vez que cambia (se revisa cada 500 ms y al pasar a segundo plano). Al abrir la app, `MainShell._resumeWorkout` reabre el entrenamiento con sus series, pesos, descanso en curso y reloj (se guarda la hora de inicio, no un `Stopwatch`). El borrador se borra al guardar el entrenamiento, al salir sin guardar, al cerrar sesión y si tiene más de 12 h. Tests: `test/workout_draft_test.dart`.
+
+### Voz y pitidos sin cortar la música
+
+La voz (`TtsService`, `speak(focus: true)`) y los pitidos (`lib/services/audio_ducking.dart`, `useDucking(player)`) piden el foco de audio transitorio «may duck»: la música de otras apps baja de volumen y vuelve sola. Antes el pitido de `audioplayers` pedía el foco permanente y Spotify/YouTube Music quedaban en pausa. Todo `AudioPlayer` nuevo que suene durante un entrenamiento debe pasar por `useDucking`.
+
 ---
 
 ## Importar / exportar rutinas en CSV

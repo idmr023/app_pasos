@@ -9,6 +9,7 @@ import '../run_features/rf_common.dart';
 import 'coach_athlete_screen.dart';
 import 'coach_templates.dart';
 import 'group_report.dart';
+import 'payment_receipt.dart';
 
 // Panel del coach (fase 4): grupos de entrenamiento del club, su plan y la
 // carga + cumplimiento de cada atleta. Backend: routes/clubGroups.js.
@@ -246,6 +247,8 @@ class _CoachGroupPanelState extends State<CoachGroupPanel> {
         await saveGroupPlanAsTemplate(context, _base, ((group['plan'] as Map?)?['raceName'] ?? group['name']).toString());
       case 'useTemplate':
         if (await applyTemplateToGroup(context, _base)) _changed();
+      case 'receipt':
+        await showPaymentReceiptDialog(context, concept: 'Entrenamiento · ${group['name']}');
       case 'csv':
       case 'pdf':
         try {
@@ -350,6 +353,7 @@ class _CoachGroupPanelState extends State<CoachGroupPanel> {
                     const PopupMenuDivider(),
                     const PopupMenuItem(value: 'pdf', child: ListTile(leading: Icon(Icons.picture_as_pdf_outlined), title: Text('Reporte PDF'))),
                     const PopupMenuItem(value: 'csv', child: ListTile(leading: Icon(Icons.table_view_outlined), title: Text('Reporte Excel (CSV)'))),
+                    const PopupMenuItem(value: 'receipt', child: ListTile(leading: Icon(Icons.receipt_long_outlined), title: Text('Constancia de pago'))),
                     const PopupMenuDivider(),
                     if (canManageClub) const PopupMenuItem(value: 'coach', child: ListTile(leading: Icon(Icons.manage_accounts_outlined), title: Text('Coaches del grupo'))),
                     if (plan != null) const PopupMenuItem(value: 'removePlan', child: ListTile(leading: Icon(Icons.event_busy_outlined), title: Text('Quitar plan'))),
@@ -547,6 +551,18 @@ class _CoachGroupPanelState extends State<CoachGroupPanel> {
   /// "💬 2": comentarios del atleta que aún no leíste.
   Widget _unread(Map a) {
     final n = (a['unread'] as num? ?? 0).toInt();
+    final r = (a['requests'] as num? ?? 0).toInt();
+    if (n == 0 && r > 0) {
+      return Tooltip(
+        message: '$r solicitud${r == 1 ? '' : 'es'} de cambio por responder',
+        child: Container(
+          margin: const EdgeInsets.only(left: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+          color: AppTheme.gold,
+          child: Text('⇄ $r', style: AppTheme.mono(size: 11, color: AppTheme.background, weight: FontWeight.w700)),
+        ),
+      );
+    }
     if (n == 0) return const SizedBox.shrink();
     return Tooltip(
       message: '$n comentario${n == 1 ? '' : 's'} sin leer',

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -11,7 +12,9 @@ import '../../models/exercise_progress.dart';
 import '../../models/routine.dart';
 import '../../models/workout.dart';
 import '../../providers/gym_provider.dart';
+import '../../services/audio_ducking.dart';
 import '../../services/tts_service.dart';
+import '../../services/workout_draft.dart';
 import '../../widgets/plate_calculator_sheet.dart';
 import 'workout_summary_screen.dart';
 
@@ -65,21 +68,50 @@ class WorkoutScreen extends StatefulWidget {
   final List<RoutineExercise> exercises;
   /// Rutina guardada de origen (para que el backend lea rango e incremento).
   final String? routineId;
+  /// Entrenamiento a medias guardado en el celular (ver [WorkoutDraftStore]):
+  /// se retoma con sus series, pesos y reloj en vez de empezar de cero.
+  final Map<String, dynamic>? draft;
 
   const WorkoutScreen({
     super.key,
     required this.routineName,
     required this.exercises,
     this.routineId,
+    this.draft,
   });
+
+  /// Hay un entrenamiento abierto (para no reabrir el borrador encima).
+  static bool isOpen = false;
+
+  /// Pantalla que retoma [draft]; null si el borrador no sirve.
+  static WorkoutScreen? fromDraft(Map<String, dynamic> draft) {
+    try {
+      final exercises = [
+        for (final it in draft['items'] as List)
+          RoutineExercise.fromJson(Map<String, dynamic>.from((it as Map)['ex'] as Map)),
+      ];
+      if (exercises.isEmpty) return null;
+      return WorkoutScreen(
+        routineName: draft['routineName']?.toString() ?? '',
+        routineId: draft['routineId']?.toString(),
+        exercises: exercises,
+        draft: draft,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   State<WorkoutScreen> createState() => _WorkoutScreenState();
 }
 
-class _WorkoutScreenState extends State<WorkoutScreen> {
+class _WorkoutScreenState extends State<WorkoutScreen> with WidgetsBindingObserver {
   late final List<_ExState> _items;
-  final Stopwatch _elapsed = Stopwatch();
+  // Hora de inicio (no un Stopwatch): el reloj sigue bien si Android cierra
+  // la app en segundo plano y se retoma el borrador.
+  DateTime _startedAt = DateTime.now();
+  int get _elapsedSec => max(0, DateTime.now().difference(_startedAt).inSeconds);
   Timer? _ticker;
   final AudioPlayer _player = AudioPlayer();
   bool _saving = false;
@@ -91,7 +123,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 
   // Modo guiado (por defecto): un ejercicio por página. "Ver todo" = lista.
   bool _showAll = false;
-  final PageController _pages = PageController();
+  late final PageController _pages;
   int _page = 0;
   bool _voice = true;
   /// Serie elegida a mano en cada ejercicio (si no, la primera pendiente).
@@ -100,28 +132,161 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   bool _advanceAfterRest = false;
   final Set<_ExState> _howToOpen = {};
 
+  // Cuenta atrás de un ejercicio por tiempo (plancha, isométricos): unos
+  // segundos para colocarse y luego el tiempo de la serie.
+  static const int _holdPrep = 5;
+  _ExState? _holdIt;
+  int _holdRow = 0;
+  int _holdTotal = 0;
+  /// Momento en que empieza a contar la serie (tras la preparación).
+  DateTime? _holdStart;
+  bool _holdGo = false;
+
+  // Borrador en disco: último JSON guardado y si ya se cerró (guardado o salida).
+  String _lastDraft = '';
+  bool _draftClosed = false;
+
   @override
   void initState() {
     super.initState();
     _items = widget.exercises.map(_ExState.new).toList();
+    final draft = widget.draft;
+    if (draft != null) {
+      try {
+        _restoreDraft(draft);
+      } catch (_) {
+        // Borrador con otra forma: se empieza con lo que se haya podido leer.
+      }
+    }
+    _pages = PageController(initialPage: _page);
     for (final it in _items) {
       it.noteFocus.addListener(() {
         if (!it.noteFocus.hasFocus) _saveNote(it);
       });
     }
+    WorkoutScreen.isOpen = true;
+    WidgetsBinding.instance.addObserver(this);
+    useDucking(_player);
     WakelockPlus.enable();
-    _elapsed.start();
     _ticker = Timer.periodic(const Duration(milliseconds: 500), (_) => _tick());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final gym = context.read<GymProvider>();
       gym.loadExerciseDetails(_items.map((e) => e.ex.exerciseId).toList());
       await _loadProgress();
-      if (mounted && _items.isNotEmpty) _announce(_items.first);
+      if (mounted && _items.isNotEmpty && _restEnd == null) _announce(_items[_page]);
     });
+  }
+
+  /// Al pasar a segundo plano se guarda ya: el reloj de 500 ms deja de correr
+  /// y Android puede cerrar la app sin avisar.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _persistDraft();
+  }
+
+  // ── Borrador (no perder el entrenamiento) ──
+
+  Map<String, dynamic> _draftMap() => {
+        'routineName': widget.routineName,
+        if (widget.routineId != null) 'routineId': widget.routineId,
+        'startedAt': _startedAt.millisecondsSinceEpoch,
+        'page': _page,
+        'showAll': _showAll,
+        'voice': _voice,
+        if (_restEnd != null)
+          'rest': {
+            'end': _restEnd!.millisecondsSinceEpoch,
+            'total': _restTotal,
+            'label': _restLabel,
+            'advance': _advanceAfterRest,
+          },
+        'items': [
+          for (final it in _items)
+            {
+              // `exercise`: la clave que lee RoutineExercise.fromJson.
+              'ex': {...it.ex.toJson(), 'exercise': it.ex.exerciseId},
+              'unit': it.unit,
+              'unitChosen': it.unitChosen,
+              'calibrated': it.calibrated,
+              'note': it.note.text,
+              'rows': [
+                for (final r in it.rows)
+                  {
+                    'type': r.type.id,
+                    'weight': r.weight.text,
+                    'reps': r.reps.text,
+                    'done': r.done,
+                    'touched': r.weightTouched,
+                    if (r.rir != null) 'rir': r.rir,
+                  },
+              ],
+            },
+        ],
+      };
+
+  /// Guarda el estado si cambió desde la última vez (se llama cada 500 ms).
+  void _persistDraft() {
+    if (_draftClosed) return;
+    final map = _draftMap();
+    final json = jsonEncode(map);
+    if (json == _lastDraft) return;
+    _lastDraft = json;
+    WorkoutDraftStore.save(map);
+  }
+
+  /// El entrenamiento terminó (guardado o descartado): fuera el borrador.
+  void _closeDraft() {
+    _draftClosed = true;
+    WorkoutDraftStore.clear();
+  }
+
+  void _restoreDraft(Map<String, dynamic> d) {
+    final started = (d['startedAt'] as num?)?.toInt();
+    if (started != null) _startedAt = DateTime.fromMillisecondsSinceEpoch(started);
+    _showAll = d['showAll'] == true;
+    _voice = d['voice'] != false;
+    final items = (d['items'] as List?) ?? const [];
+    for (var i = 0; i < _items.length && i < items.length; i++) {
+      final it = _items[i];
+      final m = Map<String, dynamic>.from(items[i] as Map);
+      it.unit = m['unit'] == 'lb' ? 'lb' : 'kg';
+      it.unitChosen = m['unitChosen'] == true;
+      it.calibrated = m['calibrated'] == true;
+      it.note.text = m['note']?.toString() ?? '';
+      final rows = (m['rows'] as List?) ?? const [];
+      if (rows.isEmpty) continue;
+      for (final r in it.rows) {
+        r.dispose();
+      }
+      it.rows
+        ..clear()
+        ..addAll([
+          for (final raw in rows)
+            _SetRow()
+              ..type = SetType.fromId((raw as Map)['type']?.toString())
+              ..weight.text = raw['weight']?.toString() ?? ''
+              ..reps.text = raw['reps']?.toString() ?? ''
+              ..done = raw['done'] == true
+              ..weightTouched = raw['touched'] == true
+              ..rir = (raw['rir'] as num?)?.toInt(),
+        ]);
+    }
+    _page = ((d['page'] as num?)?.toInt() ?? 0).clamp(0, max(0, _items.length - 1));
+    // Descanso que seguía corriendo: continúa; si ya venció, no se reanuda.
+    final rest = d['rest'];
+    final end = rest is Map ? (rest['end'] as num?)?.toInt() : null;
+    if (rest is Map && end != null && DateTime.fromMillisecondsSinceEpoch(end).isAfter(DateTime.now())) {
+      _restEnd = DateTime.fromMillisecondsSinceEpoch(end);
+      _restTotal = max(1, (rest['total'] as num?)?.toInt() ?? 1);
+      _restLabel = rest['label']?.toString() ?? '';
+      _advanceAfterRest = rest['advance'] == true;
+    }
   }
 
   @override
   void dispose() {
+    WorkoutScreen.isOpen = false;
+    WidgetsBinding.instance.removeObserver(this);
     WakelockPlus.disable();
     _ticker?.cancel();
     _player.dispose();
@@ -231,10 +396,65 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     if (end != null && !DateTime.now().isBefore(end)) {
       _restEnd = null;
       HapticFeedback.heavyImpact();
-      _player.play(UrlSource('https://actions.google.com/sounds/v1/alarms/beep_short.ogg')).catchError((_) {});
+      _beep();
       _afterRest();
     }
+    final hold = _holdStart;
+    if (hold != null) {
+      final now = DateTime.now();
+      if (!_holdGo && !now.isBefore(hold)) {
+        _holdGo = true;
+        HapticFeedback.heavyImpact();
+        _beep();
+      }
+      if (!now.isBefore(hold.add(Duration(seconds: _holdTotal)))) _endHold(save: true, completed: true);
+    }
+    _persistDraft();
     setState(() {});
+  }
+
+  void _beep() {
+    _player.play(UrlSource('https://actions.google.com/sounds/v1/alarms/beep_short.ogg')).catchError((_) {});
+  }
+
+  // ── Cuenta atrás de ejercicios por tiempo ──
+
+  /// Arranca la cuenta atrás de la serie [row]: [_holdPrep] s para colocarse
+  /// y luego los segundos de la serie. Usa la hora real, así sigue bien con
+  /// el celular bloqueado.
+  void _startHold(_ExState it, int row) {
+    final secs = _repsValue(it, row);
+    if (secs <= 0 || it.rows[row].done) return;
+    FocusScope.of(context).unfocus();
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _holdIt = it;
+      _holdRow = row;
+      _holdTotal = secs;
+      _holdGo = false;
+      _holdStart = DateTime.now().add(const Duration(seconds: _holdPrep));
+    });
+    if (_voice) TtsService().speak('Prepárate. $secs segundos.').catchError((_) {});
+  }
+
+  /// Cierra la cuenta atrás. Con [save] anota los segundos aguantados (todos
+  /// si [completed], los que iban si se cortó antes) y marca la serie.
+  void _endHold({required bool save, bool completed = false}) {
+    final it = _holdIt, start = _holdStart;
+    if (it == null || start == null) return;
+    final row = _holdRow;
+    final held = completed ? _holdTotal : DateTime.now().difference(start).inSeconds.clamp(0, _holdTotal);
+    setState(() {
+      _holdIt = null;
+      _holdStart = null;
+    });
+    if (!save || held <= 0 || row >= it.rows.length || it.rows[row].done) return;
+    if (completed) {
+      HapticFeedback.heavyImpact();
+      _beep();
+    }
+    it.rows[row].reps.text = '$held';
+    _toggleDone(it, row);
   }
 
   void _skipRest() {
@@ -499,7 +719,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   void _openPlates(_ExState it) {
     final pending = it.rows.firstWhere((r) => !r.done, orElse: () => it.rows.last);
     final kg = _toKg(it, _parse(pending.weight.text) ?? 0);
-    showPlateCalculator(context, kg);
+    showPlateCalculator(context, kg, unit: it.unit);
   }
 
   // ── Terminar ──
@@ -524,6 +744,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 
   Future<void> _exit() async {
     if (_doneCount == 0 || await _confirm('¿Salir sin guardar?', 'Se perderán las series que marcaste.', 'Salir')) {
+      _closeDraft();
       if (mounted) Navigator.pop(context);
     }
   }
@@ -585,7 +806,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       });
     }
 
-    final duration = _elapsed.elapsed.inSeconds;
+    final duration = _elapsedSec;
     final ok = await gym.logWorkout({
       'routineName': widget.routineName,
       if (widget.routineId != null && widget.routineId!.isNotEmpty) 'routineId': widget.routineId,
@@ -602,7 +823,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       ));
       return;
     }
-    _elapsed.stop();
+    _closeDraft();
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
@@ -624,9 +845,75 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _exit();
+        if (didPop) return;
+        // Atrás durante la cuenta atrás: la cancela, no sale del entrenamiento.
+        if (_holdStart != null) {
+          _endHold(save: false);
+        } else {
+          _exit();
+        }
       },
-      child: _showAll ? _buildListScaffold() : _buildGuidedScaffold(),
+      child: Stack(children: [
+        _showAll ? _buildListScaffold() : _buildGuidedScaffold(),
+        if (_holdStart != null) Positioned.fill(child: _buildHoldOverlay()),
+      ]),
+    );
+  }
+
+  /// Cuenta atrás a pantalla completa: "PREPÁRATE" y luego el tiempo de la serie.
+  Widget _buildHoldOverlay() {
+    final it = _holdIt!;
+    final now = DateTime.now();
+    final prep = now.isBefore(_holdStart!);
+    final end = _holdStart!.add(Duration(seconds: _holdTotal));
+    final leftMs = max(0, (prep ? _holdStart! : end).difference(now).inMilliseconds);
+    final secs = (leftMs / 1000).ceil();
+    final txt = prep ? '$secs' : '${(secs ~/ 60).toString().padLeft(2, '0')}:${(secs % 60).toString().padLeft(2, '0')}';
+    final color = prep ? AppTheme.gold : AppTheme.primary;
+    return Material(
+      color: AppTheme.background,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(children: [
+            const Spacer(),
+            Text(prep ? 'PREPÁRATE' : 'AGUANTA', style: AppTheme.labelLarge.copyWith(color: color)),
+            const SizedBox(height: 6),
+            Text(
+              '${it.ex.exerciseName} · serie ${_holdRow + 1} de ${it.rows.length}',
+              style: AppTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: 220,
+              height: 220,
+              child: Stack(alignment: Alignment.center, children: [
+                SizedBox.expand(
+                  child: CircularProgressIndicator(
+                    value: (leftMs / 1000) / (prep ? _holdPrep : max(1, _holdTotal)),
+                    strokeWidth: 8,
+                    backgroundColor: AppTheme.border,
+                    valueColor: AlwaysStoppedAnimation(color),
+                  ),
+                ),
+                Text(txt, style: AppTheme.counterLarge.copyWith(fontSize: 56)),
+              ]),
+            ),
+            const SizedBox(height: 24),
+            Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 8, children: [
+              OutlinedButton(onPressed: () => _endHold(save: false), child: const Text('Cancelar')),
+              if (!prep) ElevatedButton(onPressed: () => _endHold(save: true), child: const Text('Solté antes')),
+            ]),
+            const Spacer(),
+            Text(
+              prep ? 'Colócate: empieza al sonar el pitido.' : 'Suelta cuando suene el pitido. Se anota solo.',
+              style: AppTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
+          ]),
+        ),
+      ),
     );
   }
 
@@ -663,7 +950,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   }
 
   Widget _buildTopBar() {
-    final s = _elapsed.elapsed.inSeconds;
+    final s = _elapsedSec;
     final h = s ~/ 3600, m = (s % 3600) ~/ 60, sec = s % 60;
     final time = h > 0
         ? '$h:${m.toString().padLeft(2, '0')}:${sec.toString().padLeft(2, '0')}'
@@ -924,7 +1211,13 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         SizedBox(
           width: _colWeight,
           child: timed
-              ? Center(child: Text('—', style: AppTheme.mono(color: AppTheme.darkGrey)))
+              ? (r.done
+                  ? Center(child: Text('—', style: AppTheme.mono(color: AppTheme.darkGrey)))
+                  : IconButton(
+                      tooltip: 'Cuenta atrás',
+                      icon: const Icon(Icons.timer_outlined, size: 20, color: AppTheme.primary),
+                      onPressed: () => _startHold(it, i),
+                    ))
               : _cell(r.weight, hint: prev != null && prev.weightKg > 0 ? _fmt(_toDisplay(it, prev.weightKg)) : '0', decimal: true, enabled: !r.done,
                   onChanged: (_) => r.weightTouched = true),
         ),
@@ -1347,7 +1640,20 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                     )
                   : r.done
                       ? OutlinedButton(onPressed: () => _toggleDone(it, row), child: const Text('Desmarcar serie'))
-                      : ElevatedButton.icon(
+                      : timed
+                          // Por tiempo: cuenta atrás (marca la serie sola) o "Hecho" a mano.
+                          ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: () => _startHold(it, row),
+                                  icon: const Icon(Icons.timer_outlined, size: 24),
+                                  label: Text('Iniciar ${_repsValue(it, row)} s', style: AppTheme.titleLarge.copyWith(color: Colors.white)),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              OutlinedButton(onPressed: () => _toggleDone(it, row), child: const Text('Hecho')),
+                            ])
+                          : ElevatedButton.icon(
                           onPressed: () => _toggleDone(it, row),
                           icon: const Icon(Icons.check, size: 26),
                           label: Text('Hecho', style: AppTheme.titleLarge.copyWith(color: Colors.white)),
@@ -1371,7 +1677,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
           ),
           if (!timed)
             TextButton.icon(
-              onPressed: () => showPlateCalculator(context, _toKg(it, _weightValue(it, row))),
+              onPressed: () => showPlateCalculator(context, _toKg(it, _weightValue(it, row)), unit: it.unit),
               icon: const Icon(Icons.calculate_outlined, size: 18),
               label: const Text('Discos'),
             ),

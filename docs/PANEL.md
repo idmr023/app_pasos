@@ -485,6 +485,69 @@ Strava se movió a `backend/services/planSync.js` (la usan la bitácora y el
 panel). Tests: `backend/tests/coachTools.test.js`,
 `app_pasos/test/coach_tools_test.dart`.
 
+## Solicitudes de cambio y nutrición del atleta
+
+### Solicitudes de cambio (5 al mes)
+
+El atleta que sigue el plan de un grupo toca ⇄ en una sesión de hoy en
+adelante (sin hacer) y le pide a su coach cambiarla: motivo obligatorio y,
+si quiere, qué preferiría hacer. Tiene **5 cambios por mes calendario** (hora
+local): cuentan las pendientes y las aprobadas; las rechazadas y las que
+retira no. Una sola pendiente por día. La tarjeta **Tu coach** muestra
+"Cambios pedidos este mes: n/5".
+
+El coach las ve en el detalle del atleta (sección **Solicitudes de cambio**;
+en el panel, el atleta lleva "⇄ n") y responde **Aprobar** o **No aprobar**
+con un mensaje opcional. Al aprobar puede reescribir la sesión de ese día
+(tipo, título, km, descripción, rutina de gimnasio) **solo para ese atleta**:
+queda `custom` y `mergeGroupPlan` ya no la pisa cuando se actualiza el plan
+del grupo. La respuesta le llega al atleta como comentario del coach en ese
+día (cuenta como sin leer).
+
+| Endpoint | Qué hace |
+|---|---|
+| `GET /api/plan` | `coach.changes`: `{limit, used, left, month, days: {fecha: {_id, status, reply}}}` |
+| `GET /api/plan/change-requests?tz` | Mi cupo y mis últimas 30 solicitudes |
+| `POST /api/plan/change-requests` `{date, reason, wanted?, tzOffsetMin?}` | Pedir el cambio (409 `CHANGE_LIMIT` / `PENDING`) |
+| `DELETE /api/plan/change-requests/:rid` | Retirar una pendiente (devuelve el cambio) |
+| `PATCH /api/clubs/:id/groups/:gid/athletes/:uid/change-requests/:rid` `{status: approved\|rejected, reply?, session?}` | El coach responde (y cambia la sesión) |
+| `GET …/athletes/:uid` | Ahora trae `changeRequests`, `changeQuota` y `nutrition`; `GET …/athletes` trae `requests` (pendientes) por atleta |
+
+Modelo `ChangeRequest`; lógica pura en `backend/utils/changeRequests.js`;
+test `backend/tests/changeRequests.test.js`. App: `plan_screen.dart` (atleta)
+y `lib/screens/panel/coach_athlete_extras.dart` (coach).
+
+### Nutrición planificada por el coach
+
+En el detalle del atleta, tarjeta **🥗 Nutrición** → *Planificar*: el coach
+copia el prompt de nutrición (el mismo de la importación), lo pasa a su IA y
+pega la respuesta. Se guarda como plan de comidas del atleta
+(`NutritionPlan.source: 'coach'`, con `coach` y `group`) y el atleta lo ve en
+su pantalla de Nutrición por tipo de día, con "Plan de comidas de tu coach".
+Si el atleta ya tenía uno propio se pide confirmar el reemplazo (409
+`HAS_OWN` → `replace: true`). El coach solo ve el contenido de los planes
+hechos por un coach, no el plan propio del atleta ni lo que registra que
+come. Si el atleta importa o edita su plan, vuelve a ser suyo.
+
+| Endpoint | Qué hace |
+|---|---|
+| `PUT …/athletes/:uid/nutrition` `{text}` o `{days, gel, notes}` + `preview?`, `replace?` | Guardar el plan de comidas del atleta |
+| `DELETE …/athletes/:uid/nutrition` | Quitar el plan hecho por el coach |
+
+## Constancia de pago (PDF)
+
+Para quien cobra sin RUC. Panel del coach → menú del grupo → *Constancia de
+pago*, o el ícono de recibo en el detalle de un atleta (su nombre ya viene
+puesto). `lib/screens/panel/payment_receipt.dart` arma un PDF A5 con quién
+recibe, quién paga, concepto, periodo, monto en soles, medio de pago y
+correlativo `C-AAAA-NNNN`, y lo comparte o descarga. Todo ocurre en el
+dispositivo: no hay ruta ni modelo en el backend, y el correlativo y los datos
+de quien cobra se recuerdan en SharedPreferences (por dispositivo).
+
+No es boleta ni factura: el PDF lleva la leyenda `receiptLegalNote` ("no es un
+comprobante de pago autorizado por SUNAT"). No quitarla. Test:
+`test/payment_receipt_test.dart`.
+
 ## Publicar la versión web (PWA)
 
 ### En el mismo servicio de Render que el backend (así está publicada)

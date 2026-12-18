@@ -1,11 +1,22 @@
 // Calculadora de discos: qué poner a cada lado de la barra para un peso total.
 
-/// Discos estándar de gimnasio en kg, de mayor a menor.
-const List<double> kStandardPlatesKg = [25, 20, 15, 10, 5, 2.5, 1.25];
+/// Discos estándar de gimnasio en kg, de mayor a menor. Sin el de 1,25 kg:
+/// la mayoría de gimnasios no lo tiene (el salto mínimo es de 5 kg en total).
+const List<double> kStandardPlatesKg = [25, 20, 15, 10, 5, 2.5];
 
 /// Barra olímpica estándar.
 const double kDefaultBarKg = 20;
 
+/// Discos estándar en libras (gimnasios con equipo americano), de mayor a menor.
+const List<double> kStandardPlatesLb = [45, 35, 25, 10, 5, 2.5];
+
+/// Barra olímpica en libras.
+const double kDefaultBarLb = 45;
+
+const double kKgPerLb = 0.453592;
+
+/// Resultado de [calculatePlates]. Los campos `…Kg` van en la misma unidad que
+/// el objetivo: si se calcula en libras (con [kStandardPlatesLb]), son libras.
 class PlateLoad {
   /// Discos por lado, de mayor a menor.
   final List<double> perSide;

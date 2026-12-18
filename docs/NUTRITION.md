@@ -30,6 +30,17 @@ carga, carrera), cada comida con `meal`, `time`, `food`, `kcal`, `carbsG`,
 completo y solo con `?only=nutrition` (botón ✨ de la pantalla). Importar
 reemplaza el plan de comidas anterior.
 
+## Plan de comidas del coach
+
+Un coach del grupo de entrenamiento puede planificar el plan de comidas de
+su atleta (`source: 'coach'`); el atleta lo ve aquí con el nombre del coach
+(`planCoach` y `planNotes` en `GET /day`). Ver `docs/PANEL.md`.
+
+Aviso legal: debajo del nombre del coach el atleta lee que el plan lo escribió
+su coach y que no es consejo médico; el coach lee un aviso equivalente en el
+diálogo donde lo guarda. La política de privacidad (`web_public/privacidad.html`,
+sección 4) dice lo mismo. No quitar esos textos.
+
 ## Plan de carrera
 
 `RaceFuelScreen` (bandera en la barra, o la tarjeta que aparece en Nutrición

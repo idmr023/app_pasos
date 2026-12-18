@@ -240,6 +240,22 @@ class _NutritionScreenState extends State<NutritionScreen> {
         const SizedBox(height: 12),
         _waterCard((log['waterMl'] as num? ?? 0).toInt(), (targets?['waterMl'] as Map?)?['target'] as num?),
         SectionLabel(template == null ? 'Tu plan de comidas' : 'Tu plan · ${_kindName(template['kind'])}'),
+        if (d['planCoach'] != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              '🧢 Plan de comidas de tu coach ${d['planCoach']}${(d['planNotes'] ?? '').toString().isEmpty ? '' : ' · ${d['planNotes']}'}',
+              style: AppTheme.bodySmall.copyWith(color: AppTheme.grey),
+            ),
+          ),
+        if (d['planCoach'] != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              'Lo escribió tu coach, no HybridPace. No es consejo médico: si tienes una enfermedad, alergias o estás embarazada, consúltalo antes con un médico o nutricionista.',
+              style: AppTheme.bodySmall.copyWith(color: AppTheme.grey),
+            ),
+          ),
         if (template == null)
           RowGroup(margin: EdgeInsets.zero, children: [
             NavRow(

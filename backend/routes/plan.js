@@ -11,6 +11,8 @@ const { syncAppRuns, syncStrava } = require('../services/planSync');
 const TrainingGroup = require('../models/TrainingGroup');
 const SessionComment = require('../models/SessionComment');
 const { pacesView, paceForSession, commentView, normalizeComment } = require('../utils/coachTools');
+const ChangeRequest = require('../models/ChangeRequest');
+const { COUNTED, quota, normalizeRequest, requestView } = require('../utils/changeRequests');
 
 // Plan de entrenamiento con calendario. Las sesiones se marcan solas al
 // cerrar una carrera ese día (runPostProcess) o a mano. Ver docs/RUN_FEATURES.md.
@@ -24,9 +26,10 @@ function tzOf(v, fallback = -300) {
 
 /**
  * Lo del coach para quien sigue el plan de un grupo: nombre del grupo, mis
- * ritmos, comentarios sin leer y en qué días hay comentarios. null si no.
+ * ritmos, comentarios sin leer, en qué días hay comentarios y mis cambios
+ * del mes (cupo + estado de la solicitud de cada día). null si no.
  */
-async function coachExtras(plan, userId) {
+async function coachExtras(plan, userId, today) {
   if (!plan?.group) return null;
   const group = await TrainingGroup.findById(plan.group).select('name club paces members').lean();
   if (!group || !(group.members || []).some((m) => String(m) === String(userId))) return null;
@@ -35,7 +38,18 @@ async function coachExtras(plan, userId) {
     { $match: { group: group._id, athlete: userId } },
     { $group: { _id: '$date', n: { $sum: 1 }, unread: { $sum: { $cond: [{ $and: ['$fromCoach', { $eq: ['$readAt', null] }] }, 1, 0] } } } },
   ]);
+  const month = String(today || new Date().toISOString()).slice(0, 7);
+  const [used, recent] = await Promise.all([
+    ChangeRequest.countDocuments({ athlete: userId, month, status: { $in: COUNTED } }),
+    ChangeRequest.find({ group: group._id, athlete: userId, status: { $ne: 'cancelled' }, date: { $gte: today || '' } })
+      .sort({ createdAt: 1 }).select('date status reply').lean(),
+  ]);
   return {
+    changes: {
+      ...quota(used, month),
+      // Última solicitud de cada día (de hoy en adelante): { _id, status, reply }
+      days: Object.fromEntries(recent.map((r) => [r.date, { _id: r._id, status: r.status, reply: r.reply || '' }])),
+    },
     group: { _id: group._id, name: group.name, club: group.club },
     paces: pacesView(mine),
     unread: byDate.reduce((a, d) => a + d.unread, 0),
@@ -71,7 +85,7 @@ router.get('/', auth, async (req, res) => {
   try {
     const plan = await TrainingPlan.findOne({ user: req.user._id, active: true });
     const today = localDateStr(new Date(), tzOf(req.query.tz, plan?.tzOffsetMin));
-    res.json({ success: true, today, plan: view(plan, today, await coachExtras(plan, req.user._id)) });
+    res.json({ success: true, today, plan: view(plan, today, await coachExtras(plan, req.user._id, today)) });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -159,7 +173,7 @@ router.patch('/sessions/:sid', auth, async (req, res) => {
     if (!s.done) { s.doneKm = undefined; s.sessionCode = undefined; }
     await plan.save();
     const today = localDateStr(new Date(), plan.tzOffsetMin);
-    res.json({ success: true, today, plan: view(plan, today, await coachExtras(plan, req.user._id)) });
+    res.json({ success: true, today, plan: view(plan, today, await coachExtras(plan, req.user._id, today)) });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -200,6 +214,71 @@ router.post('/comments', auth, async (req, res) => {
     const c = await SessionComment.create({ group: group._id, athlete: req.user._id, author: req.user._id, fromCoach: false, ...body });
     await c.populate('author', 'displayName username');
     res.status(201).json({ success: true, comment: commentView(c.toObject(), req.user._id) });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ───────────── Solicitudes de cambio (máx. 5 al mes) ─────────────
+
+// GET /api/plan/change-requests?tz → mi cupo del mes y mis últimas solicitudes
+router.get('/change-requests', auth, async (req, res) => {
+  try {
+    const group = await groupPlan(req, res);
+    if (!group) return;
+    const month = localDateStr(new Date(), tzOf(req.query.tz)).slice(0, 7);
+    const [used, list] = await Promise.all([
+      ChangeRequest.countDocuments({ athlete: req.user._id, month, status: { $in: COUNTED } }),
+      ChangeRequest.find({ group: group._id, athlete: req.user._id }).sort({ createdAt: -1 }).limit(30).lean(),
+    ]);
+    res.json({ group: { _id: group._id, name: group.name }, quota: quota(used, month), requests: list.map(requestView) });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST /api/plan/change-requests { date, reason, wanted?, tzOffsetMin? } → pido
+// a mi coach cambiar la sesión de ese día (de hoy en adelante, sin hacer).
+router.post('/change-requests', auth, async (req, res) => {
+  try {
+    const group = await groupPlan(req, res);
+    if (!group) return;
+    let body;
+    try { body = normalizeRequest(req.body); } catch (e) { return res.status(400).json({ error: e.message }); }
+    const plan = await TrainingPlan.findOne({ user: req.user._id, active: true }).select('sessions tzOffsetMin').lean();
+    const today = localDateStr(new Date(), tzOf(req.body?.tzOffsetMin, plan.tzOffsetMin));
+    const session = (plan.sessions || []).find((s) => s.date === body.date);
+    if (!session) return res.status(400).json({ error: 'Ese día no tienes sesión en tu plan' });
+    if (body.date < today) return res.status(400).json({ error: 'Solo puedes pedir cambios de hoy en adelante' });
+    if (session.done) return res.status(400).json({ error: 'Esa sesión ya está hecha' });
+    const month = today.slice(0, 7);
+    const used = await ChangeRequest.countDocuments({ athlete: req.user._id, month, status: { $in: COUNTED } });
+    if (used >= quota(used, month).limit) {
+      return res.status(409).json({ error: `Ya usaste tus ${quota(used, month).limit} cambios de este mes. Se renuevan el día 1.`, code: 'CHANGE_LIMIT', quota: quota(used, month) });
+    }
+    let doc;
+    try {
+      doc = await ChangeRequest.create({ group: group._id, athlete: req.user._id, month, sessionTitle: String(session.title || '').slice(0, 120), ...body });
+    } catch (e) {
+      if (e.code === 11000) return res.status(409).json({ error: 'Ya pediste un cambio para ese día: espera la respuesta de tu coach', code: 'PENDING' });
+      throw e;
+    }
+    res.status(201).json({ success: true, request: requestView(doc), quota: quota(used + 1, month) });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// DELETE /api/plan/change-requests/:rid → retiro una solicitud pendiente (devuelve el cambio)
+router.delete('/change-requests/:rid', auth, async (req, res) => {
+  try {
+    if (!/^[a-f0-9]{24}$/i.test(req.params.rid)) return res.status(404).json({ error: 'Solicitud no encontrada' });
+    const r = await ChangeRequest.findOneAndUpdate(
+      { _id: req.params.rid, athlete: req.user._id, status: 'pending' },
+      { $set: { status: 'cancelled', resolvedAt: new Date() } },
+    );
+    if (!r) return res.status(404).json({ error: 'Esa solicitud ya fue respondida' });
+    res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
